@@ -41,17 +41,17 @@ Sortiert nach technischer Abhängigkeit, dann Wirkung im Spiel, dann Risiko.
 | B7 | Aldric: Parry-Anzeige, Sichtbarkeit Phase 3, Gravitationsfeld | Getestet |
 | B8 | Eigene Angriffsmuster für Bosse und Gegner | Getestet |
 | B9 | Lebenspunkte der Bosse | Getestet |
-| C1 | Waffenmodelle | Nicht begonnen |
-| C2 | Haltung der Waffe | Nicht begonnen |
-| C3 | Waffenkünste, Schlagfolgen, Attribut-Multiplikator | Nicht begonnen |
-| C4 | Eine Waffe je Klasse und Gebiet | Nicht begonnen |
-| D1 | Zusammenhängende Welt | Nicht begonnen |
-| D2 | Pflanzen und Stimmung je Biom | Nicht begonnen |
-| D3 | Hundert-Tage-Felder, Windmühle, Wasser | Nicht begonnen |
-| D4 | Mehr zu entdecken in den Gebieten | Nicht begonnen |
-| E1 | Runen in der Arena | Nicht begonnen |
-| E2 | Abwechslungsreiche Bosszugänge | Nicht begonnen |
-| E3 | Blitzgeist und neues Gebiet | Nicht begonnen |
+| C1 | Waffenmodelle | Getestet |
+| C2 | Haltung der Waffe | Getestet |
+| C3 | Waffenkünste, Schlagfolgen, Attribut-Multiplikator | Implementiert (eigene Schlagfolgen je Klasse offen) |
+| C4 | Eine Waffe je Klasse und Gebiet | Getestet |
+| D1 | Zusammenhängende Welt | Getestet |
+| D2 | Pflanzen und Stimmung je Biom | Implementiert |
+| D3 | Hundert-Tage-Felder, Windmühle, Wasser | Implementiert |
+| D4 | Mehr zu entdecken in den Gebieten | Implementiert |
+| E1 | Runen in der Arena | Getestet |
+| E2 | Abwechslungsreiche Bosszugänge | Getestet |
+| E3 | Blitzgeist und neues Gebiet | Getestet |
 
 ## Stand Paket A (Grundsysteme)
 
@@ -63,3 +63,25 @@ Behoben: Der Talisman "Ring der letzten Glut" aus der Gruft-Truhe war nirgends d
 
 Unangreifbar nur während bestimmter Aufladeangriffe (`ward` im Angriff, `boss.gd`), mit sichtbarem Zeichen. Neue Modelle: `assets/models/boss_extra.glb` (`tools/blender/boss_extra.py`).
 Getestet mit Einzelbildern unter Software-Rendering. Noch nicht am PC gespielt: Balance, Takt der neuen Angriffe, Wirkung des Schwerkraftfelds.
+
+## Stand Paket C (Waffen)
+
+21 neue Waffen (`G.WEAPONS`, `assets/models/weapons.glb`), jede Waffe mit eigener Waffenkunst auf Taste T (`scripts/arts.gd`), Skalierung und Schadensart im Inventar. Je Gebiet liegen Truhen mit einer Waffe pro Klasse in der Nähe der Glutmale.
+Offen: Die Schlagfolgen gibt es weiterhin nur als "Schwert" und "Groß"; Lanzen und Stäbe schlagen wie Schwerter.
+
+## Stand Paket D (Welt)
+
+Direkte Durchgänge: Vorstadt nach Gruft und Flüsterwald, Gruft nach Mondgarten, Mondgarten zum Hort und zum Sonnensteig, Felder zur Sturmfeste. Die Hort-Portale öffnen sich erst, wenn man das Gebiet zu Fuß erreicht hat (alte Spielstände: ein entfachtes Glutmal genügt). Zurück geht es über den Wegweiser am Startportal.
+
+## Stand Paket E (Zugänge und Endgame)
+
+Die Gebiete hatten schon Winden, Zeichen-, Flammen- und Bannerrätsel. Dazu kommen Siegel: Corvin verlangt den Sieg über den Aschekoloss, die Sternwächter den über den Frostwächter.
+Runen bleiben bei einem Tod im Bosskampf im Bossraum.
+Endgame: Nach Aldric und Ren zieht über Rens Lichtung ein Gewitter auf. Dort wartet der Blitzgeist (`scripts/bosses/geist.gd`), danach führt ein Riss in "Das Land hinter dem Gewitter" (`scripts/world/areas4.gd`).
+
+## Bekannte Punkte und offene Aufgaben
+
+- Balance und Takt der neuen Angriffe, Waffenkünste und Gegner sind nicht von Hand gespielt.
+- Die Bildrate auf dem Zielrechner ist nicht gemessen (Flüsterwald ist am schwersten).
+- Corvins Modell ist schwer (rund 71.000 Dreiecke); der Mantel wirkt steif.
+- Die Begehbarkeitsprüfung meldet in Sturmfeste und Wald einzelne unerreichbare Punkte, die fast alle schon vorher da waren.
