@@ -23,6 +23,8 @@ func attacks(_b) -> Array:
 		m("HA", 0.45, 300.0, 3.6, {"hold": 0.55, "hold_at": 0.26, "shock": [5.0, 120.0], "p": [1]}),
 		m("POUND", 0.24, 290.0, 3.5, {"leap": 5.0, "arc": 180.0, "shock": [9.0, 150.0], "range": [5.0, 24.0], "cooldown": 6.0, "w": 2.0, "next": rise, "nextp": 0.5, "p": [1]}),
 		red(m("GRAB", 0.34, 360.0, 3.0, {"arc": 55.0, "hold": 0.45, "hold_at": 0.2, "lunge": 3.0, "lunge_t": [0.2, 0.55], "range": [0.0, 3.8], "cooldown": 9.0, "trail": false})),
+		# Ungesehen: eine Feuerspur sucht den Spieler, waehrend er schon nachsetzt
+		cast("seek", {"p": [1], "range": [3.0, 24.0], "cooldown": 8.0, "w": 1.8, "say": "Sieh her, Vater!", "snd": "roar-1"}),
 		# Phase 2: Klauenraserei
 		combo([claw.call(0.7, 140.0), claw.call(1.0, 140.0), claw.call(1.1, 150.0), m("GRAB", 0.45, 260.0, 3.6, {"lunge": 3.0, "trail": false})], 1.0).merged({"range": [0.0, 5.0], "w": 2.4, "p": [2]}, true),
 		m("POUND", 0.3, 260.0, 3.6, {"leap": 3.5, "arc": 180.0, "fxn": "ring", "range": [3.5, 16.0], "cooldown": 4.0, "w": 2.0, "p": [2], "trail": false, "chain_delay": 0.15, "next": claw.call(0.8, 150.0), "nextp": 0.8}),
@@ -35,6 +37,8 @@ func attacks(_b) -> Array:
 
 func fx(b, a: Dictionary):
 	match a.fxn:
+		"seek":
+			b.follow(6, 0.32, 0.4, 1.7, 0.7, 170.0, "fire")
 		"ring":
 			b.ring(b.global_position, 10, 5.0, 1.6, 0.9, 190.0, "fire")
 		"trailfire":

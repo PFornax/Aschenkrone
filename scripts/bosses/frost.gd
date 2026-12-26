@@ -20,6 +20,8 @@ func attacks(_b) -> Array:
 		combo([tp.call(m("A", 0.42, 130.0, 2.9), "back"), tp.call(m("B", 0.55, 130.0, 2.9), "side"), tp.call(m("C", 0.75, 200.0, 3.0), "back")], 1.0).merged({"range": [0.0, 30.0], "cooldown": 10.0, "w": 2.0, "say": "Tanz mit mir."}, true),
 		# Durchbohren: nicht parierbar
 		red(m("DASH", 0.34, 330.0, 2.8, {"hold": 0.55, "hold_at": 0.17, "lunge": 10.0, "lunge_t": [0.2, 0.45], "range": [2.0, 9.0], "arc": 30.0, "cooldown": 9.0, "track": 5.0, "trail_col": ICE})),
+		# Reigen: erst der aeussere Ring, dann schliesst sich die Mitte
+		cast("reigen", {"range": [0.0, 7.0], "p": [1], "cooldown": 8.0, "w": 1.8, "snd": "ice-1"}),
 		m("POUND", 0.28, 150.0, 2.8, {"fxn": "spikes", "range": [3.0, 20.0], "p": [2], "cooldown": 6.0, "w": 1.8}),
 		red(cast("nova", {"range": [0.0, 8.0], "p": [2], "cooldown": 13.0, "w": 2.0, "say": "Erstarre!", "snd": "ice-3"})),
 		cast("lances", {"range": [0.0, 30.0], "p": [2], "cooldown": 8.0, "w": 2.0, "snd": "ice-2"}, "SHOOT"),
@@ -37,6 +39,10 @@ func fx(b, a: Dictionary):
 		"spikes":
 			for l in [-0.3, 0.0, 0.3]:
 				b.line(b.global_position, (b.ppos() - b.global_position).normalized().rotated(Vector3.UP, l), 8, 2.1, 1.3, 0.35, 0.09, 190.0, "ice")
+		"reigen":
+			var c = b.ppos()
+			b.ring(c, 10, 4.2, 1.3, 0.9, 170.0, "ice")
+			b.later(0.75, func(): b.strike_at(c, 2.6, 0.8, 200.0, "ice"))
 		"nova":
 			b.shockw(b.global_position, 7.0, 160.0, ICE, 12.0)
 			b.ring(b.global_position, 10, 4.0, 1.5, 1.1, 210.0, "ice")

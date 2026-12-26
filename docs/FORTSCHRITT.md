@@ -32,15 +32,15 @@ Sortiert nach technischer Abhängigkeit, dann Wirkung im Spiel, dann Risiko.
 | A3 | Helligkeit | Getestet |
 | A4 | Verkaufen bei Händlern | Getestet |
 | A5 | Entwicklermodus: Geheimnisse, Creative-Inventar, Boss- und Zustandstest | Getestet |
-| B1 | Henker: Tod | Nicht begonnen |
-| B2 | Vharok: Stacheln aus der Glocke | Nicht begonnen |
-| B3 | Seraphine: Wandhände, Körper Phase 2, Knochenhand, Tod | Nicht begonnen |
-| B4 | Isolde: Eiskristall beim Aufladen | Nicht begonnen |
-| B5 | Ren: Arena, Blitz, Auflösung | Nicht begonnen |
-| B6 | Corvin: neues Modell | Nicht begonnen |
-| B7 | Aldric: Parry-Anzeige, Sichtbarkeit Phase 3, Gravitationsfeld | Nicht begonnen |
-| B8 | Eigene Angriffsmuster für Bosse und Gegner | Nicht begonnen |
-| B9 | Lebenspunkte der Bosse | Nicht begonnen |
+| B1 | Henker: Tod | Getestet |
+| B2 | Vharok: Stacheln aus der Glocke | Getestet |
+| B3 | Seraphine: Wandhände, Körper Phase 2, Knochenhand, Tod | Getestet |
+| B4 | Isolde: Eiskristall beim Aufladen | Getestet |
+| B5 | Ren: Arena, Blitz, Auflösung | Getestet |
+| B6 | Corvin: neues Modell | Getestet |
+| B7 | Aldric: Parry-Anzeige, Sichtbarkeit Phase 3, Gravitationsfeld | Getestet |
+| B8 | Eigene Angriffsmuster für Bosse und Gegner | Getestet |
+| B9 | Lebenspunkte der Bosse | Getestet |
 | C1 | Waffenmodelle | Nicht begonnen |
 | C2 | Haltung der Waffe | Nicht begonnen |
 | C3 | Waffenkünste, Schlagfolgen, Attribut-Multiplikator | Nicht begonnen |
@@ -58,3 +58,8 @@ Sortiert nach technischer Abhängigkeit, dann Wirkung im Spiel, dann Risiko.
 Neue Dateien: `scripts/damage.gd` (Schadensarten, Resistenzen), `scripts/trade.gd` (Verkaufen), `scripts/devmenu.gd` (Entwicklermenü).
 Getestet: headless mit kurzem Testskript (Schadensfaktoren, Kampferkennung, Verkauf, Helligkeit, Menüs öffnen). Noch nicht am PC angespielt.
 Behoben: Der Talisman "Ring der letzten Glut" aus der Gruft-Truhe war nirgends definiert.
+
+## Stand Paket B (Bosse)
+
+Unangreifbar nur während bestimmter Aufladeangriffe (`ward` im Angriff, `boss.gd`), mit sichtbarem Zeichen. Neue Modelle: `assets/models/boss_extra.glb` (`tools/blender/boss_extra.py`).
+Getestet mit Einzelbildern unter Software-Rendering. Noch nicht am PC gespielt: Balance, Takt der neuen Angriffe, Wirkung des Schwerkraftfelds.

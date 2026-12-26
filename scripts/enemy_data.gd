@@ -23,9 +23,47 @@ static func red(a: Dictionary) -> Dictionary:
 
 static func get_type(t: String) -> Dictionary:
 	var d = _type(t)
+	if not d.is_empty():
+		d.attacks = d.attacks + extra_attacks(t)
 	if not d.is_empty() and DROPS.has(t):
 		d["drop"] = DROPS[t]
 	return d
+
+# Weitere Angriffsmuster je Gegnerart, damit keiner nur einen Rhythmus hat
+static func extra_attacks(t: String) -> Array:
+	var spin = func(dmg: float, reach: float, x: = {}) -> Dictionary:
+		return H("Sword_Heavy_C", [0.43, 0.6], {"rec": "Sword_Heavy_C_Rec", "wind": 0.5, "hold": 0.4, "hold_at": 0.3, "dmg": dmg, "reach": reach, "arc": 180.0, "poise": 45.0, "range": [0.0, reach], "cooldown": 7.0}.merged(x, true))
+	var cut = func(an: String, hit: Array, dmg: float, wind: float, x: = {}) -> Dictionary:
+		return H(an, hit, {"wind": wind, "dmg": dmg, "lunge": 1.2, "rec": an + "_Rec"}.merged(x, true))
+	match t:
+		"hollow":
+			# Doppelschlag mit verzoegertem zweiten Hieb
+			var late = cut.call("Sword_Regular_A", [0.17, 0.33], 90.0, 0.9)
+			return [cut.call("Sword_Regular_B", [0.18, 0.33], 80.0, 0.3, {"next": late, "nextp": 1.0, "cooldown": 6.0})]
+		"dog", "firedog":
+			return [red(H("Pounce", [0.48, 0.72], {"wind": 1.0, "dmg": 170.0, "reach": 1.4, "lunge": 8.0, "lunge_t": [0.45, 0.72], "range": [5.0, 9.0], "poise": 45.0, "snd": "dog-3", "cooldown": 8.0}))]
+		"archer":
+			return [H("Bow_Shoot", [0.28, 0.4], {"wind": 0.15, "hold": 0.25, "hold_at": 0.16, "dmg": 0.0, "range": [0.0, 7.0], "shoot": "arrow", "pdmg": 80.0, "track": 6.0, "trail": false, "snd": "arrow-2", "lunge": -4.0, "lunge_t": [0.0, 0.5], "cooldown": 6.0, "w": 2.0})]
+		"spear":
+			return [red(H("Sword_Dash", [0.27, 0.42], {"wind": 0.3, "hold": 0.8, "hold_at": 0.18, "lunge": 8.0, "lunge_t": [0.2, 0.45], "reach": 3.0, "arc": 25.0, "dmg": 210.0, "range": [4.0, 10.0], "cooldown": 9.0, "track": 5.0}))]
+		"assassin":
+			return [H("Sword_Regular_C", [0.58, 0.72], {"tp": "back", "wind": 0.55, "dmg": 130.0, "lunge": 1.0, "range": [2.0, 10.0], "cooldown": 9.0, "w": 1.5})]
+		"ghoul":
+			return [H("Sword_GroundPound", [0.28, 0.42], {"wind": 0.3, "hold": 0.3, "hold_at": 0.17, "dmg": 110.0, "reach": 2.0, "arc": 180.0, "leap": 2.6, "range": [3.0, 8.0], "cooldown": 8.0, "trail": false, "snd": "roar-3"})]
+		"penitent":
+			return [red(spin.call(180.0, 2.8, {"snd": "roar-2"}))]
+		"knight":
+			return [red(H("Sword_GroundPound", [0.28, 0.42], {"wind": 0.3, "hold": 0.6, "hold_at": 0.17, "dmg": 220.0, "reach": 3.0, "arc": 180.0, "shock": [6.0, 120.0], "range": [0.0, 5.0], "cooldown": 11.0}))]
+		"moench":
+			return [spin.call(130.0, 3.0)]
+		"reaper":
+			return [spin.call(190.0, 3.8, {"trail_col": Color(0.7, 0.55, 1.0)})]
+		"wraith":
+			return [H("Spell_Simple_Shoot", [0.1, 0.45], {"wind": 0.2, "swing": 0.5, "dmg": 0.0, "range": [2.0, 8.0], "shoot": "breath", "pdmg": 55.0, "trail": false, "snd": "magic-2", "cooldown": 9.0})]
+		"cultist":
+			var second = H("Spell_Simple_Shoot", [0.1, 0.2], {"wind": 0.2, "dmg": 0.0, "shoot": "fireball", "pdmg": 90.0, "track": 6.0, "trail": false, "snd": "magic-5"})
+			return [H("Spell_Simple_Shoot", [0.1, 0.2], {"wind": 0.12, "dmg": 0.0, "range": [5.0, 18.0], "shoot": "fireball", "pdmg": 90.0, "track": 6.0, "trail": false, "snd": "magic-5", "next": second, "nextp": 1.0, "cooldown": 7.0})]
+	return []
 
 static func _type(t: String) -> Dictionary:
 	var slash_a = H("Sword_Regular_A", [0.17, 0.33], {"rec": "Sword_Regular_A_Rec", "wind": 0.34, "lunge": 0.8})

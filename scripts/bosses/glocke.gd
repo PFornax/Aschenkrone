@@ -25,6 +25,8 @@ func attacks(_b) -> Array:
 		cast("chain", {"range": [5.0, 30.0], "cooldown": 7.0, "w": 1.8, "wind": 0.34, "hold": 0.3, "hold_at": 0.3}, "HC"),
 		m("POUND", 0.24, 300.0, 4.0, {"leap": 5.0, "arc": 180.0, "shock": [10.0, 160.0], "range": [5.0, 24.0], "cooldown": 7.0, "p": [2], "w": 2.0, "chain_delay": 0.4}),
 		cast("bells", {"cooldown": 12.0, "p": [2], "w": 2.0, "say": "Hört ihr sie fallen?", "snd": "roar-4"}),
+		# Totenschlag: Glocken schlagen strahlenfoermig ein, dazwischen ist man sicher
+		cast("knell", {"cooldown": 9.0, "w": 1.6, "range": [0.0, 20.0], "say": "Kniet.", "snd": "bell-1"}, "POUND"),
 		# Grosser Angriff
 		red(cast("toll", {"hold": 3.4, "hold_at": 0.3, "wind": 0.25, "cooldown": 30.0, "p": [2], "w": 6.0, "say": "TOTENGELÄUT!", "snd": "bell-3"})),
 	]
@@ -44,6 +46,13 @@ func fx(b, a: Dictionary):
 			b.line(b.global_position, b.forward(), 7, 2.6, 1.7, 0.5, 0.11, 210.0, "bell")
 		"bells":
 			b.rain(12, 9.0, 0.28, 2.4, 1.0, 230.0, "bell", 3)
+		"knell":
+			var face = b.forward()
+			for i in 5:
+				b.line(b.global_position, face.rotated(Vector3.UP, i * TAU / 5), 6, 2.6, 1.6, 0.8, 0.14, 180.0, "bell")
+			b.later(1.3, func():
+				for i in 5:
+					b.line(b.global_position, face.rotated(Vector3.UP, (i + 0.5) * TAU / 5), 6, 2.6, 1.6, 0.7, 0.1, 180.0, "bell"))
 		"toll":
 			for i in 5:
 				b.later(0.75 * i, func():

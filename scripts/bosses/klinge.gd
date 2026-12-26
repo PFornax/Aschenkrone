@@ -31,6 +31,8 @@ func attacks(_b) -> Array:
 		q.call("DASH", 0.5, 150.0, {"tp": "side", "range": [2.0, 9.0], "cooldown": 6.0, "lunge": 3.5}),
 		# Feger: nicht parierbar
 		red(q.call("HC", 0.55, 230.0, {"arc": 180.0, "hold": 0.45, "hold_at": 0.3, "range": [0.0, 3.4], "cooldown": 9.0, "reach": 3.0})),
+		# Kreuzgang: drei Schnitte aus drei Richtungen, jeder mit eigenem Takt
+		combo([q.call("DASH", 0.45, 120.0, {"tp": "side", "lunge": 5.0}), q.call("DASH", 0.75, 120.0, {"tp": "back", "lunge": 5.0}), q.call("DASH", 0.4, 180.0, {"tp": "side", "lunge": 6.0})], 1.0).merged({"range": [3.0, 14.0], "cooldown": 9.0, "w": 1.6, "say": "Zähl mit."}, true),
 		cast("kunai", {"range": [4.0, 16.0], "cooldown": 6.0, "lunge": -4.0, "lunge_t": [0.1, 0.9], "wind": 1.5, "swing": 1.5, "rs": 1.6}, "FLIP"),
 		cast("airslash", {"range": [5.0, 24.0], "cooldown": 7.0, "wind": 0.7, "p": [1, 2], "snd": "knifeSlice2"}, "HB"),
 		red(m("POUND", 0.35, 260.0, 2.8, {"leap": 4.0, "arc": 180.0, "range": [4.0, 16.0], "cooldown": 9.0, "p": [2], "w": 1.6, "fxn": "cross"})),
