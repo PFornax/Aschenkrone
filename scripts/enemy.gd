@@ -961,7 +961,14 @@ func die():
 	if fuse_light:
 		fuse_light.queue_free()
 		fuse_light = null
+	push = Vector3.ZERO
+	flinch_until = 0
+	if hit_tilt_tw and hit_tilt_tw.is_valid():
+		hit_tilt_tw.kill()
+	rig.rotation.x = 0.0
 	rig.restart(d.get("death_an", "Death01" if randf() < 0.5 else "Death02"), 0.08, 1.2)
+	if rig is Rig and not is_in_group("boss"):
+		rig.locked = true
 	collision_layer = 0
 	collision_mask = 1
 	_end_red()

@@ -115,7 +115,12 @@ func show_flask(v: bool):
 	if shield:
 		shield.visible = not v
 
+# Nach dem Tod eines Gegners darf nichts mehr die Todesanimation überschreiben
+var locked: = false
+
 func play(n: String, blend: = 0.15, speed: = 1.0, from: = -1.0):
+	if locked:
+		return
 	if not ap.has_animation(n):
 		return
 	if cur == n and ap.is_playing() and from < 0.0:
@@ -128,6 +133,8 @@ func play(n: String, blend: = 0.15, speed: = 1.0, from: = -1.0):
 		ap.seek(from, false)
 
 func restart(n: String, blend: = 0.1, speed: = 1.0):
+	if locked:
+		return
 	cur = n
 	ap.stop(true)
 	ap.speed_scale = speed

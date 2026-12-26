@@ -195,7 +195,7 @@ static func _type(t: String) -> Dictionary:
 					red(H("Sword_GroundPound", [0.28, 0.42], {"wind": 0.3, "dmg": 190.0, "reach": 2.8, "arc": 180.0, "leap": 2.5, "range": [2.0, 7.0], "cooldown": 8.0}))]}
 		"henker":
 			var d0 = _type("brute")
-			d0.merge({"name": "Henker Gorm", "title": "Henker Gorm", "miniboss": true, "hp": 1900.0, "poise": 170.0, "runes": 3200, "scale": 1.6, "radius": 0.8, "height": 2.9, "sight": 16.0, 
+			d0.merge({"name": "Henker Gorm", "title": "Henker Gorm", "death_an": "Death01", "miniboss": true, "hp": 1900.0, "poise": 170.0, "runes": 3200, "scale": 1.6, "radius": 0.8, "height": 2.9, "sight": 16.0, 
 				"outfit": ["helm_sack", "chest_leather", "belt_dark", "skirt_cloth", "pauldron_dark", "vambrace_dark", "greave_dark", "boot_dark"], "body": "skin", "weapon": "w_axe", "weapon_scale": 1.3}, true)
 			d0.attacks = [d0.attacks[0], d0.attacks[1], d0.attacks[2], 
 				red(H("Melee_Uppercut", [0.34, 0.55], {"wind": 0.32, "hold": 0.5, "hold_at": 0.2, "dmg": 320.0, "reach": 3.0, "arc": 60.0, "lunge": 3.0, "range": [0.0, 3.6], "cooldown": 8.0, "trail": false})), 
