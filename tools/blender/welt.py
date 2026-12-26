@@ -804,7 +804,7 @@ def riss():
         R = random.Random(60 + i)
         m = neu("v_riss_brocken%d" % (i + 1))
         r = [3.0, 2.2, 4.2, 1.3][i]
-        m.blob(v(0, -r * 0.45, 0), (r, r * [0.9, 1.1, 0.75, 1.2][i], r * 0.85), "x_risstein", res=8, amp=0.55, freq=1.6, seed=40 + i, facet=True, flat_bottom=None, uv=0.35)
+        m.blob(v(0, -r * 0.45, 0), (r, r * [0.9, 1.1, 0.75, 1.2][i], r * 0.85), "x_risstein", res=8, amp=0.55, freq=1.6, seed=40 + i, facet=True, flat_top=r * 0.4, uv=0.35)
         m.blob(v(0, 0.0, 0), (r * 0.95, r * 0.12, r * 0.8), "x_risspflaster", res=6, amp=0.35, freq=2.0, seed=50 + i, facet=True, uv=0.45)
         for k in range(5):
             a = R.random() * TAU

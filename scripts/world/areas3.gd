@@ -87,7 +87,10 @@ static func wald(w: World):
 		var p = Vector3(s * w.rf(78, 100), 0, w.rf(-25, 190))
 		_tree(w, p + Vector3(0, w.rf(2, 6), 0), i, w.rf(2.0, 3.2), 0.0)
 	for i in 50:
-		_tree(w, Vector3(w.rf(-70, 70), 3.0, w.rf(-24, -13)), i, w.rf(1.8, 2.8), 0.0)
+		var p = Vector3(w.rf(-70, 70), 3.0, w.rf(-24, -13))
+		if p.x > -70 and p.x < -42:
+			p.x += 34.0   # Platz für die Grotte hinter dem Waldrand
+		_tree(w, p, i, w.rf(1.8, 2.8), 0.0)
 
 	# Start und Rand
 	w.portal(Vector3(0, 0, -7.0), 0.0, "Aschenhort", "hub", "start", [], "crypt_arch")

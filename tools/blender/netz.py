@@ -205,7 +205,7 @@ class Netz:
             self.card(np.asarray(c, float) + f * self.R.uniform(-r, r) - v(0, 0.04 * h, 0), norm(v(0, 1, 0) + f * self.R.uniform(0, lean)), s, hh, w * self.R.uniform(0.85, 1.1), cell, mat,
                       droop=self.R.uniform(-0.1, 0.25), seg=seg, sway=(0.0, 1.0), n=lambda q: v(q[0] * 0.5, up_n, q[2] * 0.5) + f * 0.25, snow=snow, flip=self.R.random() < 0.5, bright=bright)
 
-    def blob(self, c, r, mat, res=6, amp=0.25, freq=1.0, col=None, uv=0.6, squash=1.0, facet=False, seed=0.0, flat_bottom=None):
+    def blob(self, c, r, mat, res=6, amp=0.25, freq=1.0, col=None, uv=0.6, squash=1.0, facet=False, seed=0.0, flat_bottom=None, flat_top=None):
         """Verformte Kugel (Würfelkugel) für Steine, Pilzhüte, Schneehauben. r = (x, y, z)"""
         c = np.asarray(c, float); r = np.asarray(r, float)
         grid = {}
@@ -225,6 +225,8 @@ class Netz:
                                 pp = d * r * k
                                 if flat_bottom is not None and pp[1] < flat_bottom:
                                     pp[1] = flat_bottom + (pp[1] - flat_bottom) * 0.15
+                                if flat_top is not None and pp[1] > flat_top:
+                                    pp[1] = flat_top + (pp[1] - flat_top) * 0.08
                                 pp += c
                                 grid[key] = (self.vert(pp, None, col(d) if col else (0, 1, max(0, d[1]))), pp)
                             q.append(grid[key])
