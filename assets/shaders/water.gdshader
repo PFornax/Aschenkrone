@@ -46,7 +46,7 @@ void fragment() {
 	vec3 col = mix(shallow.rgb, deep.rgb, k);
 	ALBEDO = mix(col, foam.rgb, f);
 	float fres = pow(1.0 - clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0), 4.0);
-	EMISSION = sky.rgb * fres * (0.35 + 0.5 * n2.x) * (1.0 - f);
+	EMISSION = (sky.rgb * fres * (0.5 + 0.6 * n2.x) + sky.rgb * smoothstep(0.55, 0.75, n1.x * 0.5 + n2.y * 0.5) * 0.12) * (1.0 - f);
 	ROUGHNESS = mix(0.07, 0.8, f);
 	METALLIC = 0.15;
 	SPECULAR = 0.6;

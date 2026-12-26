@@ -401,12 +401,12 @@ def heu(name, seed, r, h):
         rr = r * (1.0 - t ** 2.2 * 0.92) * (1 + 0.14 * math.sin(a * 3 + seed) * (1 - t) + 0.07 * math.sin(a * 7 + t * 9))
         return v(math.sin(a) * rr, t * h - 0.05 + 0.08 * math.sin(a * 5) * t, math.cos(a) * rr)
     m.sheet(pt, res, 7, "x_stroh", col=lambda u, t: (0, 0.7 + 0.35 * t, 0), uv=0.5, flip=False)
-    for k in range(34):
+    for k in range(110):
         a = R.random() * TAU
-        t = R.uniform(0.0, 0.7)
+        t = R.uniform(0.0, 0.9)
         p = pt(a / TAU, t)
-        d = norm(around(a) + v(0, R.uniform(-0.3, 0.8), 0))
-        m.card(p - d * 0.2, d, norm(np.cross(UP, around(a))), 0.55, 0.45, "gras", "x_bl_stroh", droop=1.0, sway=(0, 0.3), n=lambda q: norm(q + UP))
+        d = norm(around(a) * 0.55 + v(0, -0.8 if k % 3 else 0.3, 0) + around(a + TAU / 4) * R.uniform(-0.4, 0.4))
+        m.card(p + around(a) * 0.05 + v(0, 0.12, 0), d, around(a + TAU / 4), R.uniform(0.45, 0.7), 0.4, "gras", "x_bl_stroh", droop=0.3, sway=(0, 0.25), n=lambda q: norm(q * v(1, 0, 1) + UP * 1.2))
     m.tube([v(0, h - 0.3, 0), v(0.05, h + 0.45, 0)], [0.06, 0.03], "x_holz_dunkel", sides=5)
 
 
@@ -600,15 +600,26 @@ def muehle():
         off = (j % 2) * 0.5
         for i in range(count):
             a = (i + off) * TAU / count
-            da = abs((a - DOOR_A + math.pi) % TAU - math.pi)
-            if y < 2.7 and da < door_half:
-                continue
+            w = TAU * r / count
+            if y < 2.75:
+                # Steine an den Türkanten passend zuschneiden
+                d = (a - DOOR_A + math.pi) % TAU - math.pi
+                half = w / r / 2
+                lo, hi = d - half, d + half
+                if lo < door_half and hi > -door_half:
+                    if lo < -door_half - 0.03:
+                        hi = -door_half
+                    elif hi > door_half + 0.03:
+                        lo = door_half
+                    else:
+                        continue
+                    a = DOOR_A + (lo + hi) / 2
+                    w = (hi - lo) * r
             win = any(abs(y - wy) < 0.55 and abs((a - wa + math.pi) % TAU - math.pi) < 0.14 for wa, wy in ((DOOR_A, 5.9), (0.3, 3.4), (-2.0, 6.6), (2.7, 4.6)))
             if win:
                 continue
             if y > MH - 2.2 and abs((a - 3.9 + math.pi) % TAU - math.pi) < 0.34 * (y - (MH - 2.2)) / 2.2 + R.uniform(-0.06, 0.06):
                 continue
-            w = TAU * r / count
             M = euler(0, a, 0)
             t = 0.42
             out = R.uniform(-0.025, 0.035)
@@ -618,12 +629,12 @@ def muehle():
         a = DOOR_A + door_half + u * (TAU - 2 * door_half)
         y = t * MH
         return around(a) * (turm_r(y) - 0.45) + v(0, y, 0)
-    m.sheet(inner, 34, 8, "x_mauer_innen", uv=0.35, flip=True)
+    m.sheet(inner, 34, 8, "x_mauer_innen", uv=0.35)
     def lintel(u, t):
         a = DOOR_A - door_half + u * 2 * door_half
         y = 2.7 + t * (MH - 2.7)
         return around(a) * (turm_r(y) - 0.45) + v(0, y, 0)
-    m.sheet(lintel, 4, 6, "x_mauer_innen", uv=0.35, flip=True)
+    m.sheet(lintel, 4, 6, "x_mauer_innen", uv=0.35)
     # Sockelring
     for i in range(30):
         a = i * TAU / 30

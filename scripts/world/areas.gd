@@ -10,7 +10,7 @@ static func build(area: String) -> World:
 		"mond": _mond(w)
 		"sturm": _sturm(w)
 		"gruft": Areas2.gruft(w)
-		"felder": Areas2.felder(w)
+		"felder": Felder.build(w)
 		"wald": Areas3.wald(w)
 		"gipfel": Areas3.gipfel(w)
 	_notes(w, area)
