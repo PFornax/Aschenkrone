@@ -1,10 +1,15 @@
 class_name Fx
 
+# HDR-Verstaerkung fuer additive Partikel: laesst sie im Bloom/Glow leuchten.
+const ADD_BOOST: = 2.0
 
 static var mats: = {}
+static var ramps: = {}
+static var curves: = {}
+static var ring_shader: Shader = null
 
 static func pmat(col: Color, add: = true, tex: = "soft.png") -> StandardMaterial3D:
-	var k = "%s%s%s" % [col.to_html(), add, tex]
+	var k = "%s|%s|%s" % [str(col), add, tex]
 	if mats.has(k):
 		return mats[k]
 	var m = StandardMaterial3D.new()
@@ -12,12 +17,17 @@ static func pmat(col: Color, add: = true, tex: = "soft.png") -> StandardMaterial
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD if add else BaseMaterial3D.BLEND_MODE_MIX
 	m.albedo_texture = Lib.tex(tex)
-	m.albedo_color = col
+	var c = col
+	if add:
+		c = Color(col.r * ADD_BOOST, col.g * ADD_BOOST, col.b * ADD_BOOST, col.a)
+	m.albedo_color = c
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	m.billboard_keep_scale = true
 	m.particles_anim_h_frames = 1
 	m.particles_anim_v_frames = 1
 	m.vertex_color_use_as_albedo = true
+	if not add:
+		m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	mats[k] = m
 	return m
 
@@ -31,10 +41,44 @@ static func flat(col: Color, add: = true) -> StandardMaterial3D:
 	return m
 
 static func _fade() -> Gradient:
+	return _ramp("soft.png")
+
+static func _ramp(tex: String) -> Gradient:
+	if ramps.has(tex):
+		return ramps[tex]
 	var g = Gradient.new()
-	g.set_color(0, Color(1, 1, 1, 1))
-	g.set_color(1, Color(1, 1, 1, 0))
+	if tex == "smoke.png":
+		g.offsets = PackedFloat32Array([0.0, 0.18, 0.55, 1.0])
+		g.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0.85), Color(1, 1, 1, 0.55), Color(1, 1, 1, 0)])
+	else:
+		g.offsets = PackedFloat32Array([0.0, 0.06, 0.5, 1.0])
+		g.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0.92), Color(1, 1, 1, 0.7), Color(1, 1, 1, 0)])
+	ramps[tex] = g
 	return g
+
+static func _curve(key: String, pts: Array) -> Curve:
+	if curves.has(key):
+		return curves[key]
+	var c = Curve.new()
+	for p in pts:
+		c.add_point(Vector2(p[0], p[1]))
+	curves[key] = c
+	return c
+
+static func _scale_curve(tex: String) -> Curve:
+	match tex:
+		"smoke.png":
+			return _curve("smoke", [[0.0, 0.5], [0.35, 0.95], [1.0, 1.32]])
+		"flame.png":
+			return _curve("flame", [[0.0, 0.55], [0.25, 1.0], [1.0, 0.22]])
+		"spark.png":
+			return _curve("spark", [[0.0, 1.0], [0.55, 0.85], [1.0, 0.2]])
+		"droplet.png":
+			return _curve("droplet", [[0.0, 0.7], [0.15, 1.0], [1.0, 0.9]])
+		"leaf.png":
+			return _curve("leaf", [[0.0, 0.85], [0.5, 1.0], [1.0, 0.9]])
+		_:
+			return _curve("soft", [[0.0, 0.55], [0.18, 1.0], [1.0, 0.82]])
 
 static func particles(col: Color, n: int, size: float, life: float, add: = true, tex: = "soft.png") -> CPUParticles3D:
 	var p = CPUParticles3D.new()
@@ -44,41 +88,115 @@ static func particles(col: Color, n: int, size: float, life: float, add: = true,
 	p.mesh = q
 	p.amount = n
 	p.lifetime = life
-	p.color_ramp = _fade()
+	p.color_ramp = _ramp(tex)
+	p.scale_amount_curve = _scale_curve(tex)
+	p.scale_amount_min = 0.78
+	p.scale_amount_max = 1.22
+	if tex == "flame.png":
+		p.angle_min = -10.0
+		p.angle_max = 10.0
+	elif tex == "smoke.png":
+		p.angle_min = -180.0
+		p.angle_max = 180.0
+		p.angular_velocity_min = -20.0
+		p.angular_velocity_max = 20.0
+	else:
+		p.angle_min = -180.0
+		p.angle_max = 180.0
 	return p
 
+static func _spawn(parent: Node, p: CPUParticles3D, pos: Vector3, t: float) -> void:
+	parent.add_child(p)
+	p.global_position = pos
+	p.emitting = true
+	_free_later(p, t)
+
 static func burst(parent: Node, pos: Vector3, col: Color, n: int, speed: float, size: float, life: float, add: = true, grav: = -4.0):
-	var p = particles(col, n, size, life, add)
+	if not add and size >= 0.1:
+		# Staub-/Rauchwolke: weiche Schwaden statt harter Punkte
+		var d = particles(col, n, size, life, false, "smoke.png")
+		d.one_shot = true
+		d.explosiveness = 0.9
+		d.direction = Vector3.UP
+		d.spread = 180
+		d.initial_velocity_min = speed * 0.2
+		d.initial_velocity_max = speed
+		d.gravity = Vector3(0, grav, 0)
+		d.damping_min = 2.0
+		d.damping_max = 5.0
+		_spawn(parent, d, pos, life + 0.4)
+		return
+	# Hauptfunken
+	var p = particles(col, n, max(size, 0.05) * 1.3, life, add, "spark.png")
 	p.one_shot = true
-	p.explosiveness = 0.95
+	p.explosiveness = 0.93
 	p.direction = Vector3.UP
 	p.spread = 180
-	p.initial_velocity_min = speed * 0.3
+	p.initial_velocity_min = speed * 0.25
 	p.initial_velocity_max = speed
 	p.gravity = Vector3(0, grav, 0)
-	p.damping_min = 1.0
-	p.damping_max = 3.0
-	parent.add_child(p)
-	p.global_position = pos
-	p.emitting = true
-	_free_later(p, life + 0.3)
+	p.damping_min = 1.5
+	p.damping_max = 4.5
+	p.scale_amount_min = 0.45
+	p.scale_amount_max = 1.3
+	_spawn(parent, p, pos, life + 0.35)
+	if not add:
+		return
+	# Kurzer heller Blitz im Kern
+	var f = particles(col.lerp(Color(1, 1, 1, col.a), 0.45), 1, max(0.26, size * 4.2), min(0.34, life * 0.6), true, "soft.png")
+	f.one_shot = true
+	f.explosiveness = 1.0
+	f.direction = Vector3.UP
+	f.spread = 0.0
+	f.initial_velocity_min = 0.0
+	f.initial_velocity_max = 0.0
+	f.gravity = Vector3.ZERO
+	_spawn(parent, f, pos, 0.5)
+	# Langsam aufsteigende Glutflecken
+	var e = particles(col, max(3, int(n * 0.18)), size * 0.75, life * 1.8, true, "spark.png")
+	e.one_shot = true
+	e.explosiveness = 0.55
+	e.direction = Vector3.UP
+	e.spread = 85
+	e.initial_velocity_min = 0.15
+	e.initial_velocity_max = max(0.4, speed * 0.32)
+	e.gravity = Vector3(0, grav * 0.3 + 0.7, 0)
+	e.damping_min = 0.8
+	e.damping_max = 2.2
+	_spawn(parent, e, pos, life * 1.8 + 0.35)
 
 static func blood(parent: Node, pos: Vector3, dir: Vector3):
-	var p = particles(Color(0.32, 0.01, 0.005, 0.95), 26, 0.07, 0.55, false)
+	var d = (dir + Vector3(0, 0.35, 0)).normalized()
+	var p = particles(Color(0.56, 0.02, 0.015, 0.95), 38, 0.085, 0.62, false, "droplet.png")
 	p.one_shot = true
 	p.explosiveness = 0.95
-	p.direction = (dir + Vector3(0, 0.35, 0)).normalized()
-	p.spread = 35
-	p.initial_velocity_min = 1.5
-	p.initial_velocity_max = 5.5
-	p.gravity = Vector3(0, -13, 0)
-	parent.add_child(p)
-	p.global_position = pos
-	p.emitting = true
-	_free_later(p, 1.0)
+	p.direction = d
+	p.spread = 32
+	p.initial_velocity_min = 2.0
+	p.initial_velocity_max = 6.5
+	p.gravity = Vector3(0, -15, 0)
+	p.damping_min = 0.5
+	p.damping_max = 1.5
+	p.scale_amount_min = 0.4
+	p.scale_amount_max = 1.25
+	_spawn(parent, p, pos, 1.1)
+	# Feiner Blutnebel
+	var m = particles(Color(0.3, 0.015, 0.01, 0.38), 12, 0.2, 0.45, false, "smoke.png")
+	m.one_shot = true
+	m.explosiveness = 0.9
+	m.direction = d
+	m.spread = 42
+	m.initial_velocity_min = 0.6
+	m.initial_velocity_max = 2.6
+	m.gravity = Vector3(0, -3, 0)
+	m.damping_min = 2.0
+	m.damping_max = 4.0
+	m.scale_amount_min = 0.55
+	m.scale_amount_max = 1.1
+	_spawn(parent, m, pos, 0.95)
 	_blood_stain(parent, pos, dir)
 
-# Kleiner Blutfleck am Boden, verschwindet nach einiger Zeit.
+# Blutfleck am Boden: unregulaeres Spritzbild, verschwindet nach einiger Zeit.
 static func _blood_stain(parent: Node, pos: Vector3, dir: Vector3):
 	if not parent is Node3D or not parent.is_inside_tree():
 		return
@@ -88,25 +206,30 @@ static func _blood_stain(parent: Node, pos: Vector3, dir: Vector3):
 	if hit.is_empty() or hit.normal.y < 0.8:
 		return
 	var mat = StandardMaterial3D.new()
-	mat.albedo_color = Color(0.09, 0.0, 0.0, 0.85)
-	mat.roughness = 0.2
+	mat.albedo_color = Color(0.2, 0.015, 0.012, 0.9)
+	mat.roughness = 0.28
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_texture = Lib.tex("splat.png")
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	var root = Node3D.new()
 	parent.add_child(root)
-	root.global_position = hit.position + Vector3(0, 0.015 + randf() * 0.01, 0)
-	for i in 5:
+	root.global_position = hit.position + Vector3(0, 0.015 + randf() * 0.008, 0)
+	var yaw = atan2(dir.x, dir.z) + randf_range(-0.4, 0.4)
+	for i in 3:
 		var mi = MeshInstance3D.new()
-		var disc = CylinderMesh.new()
-		disc.top_radius = randf_range(0.06, 0.24) if i == 0 else randf_range(0.02, 0.08)
-		disc.bottom_radius = disc.top_radius
-		disc.height = 0.002
-		disc.radial_segments = 9
-		mi.mesh = disc
+		var plane = PlaneMesh.new()
+		var s = randf_range(0.9, 1.5) if i == 0 else randf_range(0.35, 0.7)
+		plane.size = Vector2(s, s)
+		mi.mesh = plane
 		mi.material_override = mat
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(mi)
 		if i > 0:
-			mi.position = Vector3(randf_range(-0.45, 0.45), 0, randf_range(-0.45, 0.45))
+			var off = Vector2(randf_range(-0.55, 0.55), randf_range(0.15, 0.75)) * (0.9 + i * 0.2)
+			off = off.rotated(yaw)
+			mi.position = Vector3(off.x, -0.001 * i, off.y)
+		mi.rotation.y = randf_range(-PI, PI)
 	var tw = root.create_tween()
 	tw.tween_interval(14.0)
 	tw.tween_property(mat, "albedo_color:a", 0.0, 4.0)
@@ -121,27 +244,55 @@ static func fire(parent: Node, pos: Vector3, scale: = 1.0, col: = Color(1.0, 0.4
 	var root = Node3D.new()
 	parent.add_child(root)
 	root.position = pos
-	var p = particles(col, 22, 0.16 * scale, 0.8, true, "smoke.png")
+	# Flammenzungen
+	var p = particles(col, int(clamp(26.0 * scale, 14.0, 60.0)), 0.22 * scale, 0.78, true, "flame.png")
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	p.emission_sphere_radius = 0.1 * scale
 	p.direction = Vector3.UP
-	p.spread = 15
-	p.initial_velocity_min = 0.4 * scale
-	p.initial_velocity_max = 1.1 * scale
-	p.gravity = Vector3(0, 0.6, 0)
-	p.scale_amount_min = 0.6
-	p.scale_amount_max = 1.3
+	p.spread = 10
+	p.initial_velocity_min = 0.5 * scale + 0.2
+	p.initial_velocity_max = 1.2 * scale + 0.3
+	p.gravity = Vector3(0, 0.7, 0)
+	p.scale_amount_min = 0.65
+	p.scale_amount_max = 1.25
+	p.damping_min = 0.3
+	p.damping_max = 0.9
 	p.preprocess = 1.0
 	root.add_child(p)
-	var s = particles(Color(1.0, 0.6, 0.2), 8, 0.025 * scale, 1.6)
+	# Heller Kern
+	var k = particles(col.lerp(Color(1.0, 0.9, 0.6), 0.5), int(clamp(8.0 * scale, 5.0, 18.0)), 0.12 * scale, 0.6, true, "spark.png")
+	k.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	k.emission_sphere_radius = 0.07 * scale
+	k.direction = Vector3.UP
+	k.spread = 14
+	k.initial_velocity_min = 0.4 * scale
+	k.initial_velocity_max = 1.0 * scale
+	k.gravity = Vector3(0, 0.6, 0)
+	root.add_child(k)
+	# Aufsteigende Glutfunken
+	var s = particles(Color(1.0, 0.62, 0.22), int(clamp(14.0 * scale, 8.0, 30.0)), 0.022 * scale + 0.006, 1.9, true, "spark.png")
 	s.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	s.emission_sphere_radius = 0.2 * scale
+	s.emission_sphere_radius = 0.16 * scale
 	s.direction = Vector3.UP
-	s.spread = 30
-	s.initial_velocity_min = 0.6
-	s.initial_velocity_max = 1.4
-	s.gravity = Vector3(0, 0.3, 0)
+	s.spread = 26
+	s.initial_velocity_min = 0.5 * scale
+	s.initial_velocity_max = 1.5 * scale + 0.3
+	s.gravity = Vector3(0.15, 0.9, 0.05)
+	s.damping_min = 0.3
+	s.damping_max = 1.0
 	root.add_child(s)
+	# Duenner Rauchfaden
+	var w = particles(Color(0.09, 0.075, 0.07, 0.3), int(clamp(6.0 * scale, 4.0, 16.0)), 0.24 * scale, 2.4, false, "smoke.png")
+	w.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	w.emission_sphere_radius = 0.12 * scale
+	w.direction = Vector3.UP
+	w.spread = 12
+	w.initial_velocity_min = 0.7 * scale
+	w.initial_velocity_max = 1.4 * scale
+	w.gravity = Vector3(0.12, 0.45, 0)
+	w.position.y = 0.3 * scale
+	w.preprocess = 1.2
+	root.add_child(w)
 	if light:
 		var l = OmniLight3D.new()
 		l.light_color = col.lightened(0.2)
@@ -172,6 +323,52 @@ static func afterimage(parent: Node, rig, col: Color):
 		tw.tween_callback(copy.queue_free)
 		if list.size() > 6 and mi != rig.body:
 			break
+
+# ---------------------------------------------------------------- Bodenringe (Shader)
+
+static func ring_mat(col: Color, style: int, glow: = 2.2, ring_r: = 0.88, ring_w: = 0.022) -> ShaderMaterial:
+	if ring_shader == null:
+		ring_shader = load("res://assets/shaders/ring.gdshader")
+	var m = ShaderMaterial.new()
+	m.shader = ring_shader
+	m.set_shader_parameter("tint", col)
+	m.set_shader_parameter("style", float(style))
+	m.set_shader_parameter("glow", glow)
+	m.set_shader_parameter("ring_r", ring_r)
+	m.set_shader_parameter("ring_w", ring_w)
+	m.set_shader_parameter("noise_tex", Lib.tex("noise.jpg"))
+	m.set_shader_parameter("time_offset", randf() * 10.0)
+	m.render_priority = 2
+	return m
+
+static func ring_plane(parent: Node, mat: ShaderMaterial, pos: Vector3, half: float) -> MeshInstance3D:
+	var mi = MeshInstance3D.new()
+	var pm = PlaneMesh.new()
+	pm.size = Vector2(half * 2.0, half * 2.0)
+	mi.mesh = pm
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	mi.global_position = pos
+	return mi
+
+# Dekorativer Runenring auf dem Boden (Arena-Themes, Portale).
+static func rune_ring(parent: Node, pos: Vector3, radius: float, col: Color, w: = 0.12) -> MeshInstance3D:
+	var half = radius / 0.88
+	var m = ring_mat(col, 2, 2.6, 0.88, clampf(w / half, 0.008, 0.08))
+	return ring_plane(parent, m, pos, half)
+
+# Schnell auslaufender Lichtring am Boden (Treffer, Teleport, Explosion).
+static func pulse(parent: Node, pos: Vector3, end_r: float, col: Color, life: = 0.4, glow: = 2.8) -> void:
+	var half = 1.0 / 0.88
+	var m = ring_mat(col, 1, glow, 0.88, 0.03)
+	var mi = ring_plane(parent, m, pos, half)
+	mi.scale = Vector3(0.2, 1.0, 0.2)
+	var tw = mi.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(mi, "scale", Vector3(end_r, 1.0, end_r), life).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_method(func(v): m.set_shader_parameter("fade", v), 1.0, 0.0, life)
+	tw.chain().tween_callback(mi.queue_free)
 
 static func shockwave(parent: Node, pos: Vector3, max_r: float, dmg: float, owner, col: Color, speed: = 14.0, warn: = true):
 	var w = preload("res://scripts/shockwave.gd").new()
@@ -206,22 +403,30 @@ static func bolt(parent: Node, top: Vector3, bottom: Vector3, col: = Color(0.75,
 	var mi = MeshInstance3D.new()
 	var im = ImmediateMesh.new()
 	mi.mesh = im
-	var m = flat(col)
+	var m = flat(Color(col.r * 2.4, col.g * 2.4, col.b * 2.4, 1.0))
 	m.vertex_color_use_as_albedo = true
+	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	mi.material_override = m
 	parent.add_child(mi)
-	for branch in 3:
-		var w = 0.22 if branch == 0 else 0.07
+	for branch in 4:
+		var w = 0.2 if branch == 0 else (0.085 if branch == 1 else 0.045)
+		var a = top
+		var b = bottom
+		if branch > 0:
+			# Abzweig: startet irgendwo auf dem Hauptblitz und zuckt zur Seite
+			a = top.lerp(bottom, randf_range(0.3, 0.7))
+			b = a.lerp(bottom, randf_range(0.2, 0.45)) + Vector3(randf_range(-1, 1), randf_range(-0.4, 0.4), randf_range(-1, 1)) * 3.0
 		im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 		var n = 12
 		for i in n + 1:
 			var t = float(i) / n
-			var p = top.lerp(bottom, t)
+			var p = a.lerp(b, t)
 			if i > 0 and i < n:
-				p += Vector3(randf_range(-1, 1), randf_range(-0.3, 0.3), randf_range(-1, 1)) * (0.7 if branch == 0 else 1.8)
-			im.surface_set_color(Color.WHITE)
-			im.surface_add_vertex(p + Vector3(w, 0, 0))
-			im.surface_add_vertex(p - Vector3(w, 0, 0))
+				p += Vector3(randf_range(-1, 1), randf_range(-0.3, 0.3), randf_range(-1, 1)) * (0.55 if branch == 0 else 1.1) * sin(t * PI)
+			var taper = pow(sin(clamp(t, 0.02, 0.98) * PI), 0.6) if branch > 0 else 0.9 + 0.1 * sin(t * 9.0)
+			im.surface_set_color(Color(1.0, 1.0, 1.0, 1.0))
+			im.surface_add_vertex(p + Vector3(w * taper, 0, 0))
+			im.surface_add_vertex(p - Vector3(w * taper, 0, 0))
 		im.surface_end()
 	var l = OmniLight3D.new()
 	l.light_color = col
@@ -229,6 +434,17 @@ static func bolt(parent: Node, top: Vector3, bottom: Vector3, col: = Color(0.75,
 	l.omni_range = 16.0
 	mi.add_child(l)
 	l.global_position = bottom + Vector3(0, 1.5, 0)
+	var spark = particles(col.lerp(Color.WHITE, 0.4), 22, 0.07, 0.5, true, "spark.png")
+	spark.one_shot = true
+	spark.explosiveness = 0.9
+	spark.spread = 180
+	spark.initial_velocity_min = 1.0
+	spark.initial_velocity_max = 5.0
+	spark.gravity = Vector3(0, -5, 0)
+	parent.add_child(spark)
+	spark.global_position = bottom + Vector3(0, 0.1, 0)
+	spark.emitting = true
+	_free_later(spark, 0.9)
 	var tw = mi.create_tween()
 	tw.tween_property(mi, "transparency", 1.0, 0.35)
 	tw.parallel().tween_property(l, "light_energy", 0.0, 0.35)

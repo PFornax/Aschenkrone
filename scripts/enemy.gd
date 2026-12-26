@@ -102,12 +102,18 @@ func _start_red():
 	l.omni_range = 3.0 + height
 	l.position = Vector3(0, height * 0.6, 0)
 	red_fx.add_child(l)
-	var p = Fx.particles(Color(1.0, 0.04, 0.02, 0.85), 50, 0.16, 0.6)
+	var p = Fx.particles(Color(1.0, 0.05, 0.02, 0.9), 60, 0.13, 0.65, true, "spark.png")
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	p.emission_sphere_radius = radius + 0.35
 	p.gravity = Vector3(0, 2.0, 0)
 	p.position.y = height * 0.55
 	red_fx.add_child(p)
+	# Warnring am Boden
+	var ring = Fx.rune_ring(red_fx, global_position, radius + 0.9, Color(1.0, 0.08, 0.03, 0.85), 0.07)
+	ring.position.y = 0.07
+	var pr = Fx.ring_plane(red_fx, Fx.ring_mat(Color(1.0, 0.08, 0.03, 0.8), 1, 2.6, 0.92, 0.04), global_position, 1.0)
+	pr.scale = Vector3(radius + 1.0, 1.0, radius + 1.0)
+	pr.position.y = 0.08
 	A.at("impactBell_heavy_000", global_position, -2, 2.2, 0.01)
 
 func _end_red():

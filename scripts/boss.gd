@@ -514,12 +514,15 @@ func glow(col: Color, energy: float, rng: float, y: float, n: = 0, spread: = 1.2
 	l.position.y = y
 	aura.add_child(l)
 	if n > 0:
-		var p = Fx.particles(Color(col.r, col.g, col.b, 0.7), n, size, 1.8)
+		var p = Fx.particles(Color(col.r, col.g, col.b, 0.85), n, size * 1.15, 1.9, true, "spark.png")
 		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 		p.emission_sphere_radius = spread
 		p.gravity = Vector3(0, 0.7, 0)
 		p.position.y = y * 0.6
 		aura.add_child(p)
+		# Additiver Aura-Ring zu Fuessen des Gegners
+		var ring = Fx.rune_ring(aura, global_position, spread + 1.1, Color(col.r, col.g, col.b, 0.55), 0.08)
+		ring.position.y = 0.06
 
 func resize(scl: float, r: float, h: float):
 	scl_to(scl)

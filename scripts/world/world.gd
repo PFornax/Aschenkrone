@@ -146,17 +146,21 @@ func make_weather(kind: String):
 	var p: CPUParticles3D
 	match kind:
 		"snow":
-			p = Fx.particles(Color(0.85, 0.9, 1.0, 0.8), 500, 0.035, 6.0)
-			p.gravity = Vector3(0.3, -0.5, 0.2)
+			p = Fx.particles(Color(0.85, 0.9, 1.0, 0.85), 600, 0.042, 7.0, true, "snow.png")
+			p.gravity = Vector3(0.35, -0.55, 0.2)
+			p.damping_min = 0.1
+			p.damping_max = 0.4
 			p.initial_velocity_min = 0.1
 			p.initial_velocity_max = 0.6
 			p.spread = 180
 		"rain":
 			p = CPUParticles3D.new()
 			var q = QuadMesh.new()
-			q.size = Vector2(0.015, 0.7)
-			var m = Fx.flat(Color(0.6, 0.7, 0.9, 0.3))
+			q.size = Vector2(0.07, 0.8)
+			var m = Fx.flat(Color(0.62, 0.72, 0.92, 0.4))
 			m.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+			m.albedo_texture = Lib.tex("rain.png")
+			m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 			q.material = m
 			p.mesh = q
 			p.amount = 900
@@ -166,8 +170,9 @@ func make_weather(kind: String):
 			p.direction = Vector3.DOWN
 			p.initial_velocity_min = 6
 			p.initial_velocity_max = 9
+			p.color_ramp = Fx._ramp("soft.png")
 		_:
-			p = Fx.particles(Color(1.0, 0.55, 0.2, 0.7), 160, 0.025, 7.0)
+			p = Fx.particles(Color(1.0, 0.55, 0.2, 0.85), 200, 0.022, 7.0, true, "spark.png")
 			p.gravity = Vector3(0.25, 0.12, 0.1)
 			p.spread = 180
 			p.initial_velocity_min = 0.1
@@ -658,7 +663,7 @@ func fog(pos: Vector3, width: float, boss_id: String, boss_pos: Vector3, center:
 	add_child(gate)
 	gate.position = pos
 	for i in 3:
-		var p = Fx.particles(Color(0.85, 0.88, 0.95, 0.16), 40, 0.8, 3.0, false, "smoke.png")
+		var p = Fx.particles(Color(0.85, 0.88, 0.95, 0.2), 40, 0.8, 3.0, false, "smoke.png")
 		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 		p.emission_box_extents = Vector3(width / 2.0, 2.0, 0.2)
 		p.position = Vector3(0, 1.0 + i, 0)
@@ -1207,11 +1212,8 @@ func _theme_floor(r: float, col: Color, metal: float, rough: float, tex: = "", e
 	return _tmesh(cm, m, arena_center + Vector3(0, -0.03, 0))
 
 func _ring_line(r: float, col: Color, y: = 0.04, w: = 0.12):
-	var t = TorusMesh.new()
-	t.inner_radius = r - w
-	t.outer_radius = r
-	t.rings = 90
-	_tmesh(t, _flat(col, true), arena_center + Vector3(0, y, 0), Vector3.ZERO, Vector3(1, 0.1, 1))
+	var c = Color(col.r, col.g, col.b, clampf(col.a * 1.5, 0.0, 0.9))
+	Fx.rune_ring(theme_node, arena_center + Vector3(0, y + 0.02, 0), r, c, w)
 
 func _storm(col: Color, n: int, size: float, grav: Vector3, height: float, add: = false):
 	var p = Fx.particles(col, n, size, 4.0, add)

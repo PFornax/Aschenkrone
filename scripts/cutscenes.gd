@@ -1336,7 +1336,7 @@ static func _finish_klinge(b, d: Dictionary) -> Array:
 			"call": func():
 				b.rig.restart("Death01", 0.3, 0.3)
 				d.p.rig.restart("Sword_Idle", 0.6, 0.3)
-				var leaves = Fx.particles(Color(0.9, 0.3, 0.1, 0.95), 90, 0.09, 4.0, false)
+				var leaves = Fx.particles(Color(0.9, 0.3, 0.1, 0.95), 90, 0.1, 4.0, false, "leaf.png")
 				leaves.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 				leaves.emission_box_extents = Vector3(3, 0.3, 3)
 				leaves.gravity = Vector3(0.3, -0.7, 0)

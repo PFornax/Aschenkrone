@@ -56,17 +56,17 @@ func _ready():
 	match kind:
 		"egg":
 			_ribs()
-			_swarm(90, Color(0.55, 1.0, 0.75), 0.07, 3.0)
+			_swarm(90, Color(0.55, 1.0, 0.75), 0.07, 3.0, "flare.png")
 		"bell":
 			_bands()
 		"ice":
 			_spikes()
 		"leaves":
-			_swarm(520, Color(0.75, 0.2, 0.08), 0.17)
+			_swarm(520, Color(0.75, 0.2, 0.08), 0.17, 0.0, "leaf.png")
 		"ash":
-			_swarm(260, Color(0.07, 0.05, 0.045), 0.14)
+			_swarm(260, Color(0.07, 0.05, 0.045), 0.14, 0.0, "splat.png")
 		"stars":
-			_swarm(220, Color(0.75, 0.82, 1.0), 0.06, 4.0)
+			_swarm(220, Color(0.75, 0.82, 1.0), 0.06, 4.0, "flare.png")
 	_prepare()
 
 # ---------------------------------------------------------------- Form
@@ -256,16 +256,23 @@ func _bands():
 	pieces.append({"n": yoke, "home": Vector3(0, h, 0), "out": Vector3.RIGHT, "row": ROWS - 1, "col": 3})
 
 # Wirbel aus Blättern, Ascheflocken oder Sternen um die Hülle.
-func _swarm(n: int, col: Color, size: float, glow: = 0.0):
+func _swarm(n: int, col: Color, size: float, glow: = 0.0, tex: = "soft.png"):
 	var q = QuadMesh.new()
 	q.size = Vector2(size, size * 1.5)
 	var m = StandardMaterial3D.new()
 	m.albedo_color = col
+	m.albedo_texture = Lib.tex(tex)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.vertex_color_use_as_albedo = false
 	if glow > 0.0:
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_color = Color(col.r * glow, col.g * glow, col.b * glow, col.a)
 		m.emission_enabled = true
 		m.emission = col
 		m.emission_energy_multiplier = glow
+		m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	q.material = m
 	var mm = MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D

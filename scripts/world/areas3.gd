@@ -29,7 +29,7 @@ static func _thicket(w: World, x0: float, z0: float, x1: float, z1: float):
 
 
 static func _fireflies(w: World, p: Vector3, n: = 24):
-	var f = Fx.particles(Color(0.7, 1.0, 0.55, 0.8), n, 0.03, 5.0)
+	var f = Fx.particles(Color(0.7, 1.0, 0.55, 0.9), n, 0.04, 5.0, true, "flare.png")
 	f.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	f.emission_box_extents = Vector3(7, 1.2, 7)
 	f.gravity = Vector3(0, 0.04, 0)

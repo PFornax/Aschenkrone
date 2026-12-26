@@ -7,24 +7,26 @@ var col: = Color(1, 0.5, 0.2)
 var speed: = 14.0
 var r: = 0.5
 var hit: = {}
-var mat: StandardMaterial3D
+var mat: ShaderMaterial
 
 func _ready():
-	var t = TorusMesh.new()
-	t.inner_radius = 0.82
-	t.outer_radius = 1.0
-	t.rings = 48
-	t.ring_segments = 8
-	mesh = t
-	mat = Fx.flat(Color(col.r, col.g, col.b, 0.8))
+	var pm = PlaneMesh.new()
+	pm.size = Vector2(2.0, 2.0)
+	mesh = pm
+	mat = Fx.ring_mat(Color(col.r, col.g, col.b, 0.95), 1, 3.0, 0.92, 0.03)
 	material_override = mat
+	mat.set_shader_parameter("fade", 1.0)
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	position.y += 0.15
+	position.y += 0.12
+	var s = r / 0.92
+	scale = Vector3(s, 1.0, s)
 
 func _physics_process(delta):
 	r += speed * delta
-	scale = Vector3(r, 1.0 + r * 0.05, r)
-	mat.albedo_color.a = 0.85 * (1.0 - r / max_r)
+	var s = r / 0.92
+	scale = Vector3(s, 1.0, s)
+	mat.set_shader_parameter("fade", clampf(1.0 - r / max_r, 0.0, 1.0))
+	mat.set_shader_parameter("spin", r * 0.12)
 	if owner_actor != null and is_instance_valid(owner_actor):
 		for t in get_tree().get_nodes_in_group(owner_actor.target_group):
 			if t.dead or hit.has(t):

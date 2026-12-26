@@ -203,7 +203,7 @@ func _place_loot():
 	add_child(n)
 	if enemy and is_instance_valid(enemy):
 		n.global_position = enemy.global_position
-	var p = Fx.particles(Color(1.0, 0.85, 0.45), 24, 0.06, 1.4)
+	var p = Fx.particles(Color(1.0, 0.85, 0.45), 24, 0.06, 1.5, true, "flare.png")
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	p.emission_sphere_radius = 0.15
 	p.gravity = Vector3(0, 0.45, 0)

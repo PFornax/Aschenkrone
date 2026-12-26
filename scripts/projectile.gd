@@ -20,9 +20,27 @@ func _ready():
 		mi.material_override = Fx.flat(Color(col.r, col.g, col.b, 0.95))
 		mi.scale.z = o.get("stretch", 1.0)
 		add_child(mi)
-		var p = Fx.particles(col, 24, s * 0.7, 0.35)
+		# Additiver Glutschein um den Kern
+		var gq = QuadMesh.new()
+		gq.size = Vector2(s * 3.2, s * 3.2)
+		var gm = Fx.flat(Color(col.r * 2.0, col.g * 2.0, col.b * 2.0, 0.7), true)
+		gm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		gm.billboard_keep_scale = true
+		gm.albedo_texture = Lib.tex("soft.png")
+		gm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		gq.material = gm
+		var glow = MeshInstance3D.new()
+		glow.mesh = gq
+		glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(glow)
+		var p = Fx.particles(col, 30, s * 0.55, 0.42, true, "spark.png")
 		p.local_coords = false
-		p.gravity = Vector3.ZERO
+		p.gravity = Vector3(0, 0.25, 0)
+		p.spread = 180
+		p.initial_velocity_min = 0.1
+		p.initial_velocity_max = 0.6
+		p.damping_min = 0.6
+		p.damping_max = 1.6
 		add_child(p)
 		var l = OmniLight3D.new()
 		l.light_color = col
@@ -73,6 +91,8 @@ func _end(direct = null):
 	if o.has("explode"):
 		var col: Color = o.get("color", Color(1, 0.5, 0.1))
 		Fx.burst(get_parent(), global_position, col, 60, 7.0, 0.14, 0.6)
+		Fx.pulse(get_parent(), global_position + Vector3(0, 0.05, 0), o.explode * 1.25, Color(col.r, col.g, col.b, 0.9), 0.38)
+		Fx.fire(get_parent(), global_position, clampf(o.explode * 0.5, 0.6, 1.6), col, true)
 		A.at("impactSoft_heavy_000", global_position, 4, 0.6)
 		var owner_actor = o.get("owner")
 		if owner_actor != null and is_instance_valid(owner_actor):

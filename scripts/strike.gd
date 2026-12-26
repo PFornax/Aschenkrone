@@ -7,39 +7,18 @@ var owner_actor = null
 var kind: = "fire"
 var t: = 0.0
 var done: = false
-var fill: MeshInstance3D
+var mat: ShaderMaterial
 var ring: MeshInstance3D
 var falling: Node3D
 
 const COLS: = {"lightning": Color(0.55, 0.7, 1.0), "bell": Color(1.0, 0.65, 0.2), "ice": Color(0.45, 0.8, 1.0), "fire": Color(1.0, 0.35, 0.05), "meteor": Color(1.0, 0.3, 0.05), "hands": Color(0.55, 0.85, 0.65), "mist": Color(0.45, 0.6, 0.35), "heal": Color(0.55, 1.0, 0.4), "slash": Color(1.0, 0.75, 0.7), "star": Color(0.65, 0.6, 1.0), "sun": Color(1.0, 0.75, 0.25)}
 
-func _disc(radius: float, col: Color, y: float) -> MeshInstance3D:
-	var mi = MeshInstance3D.new()
-	var c = CylinderMesh.new()
-	c.top_radius = radius
-	c.bottom_radius = radius
-	c.height = 0.01
-	c.radial_segments = 32
-	mi.mesh = c
-	mi.material_override = Fx.flat(col)
-	mi.position.y = y
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mi)
-	return mi
-
 func _ready():
 	var c: Color = COLS[kind]
-	_disc(r, Color(c.r, c.g, c.b, 0.14), 0.06)
-	fill = _disc(r, Color(c.r, c.g, c.b, 0.34), 0.08)
-	fill.scale = Vector3(0.01, 1, 0.01)
-	ring = MeshInstance3D.new()
-	var tm = TorusMesh.new()
-	tm.inner_radius = r - 0.06
-	tm.outer_radius = r + 0.02
-	ring.mesh = tm
-	ring.material_override = Fx.flat(Color(c.r, c.g, c.b, 0.9))
-	ring.position.y = 0.1
-	add_child(ring)
+	mat = Fx.ring_mat(Color(c.r, c.g, c.b, 0.95), 0, 2.4, 0.88, 0.02)
+	ring = Fx.ring_plane(self, mat, global_position, r / 0.88)
+	ring.position.y = 0.07
+	mat.set_shader_parameter("fill", 0.02)
 	if kind == "bell":
 		falling = Lib.prop("bell")
 		falling.scale = Vector3.ONE * (r / 2.4)
@@ -61,7 +40,9 @@ func _physics_process(delta):
 		return
 	if not done:
 		var f = clamp(t / delay, 0.01, 1.0)
-		fill.scale = Vector3(f, 1, f)
+		mat.set_shader_parameter("fill", f)
+		mat.set_shader_parameter("spin", t * 0.06)
+		mat.set_shader_parameter("glow", 2.4 + 2.0 * smoothstep(0.75, 1.0, f))
 		if falling:
 			var ff = clamp((t - delay + 0.45) / 0.45, 0.0, 1.0)
 			var from = Vector3(6, 20, 4) if kind == "meteor" else Vector3(0, 18, 0)
@@ -78,6 +59,7 @@ func _impact():
 			ch.visible = false
 	var c: Color = COLS[kind]
 	var par = get_parent()
+	Fx.pulse(par, global_position + Vector3(0, 0.09, 0), r * 1.3, Color(c.r, c.g, c.b, 0.9), 0.4, 2.8)
 	match kind:
 		"slash":
 			for i in 3:
@@ -93,7 +75,8 @@ func _impact():
 			cm.bottom_radius = r * 0.8
 			cm.height = 14.0
 			pillar.mesh = cm
-			var pm = Fx.flat(Color(1.0, 0.7, 0.25, 0.55))
+			var pm = Fx.flat(Color(1.6, 1.1, 0.4, 0.55), true)
+			pm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 			pillar.material_override = pm
 			pillar.position.y = 7.0
 			par.add_child(pillar)
@@ -139,6 +122,8 @@ func _impact():
 		_:
 			A.at("impactSoft_heavy_001", global_position, 2, 0.6)
 	Fx.burst(par, global_position + Vector3(0, 0.3, 0), c, 40, 7.0, 0.13, 0.6)
+	if kind == "fire" or kind == "meteor":
+		Fx.fire(par, global_position + Vector3(0, 0.15, 0), clampf(r * 0.55, 0.7, 1.8), Color(1.0, 0.42, 0.08), true)
 	if G.main and G.main.cam_rig:
 		var d = global_position.distance_to(G.main.player.global_position)
 		if d < 10:

@@ -459,7 +459,7 @@ func _spawn_drop():
 	var n = Interactable.new("Verlorene Runen bergen", Callable(), 0.6)
 	world.add_child(n)
 	n.position = Vector3(d.x, d.y, d.z)
-	var p = Fx.particles(Color(0.45, 1.0, 0.5), 30, 0.08, 1.3)
+	var p = Fx.particles(Color(0.45, 1.0, 0.5), 30, 0.08, 1.4, true, "flare.png")
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	p.emission_sphere_radius = 0.25
 	p.gravity = Vector3(0, 0.5, 0)

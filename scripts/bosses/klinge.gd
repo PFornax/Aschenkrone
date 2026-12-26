@@ -132,7 +132,7 @@ func look(b):
 	var tw = ring.create_tween().set_loops()
 	tw.tween_property(ring, "rotation:y", TAU, 2.4).from(0.0)
 	b.glow(PALE, 2.5, 7.0, 1.3, 40, 0.9, 0.05)
-	var leaves = Fx.particles(Color(0.9, 0.3, 0.12, 0.9), 60, 0.07, 2.5, false)
+	var leaves = Fx.particles(Color(0.9, 0.3, 0.12, 0.9), 60, 0.075, 2.5, false, "leaf.png")
 	leaves.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	leaves.emission_sphere_radius = 3.0
 	leaves.gravity = Vector3(0.6, -0.5, 0)

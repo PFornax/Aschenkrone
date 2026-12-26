@@ -470,7 +470,7 @@ func breath(pos: Vector3) -> Node3D:
 	l.light_energy = 1.6
 	l.omni_range = 4.5
 	n.add_child(l)
-	var q = Fx.particles(Color(1.0, 0.5, 0.15), 14, 0.018, 1.6)
+	var q = Fx.particles(Color(1.0, 0.5, 0.15), 14, 0.03, 1.6, true, "spark.png")
 	q.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	q.emission_sphere_radius = 0.05
 	q.gravity = Vector3(0, 0.25, 0)
