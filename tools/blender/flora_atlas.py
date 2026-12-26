@@ -105,9 +105,9 @@ def pine():
             l = S * 0.46 * (1 - t) ** 0.75 * (0.35 + 1.1 * min(1, t * 2.8)) * R.uniform(0.85, 1.1)
             tw = curve(x, y, s * R.uniform(0.72, 0.95), l, -s * 0.35, 8)
             c.taper(tw, 9, 4, (92, 76, 62))
-            twig(tw, 58 * (1 - t * 0.3), 0.36)
+            twig(tw, 66 * (1 - t * 0.3), 0.62)
     c.taper(main, 16, 5, (92, 76, 62))
-    twig(main[3:], 54, 0.42)
+    twig(main[3:], 60, 0.7)
     return c
 
 

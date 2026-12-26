@@ -74,9 +74,9 @@ const BARKS: = {
 # Leuchtendes
 const GLOWS: = {
 	"x_glut_eis": [Color(0.55, 0.82, 1.0), 1.5],
-	"x_glut_pilz": [Color(0.22, 0.95, 0.74), 1.7],
-	"x_glut_pilz2": [Color(0.5, 0.72, 1.0), 1.7],
-	"x_glut_gruft": [Color(0.45, 0.9, 0.55), 1.1],
+	"x_glut_pilz": [Color(0.12, 0.75, 0.58), 0.75],
+	"x_glut_pilz2": [Color(0.3, 0.5, 0.95), 0.75],
+	"x_glut_gruft": [Color(0.28, 0.66, 0.36), 0.7],
 	"x_glut_blitz": [Color(0.62, 0.8, 1.0), 2.4],
 }
 
@@ -126,6 +126,8 @@ static func mat(n: String) -> Material:
 				if n == "x_segel":
 					s.backlight_enabled = true
 					s.backlight = Color(0.5, 0.22, 0.1)
+			"x_schnee":
+				return Lib.world("snow")
 			"x_eisen":
 				return Lib.named("darksteel")
 			"x_dunkel":

@@ -1056,7 +1056,7 @@ static func _mond_gardens(w: World):
 
 
 static func _sturm(w: World):
-	w.environment({"top": Color(0.04, 0.05, 0.08), "hor": Color(0.24, 0.26, 0.32), "amb": Color(0.38, 0.4, 0.5), "amb_e": 0.9, 
+	w.environment({"top": Color(0.04, 0.05, 0.08), "hor": Color(0.27, 0.31, 0.38), "amb": Color(0.42, 0.47, 0.56), "amb_e": 1.25, "sat": 1.0, 
 		"sun": Color(0.75, 0.8, 0.95), "sun_e": 0.85, "sun_rot": Vector3(-0.8, 0.5, 0), "fog": Color(0.2, 0.22, 0.29), "fog_d": 0.012, "exposure": 1.1})
 	w.kill_y = -16
 	w.floor_(-7, -8, 7, 8, 0, "cobble_wet", 1.5)

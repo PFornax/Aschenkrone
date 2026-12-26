@@ -129,9 +129,17 @@ def conifer(name, seed, h, leaf_mat, bark="x_rinde", lean=0.0, wind_dir=None, sp
             d = norm(d + v(0, R.uniform(-0.12, 0.2), 0))
             l = L * R.uniform(0.75, 1.15)
             ctr = base.copy()
-            m.card(base + v(0, R.uniform(-0.12, 0.12), 0), d, norm(np.cross(UP, d)), l, l * 0.85, "nadel", leaf_mat,
+            roll = rot(d, R.uniform(-0.75, 0.75))
+            m.card(base + v(0, R.uniform(-0.12, 0.12), 0), d, roll @ norm(np.cross(UP, d)), l, l * 0.92, "nadel", leaf_mat,
                    droop=0.45 - 0.3 * t, seg=2, fold=0.22, sway=(0.05, 0.6), snow=snow * R.uniform(0.6, 1.0),
                    n=lambda q, c=ctr: norm(norm(q - c) * 0.55 + UP))
+    # Kern: gekreuzte Karten geben dem Baum von jeder Seite eine volle Silhouette
+    for k in range(4):
+        a = k * TAU / 4 + 0.4
+        for t0, hh in ((bare, 0.5), (bare + 0.3, 0.42)):
+            hh = min(hh, 1.02 - t0)
+            m.card(at(t0) + around(a) * h * 0.02, norm(UP + around(a) * 0.04), around(a), h * hh, h * spread * (1.25 if t0 == bare else 0.85), "nadel", leaf_mat,
+                   seg=3, sway=(0.0, 0.45), snow=snow * 0.6, n=lambda q: norm(v(q[0], 0.8, q[2])))
     for k in range(3):
         a = k * TAU / 3
         m.card(at(0.9), norm(UP + around(a) * 0.18), around(a + TAU / 4), h * 0.2, h * 0.13, "nadel", leaf_mat, sway=(0.1, 0.8), snow=snow)
@@ -186,7 +194,7 @@ def riesenstamm(name, seed, hanging=10, canopy=True):
     ys = [-0.4, 0.25, 0.9, 2.2, 4.0, 5.8, 7.6, 10.2]
     rr = [1.75, 1.35, 1.08, 0.94, 0.86, 0.8, 0.72, 0.55]
     pts = [v(R.uniform(-0.12, 0.12) * (i > 2), y, R.uniform(-0.12, 0.12) * (i > 2)) for i, y in enumerate(ys)]
-    m.tube(pts, rr, "x_rinde_moos", sides=14, vs=0.3, us=5, ridge=0.17, cap=True)
+    m.tube(pts, rr, "x_rinde_moos", sides=11, vs=0.3, us=5, ridge=0.17, cap=True)
     for k in range(6):
         a = k * TAU / 6 + R.uniform(-0.3, 0.3)
         d = around(a)
@@ -203,7 +211,7 @@ def riesenstamm(name, seed, hanging=10, canopy=True):
         a = k * TAU / 5 + R.random()
         y = R.uniform(5.6, 9.6)
         d = norm(around(a) + v(0, R.uniform(0.15, 0.7), 0))
-        limb(m, around(a) * 0.4 + v(0, y, 0), d, R.uniform(2.4, 3.6), 0.3, "x_rinde_moos", 1, R, sides=6, bend=0.5, grav=0.1, kids=(2, 2), leaves=crown if canopy else None)
+        limb(m, around(a) * 0.4 + v(0, y, 0), d, R.uniform(2.4, 3.6), 0.3, "x_rinde_moos", 1, R, sides=5, bend=0.5, grav=0.1, kids=(2, 2), leaves=crown if canopy else None)
     for k in range(hanging):
         a = R.random() * TAU
         rad = R.uniform(0.9, 2.6)
@@ -294,7 +302,7 @@ def pilze(name, seed, n, size, cap_mat, stem_mat="x_pilzstiel", spots=True):
         top = base + v(R.uniform(-.1, .1) * hh, hh, R.uniform(-.1, .1) * hh)
         m.tube([base - v(0, 0.05, 0), (base + top) / 2 + around(a) * 0.04 * hh, top], [hh * 0.11, hh * 0.075, hh * 0.065], stem_mat, sides=6)
         cr = hh * R.uniform(0.3, 0.44)
-        m.blob(top, (cr, cr * 0.62, cr), cap_mat, res=4, amp=0.08, seed=seed + k, flat_bottom=-cr * 0.05)
+        m.blob(top, (cr, cr * 0.62, cr), cap_mat, res=3, amp=0.08, seed=seed + k, flat_bottom=-cr * 0.05)
         if spots and k < 3:
             for s in range(5):
                 sa = R.random() * TAU
@@ -840,6 +848,10 @@ def kristall(m, p, d, h, r, R):
 
 def alles():
     wind = v(1, 0, 0)
+    # ---- Schneewehen
+    for i in range(3):
+        n = neu("v_schnee%d" % (i + 1))
+        n.blob(v(0, 0.0, 0), ([0.7, 0.45, 1.0][i], [0.16, 0.13, 0.22][i], [0.55, 0.4, 0.7][i]), "x_schnee", res=5, amp=0.35, freq=1.4, seed=900 + i, flat_bottom=-0.02, uv=0.6)
     # ---- Vorstadt: aschgraue Stadtbäume, Dornen, Disteln
     for i in range(3):
         dead_tree("v_stadt_baum%d" % (i + 1), 101 + i, [5.2, 6.4, 4.0][i], [0.24, 0.3, 0.27][i], "x_asche", depth=3 if i < 2 else 2, broken=i == 2)
@@ -881,7 +893,7 @@ def alles():
     for i in range(3):
         riesenstamm("v_wald_stamm%d" % (i + 1), 300 + i, hanging=[10, 6, 14][i])
         farn("v_wald_farn%d" % (i + 1), 310 + i, [1.1, 0.75, 1.5][i], "x_bl_farn", n=[9, 8, 11][i])
-        pilze("v_wald_pilz%d" % (i + 1), 320 + i, [5, 9, 3][i], [0.42, 0.22, 0.85][i], ["x_glut_pilz", "x_glut_pilz2", "x_glut_pilz"][i])
+        pilze("v_wald_pilz%d" % (i + 1), 320 + i, [5, 9, 3][i], [0.42, 0.22, 0.85][i], ["x_glut_pilz", "x_glut_pilz2", "x_glut_pilz"][i], spots=i != 1)
     for i in range(2):
         laubbaum("v_wald_baum%d" % (i + 1), 330 + i, [8.0, 6.4][i], [0.4, 0.3][i], "x_bl_laub_wald", "x_rinde_moos", hang=True, lsize=1.15)
         busch("v_wald_busch%d" % (i + 1), 335 + i, [1.6, 1.1][i], [1.2, 0.85][i], "laub", "x_bl_laub_wald", cards=17)

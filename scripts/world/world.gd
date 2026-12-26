@@ -898,7 +898,8 @@ func litter(x0: float, z0: float, x1: float, z1: float, y: float, count: int, ki
 				if i % 4 == 0:
 					prop("rock%d" % (i % 4), p - Vector3(0, 0.1, 0), rf(0, TAU), Vector3.ONE * rf(0.2, 0.5), false, {"stone": "rock_snow"})
 				else:
-					box(p, Vector3(rf(0.4, 1.4), rf(0.08, 0.18), rf(0.4, 1.2)), "snow", Vector3(0, rf(0, TAU), 0), false)
+					var drift = plant("v_schnee%d" % (1 + i % 3), p, rf(0.6, 1.3), rf(0, TAU))
+					drift.scale.y *= rf(0.5, 1.0)
 
 # Fässer, Kisten usw. entlang der Innenwände eines Rechtecks
 func edge_dress(x0: float, z0: float, x1: float, z1: float, y: float, step: = 4.0, kinds: = ["barrel_large", "crates_stacked", "box_large", "keg", "barrel_small_stack", "box_stacked", "rubble_half"], avoid: = []):
