@@ -1359,12 +1359,6 @@ func arena_theme(theme: String):
 			var sea = PlaneMesh.new()
 			sea.size = Vector2(900, 900)
 			_tmesh(sea, _flat(Color(0.66, 0.48, 0.44)), c + Vector3(0, -14, 0))
-			for i in 14:
-				var a = i * TAU / 14 + 0.2
-				var mi = Lib.prop(["pillar_tall", "pillar_broken", "spire_small"][i % 3])
-				theme_node.add_child(mi)
-				mi.position = c + Vector3(sin(a), 0, cos(a)) * (r + rng.randf_range(5, 40)) + Vector3(0, rng.randf_range(-10, -4), 0)
-				mi.rotation.z = rng.randf_range(-0.1, 0.1)
 			_tmesh(sph, _flat(Color(1.0, 0.9, 0.65)), c + Vector3(20, 22, 170), Vector3.ZERO, Vector3.ONE * 16.0)
 			_storm(Color(1.0, 0.85, 0.6, 0.6), 200, 0.04, Vector3(0.3, 0.05, 0), 5.0, true)
 		"dream":

@@ -27,7 +27,7 @@ func attacks(_b) -> Array:
 		cast("bolts", {"range": [4.0, 40.0], "cooldown": 6.0, "w": 1.5, "snd": "thunder-1", "wind": 0.55}),
 		combo([m("A", 0.34, 200.0, 4.4, {"fxn": "wave"}), m("B", 0.65, 200.0, 4.4), m("C", 0.7, 260.0, 4.5, {"fxn": "wave"}), sweep.merged({"fxn": "wave", "wind": 0.5}, true), f5], 1.0).merged({"range": [0.0, 5.5], "p": [2], "w": 2.2, "cooldown": 7.0}, true),
 		cast("pillars", {"p": [2], "cooldown": 11.0, "w": 1.6, "snd": "roar-1", "say": "Brennt. Alle."}),
-		red(cast("sunfall", {"p": [2], "cooldown": 30.0, "w": 6.0, "hold": 3.0, "hold_at": 0.3, "wind": 0.3, "say": "DER HIMMEL GEHÖRT MIR!", "snd": "roar-5"})),
+		red(cast("sunfall", {"p": [2], "cooldown": 30.0, "w": 6.0, "hold": 3.0, "hold_at": 0.3, "wind": 0.3, "say": "DER HIMMEL GEHÖRT MIR!", "snd": "roar-5", "field": true})),
 		# Phase 3: die gefangene Sonne
 		combo([s.call("A", 0.55), s.call("B", 0.8), s.call("A", 0.6), s.call("HB", 0.55, {"arc": 180.0}), s.call("C", 0.9, {"hold": 0.3, "hold_at": 0.4, "fxn": "sunwave", "dmg": 320.0})], 1.0).merged({"range": [0.0, 11.0], "w": 2.4, "cooldown": 5.0}, true),
 		s.call("HA", 0.4, {"hold": 0.6, "hold_at": 0.26, "shock": [16.0, 180.0], "shock_col": WHITE, "range": [0.0, 10.0], "dmg": 330.0}),
@@ -37,7 +37,7 @@ func attacks(_b) -> Array:
 		cast("spiral", {"p": [3], "cooldown": 11.0, "w": 2.0, "snd": "magic-3", "hold": 1.6, "hold_at": 0.3}),
 		cast("swords", {"p": [3], "cooldown": 9.0, "w": 2.0, "snd": "magic-2"}, "SHOOT"),
 		cast("nightmare", {"p": [3], "cooldown": 14.0, "w": 1.6, "snd": "magic-5", "say": "Papa? ... Es ist so hell."}),
-		red(cast("supernova", {"p": [3], "cooldown": 32.0, "w": 7.0, "hold": 5.0, "hold_at": 0.3, "wind": 0.25, "say": "SUPERNOVA.", "snd": "roar-5"})),
+		red(cast("supernova", {"p": [3], "cooldown": 32.0, "w": 7.0, "hold": 5.0, "hold_at": 0.3, "wind": 0.25, "say": "SUPERNOVA.", "snd": "roar-5", "field": true})),
 	]
 
 func fx(b, a: Dictionary):
@@ -143,7 +143,31 @@ func look(b):
 	b.glow(Color(0.5, 0.55, 1.0), 2.5, 16.0, 2.0, 60, 4.0, 0.08)
 	b.theme("cosmos")
 
+const FIELD_R: = 9.0
+var field_t: = 0.0
+
+# Waehrend er die Sonne auflaedt, stoesst ihn ein Schwerkraftfeld alles vom Leib
+func _field(b, delta):
+	var on: bool = b.state == "attack" and b.atk.get("field", false)
+	if not on:
+		field_t = 0.0
+		return
+	var c: Vector3 = b.global_position
+	field_t -= delta
+	if field_t <= 0.0:
+		field_t = 0.45
+		Fx.pulse(G.main.fx_root, c + Vector3(0, 0.15, 0), FIELD_R, Color(0.75, 0.6, 1.0, 0.9), 0.7)
+		Fx.pulse(G.main.fx_root, c + Vector3(0, b.height * 0.45, 0), FIELD_R * 0.7, Color(1.0, 0.8, 0.45, 0.5), 0.55)
+		A.at("impactBell_heavy_000", c, -8, 0.35)
+	var off: Vector3 = b.player.global_position - c
+	off.y = 0
+	var dist: float = off.length()
+	if dist < FIELD_R and not b.player.dead:
+		var k: float = 1.0 - dist / FIELD_R
+		b.player.push = off.normalized() * (6.0 + 16.0 * k)
+
 func tick(b, delta):
+	_field(b, delta)
 	if b.phase >= 2:
 		b.storm_t -= delta
 		if b.storm_t <= 0:

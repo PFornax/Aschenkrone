@@ -38,6 +38,8 @@ func attacks(_b) -> Array:
 		# Tanz der Herbstblaetter
 		red(cast("dance", {"p": [2], "cooldown": 24.0, "w": 6.0, "hold": 3.9, "hold_at": 0.3, "wind": 0.35, "say": "Tausend Herbstblätter.", "snd": "drawKnife1", "range": [0.0, 20.0]})),
 		q.call("A", 0.55, 100.0, {"range": [0.0, 0.0], "counter": true}),
+		# Gewittertanz: er schwebt, ein Blitz trifft ihn, er gibt ihn nach unten weiter
+		red(cast("tempest", {"p": [2], "cooldown": 30.0, "w": 6.0, "hold": 4.0, "hold_at": 0.3, "wind": 0.3, "say": "Der Himmel zieht mit mir.", "snd": "thunder-1", "range": [0.0, 30.0], "ward": true})),
 	]
 
 func fx(b, a: Dictionary):
@@ -58,6 +60,8 @@ func fx(b, a: Dictionary):
 					var to = (b.ppos() - from).normalized()
 					Fx.burst(G.main.fx_root, from + Vector3(0, 1, 0), PALE, 30, 2.0, 0.1, 0.5, true, 0.0)
 					b.line(from, to, 8, 1.3, 0.9, 0.55, 0.04, 140.0, "slash"))
+		"tempest":
+			pass # laeuft ueber ward_start, solange er auflaedt
 		"dance":
 			# drei Sturmboeen aus Schnitten, dann der letzte Schnitt
 			for burst in 3:
@@ -78,6 +82,36 @@ func fx(b, a: Dictionary):
 				var c = b.ppos()
 				b.blink(c + b.player.forward() * 4.0, RED)
 				b.line(b.global_position, (c - b.global_position).normalized(), 7, 1.4, 1.2, 0.6, 0.02, 220.0, "slash"))
+
+const BOLT: = Color(0.7, 0.85, 1.0)
+
+func ward_start(b, node: Node3D):
+	var c: Vector3 = b.center()
+	b.blink(c, PALE)
+	b.lift_to(3.4, 0.8)
+	var l: = OmniLight3D.new()
+	l.light_color = BOLT
+	l.light_energy = 5.0
+	l.omni_range = 11.0
+	l.position.y = 4.4
+	node.add_child(l)
+	# Blitz aus dem Himmel in den Schwebenden, dann kleine Blitze in den Boden
+	for i in 5:
+		b.later(0.75 + i * 0.62, func():
+			if not b.guarded:
+				return
+			var body: Vector3 = b.global_position + Vector3(0, b.ward_lift + 1.1, 0)
+			Fx.bolt(G.main.fx_root, body + Vector3(randf_range(-2, 2), 30.0, randf_range(-2, 2)), body, BOLT)
+			Fx.burst(G.main.fx_root, body, BOLT, 60, 9.0, 0.07, 0.4)
+			A.at("thunder-1", body, 4, 1.1 + i * 0.06)
+			G.main.cam_rig.shake(0.25)
+			var targets: = [b.ppos(0.25)]
+			for k in 4:
+				var a: float = k * TAU / 4 + i * 0.6
+				targets.append(c + Vector3(cos(a), 0, sin(a)) * (3.0 + i * 1.9))
+			for t in targets:
+				b.strike_at(t, 1.5, 0.85, 175.0, "lightning")
+				Fx.bolt(G.main.fx_root, body, t + Vector3(0, 0.1, 0), Color(0.55, 0.7, 1.0)))
 
 # Abwehr wie im Schwertduell: Spielerangriff wird zurueckgeschlagen, dann Konter
 func intercept(b, from, inf: Dictionary) -> bool:

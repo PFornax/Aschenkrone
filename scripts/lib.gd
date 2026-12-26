@@ -205,7 +205,7 @@ static func _load_props():
 	if not props.is_empty():
 		return
 	# weapons zuletzt: ersetzt die alten Waffen gleichen Namens
-	for f in ["props", "props2", "props3", "world", "weapons"]:
+	for f in ["props", "props2", "props3", "world", "weapons", "boss_extra"]:
 		var s = load("res://assets/models/%s.glb" % f).instantiate()
 		for c in s.find_children("*", "MeshInstance3D", true, false):
 			props["breaking_wheel" if String(c.name) == "breaking" else String(c.name)] = c.mesh

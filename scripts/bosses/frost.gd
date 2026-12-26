@@ -23,7 +23,7 @@ func attacks(_b) -> Array:
 		m("POUND", 0.28, 150.0, 2.8, {"fxn": "spikes", "range": [3.0, 20.0], "p": [2], "cooldown": 6.0, "w": 1.8}),
 		red(cast("nova", {"range": [0.0, 8.0], "p": [2], "cooldown": 13.0, "w": 2.0, "say": "Erstarre!", "snd": "ice-3"})),
 		cast("lances", {"range": [0.0, 30.0], "p": [2], "cooldown": 8.0, "w": 2.0, "snd": "ice-2"}, "SHOOT"),
-		red(cast("bloom", {"hold": 4.2, "hold_at": 0.3, "wind": 0.3, "cooldown": 30.0, "p": [2], "w": 6.0, "say": "Winterblüte.", "snd": "ice-3"})),
+		red(cast("bloom", {"hold": 4.2, "hold_at": 0.3, "wind": 0.3, "cooldown": 30.0, "p": [2], "w": 6.0, "say": "Winterblüte.", "snd": "ice-3", "ward": true})),
 	]
 
 func fx(b, a: Dictionary):
@@ -67,6 +67,45 @@ func fx(b, a: Dictionary):
 			b.later(4.3, func():
 				b.shockw(c, 22.0, 220.0, ICE, 14.0)
 				Fx.burst(G.main.fx_root, c + Vector3(0, 2, 0), ICE, 200, 16.0, 0.2, 1.4))
+
+# Waehrend der Winterbluete steckt sie in einem Eiskristall, darunter leuchtet der Boden weiss
+func ward_start(b, node: Node3D):
+	var c: Vector3 = b.global_position
+	var ice: = StandardMaterial3D.new()
+	ice.albedo_color = Color(0.35, 0.65, 1.0, 0.3)
+	ice.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ice.cull_mode = BaseMaterial3D.CULL_DISABLED
+	ice.roughness = 0.08
+	ice.metallic = 0.3
+	ice.emission_enabled = true
+	ice.emission = Color(0.2, 0.45, 0.8)
+	ice.emission_energy_multiplier = 0.25
+	var shell: = Lib.prop("kristall_huelle")
+	shell.material_override = ice
+	node.add_child(shell)
+	var crown: = Lib.prop("kristall_kranz", {"ice": ice})
+	node.add_child(crown)
+	for n in [shell, crown]:
+		n.scale = Vector3(1.0, 0.05, 1.0) * b.scl
+		n.create_tween().tween_property(n, "scale", Vector3.ONE * b.scl, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var glow: = Fx.ring_plane(node, Fx.ring_mat(Color(0.92, 0.97, 1.0, 0.85), 1, 1.8, 0.88, 0.05), c + Vector3(0, 0.09, 0), 1.0)
+	glow.scale = Vector3(4.2, 1.0, 4.2)
+	var disc: = MeshInstance3D.new()
+	var q: = PlaneMesh.new()
+	q.size = Vector2.ONE * 9.0
+	var m: = Fx.flat(Color(0.85, 0.93, 1.0, 0.45))
+	m.albedo_texture = Lib.tex("soft.png")
+	q.material = m
+	disc.mesh = q
+	disc.position.y = 0.06
+	node.add_child(disc)
+	var l: = OmniLight3D.new()
+	l.light_color = Color(0.9, 0.95, 1.0)
+	l.light_energy = 2.0
+	l.omni_range = 9.0
+	l.position.y = 0.6
+	node.add_child(l)
+	A.at("impactGlass_heavy_000", c, 4, 0.5)
 
 func look(b):
 	b.d["float"] = 0.3
