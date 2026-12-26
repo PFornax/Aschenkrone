@@ -685,7 +685,8 @@ func portal(pos: Vector3, yaw: float, label: String, to_area: String, to_spawn: 
 			A.play("error_004", -6)
 
 # Rückweg durch den Durchgang, durch den man das Gebiet zu Fuß erreicht
-const BACK: = {"gruft": ["Die Gefallene Vorstadt", "vorstadt", "v_tief", "boss_glocke"], "mond": ["Die Weinende Gruft", "gruft", "g_tief", "boss_mutter"],
+const BACK: = {"riss": ["Der Flüsterwald", "wald", "w_riss", "boss_geist"],
+	"gruft": ["Die Gefallene Vorstadt", "vorstadt", "v_tief", "boss_glocke"], "mond": ["Die Weinende Gruft", "gruft", "g_tief", "boss_mutter"],
 	"sturm": ["Die Hundert-Tage-Felder", "felder", "f_tief", "boss_prinz"], "wald": ["Die Gefallene Vorstadt", "vorstadt", "v_markt", "boss_glocke"],
 	"gipfel": ["Der Mondscheingarten", "mond", "m_sterne", "boss_frost"]}
 
@@ -709,12 +710,12 @@ func passage(flag: String, pos: Vector3, yaw: float, label: String, to_area: Str
 	pending_passages.append([flag, pos, yaw, label, to_area, to_spawn])
 	open_passages()
 
-func arena_passage(boss_id: String, label: String, to_area: String, to_spawn: String, back_spawn: String):
+func arena_passage(boss_id: String, label: String, to_area: String, to_spawn: String, back_spawn: String, flag: = ""):
 	var a: Dictionary = arenas[boss_id]
 	var d: Vector3 = a.center - a.entry
 	d.y = 0
 	d = d.normalized()
-	passage("boss_" + boss_id, a.center + d * (a.radius - 3.5), atan2(-d.x, -d.z), label, to_area, to_spawn, back_spawn)
+	passage(flag if flag != "" else "boss_" + boss_id, a.center + d * (a.radius - 3.5), atan2(-d.x, -d.z), label, to_area, to_spawn, back_spawn)
 
 func open_passages():
 	for e in pending_passages.duplicate():
@@ -722,6 +723,19 @@ func open_passages():
 			pending_passages.erase(e)
 			portal(e[1], e[2], e[3], e[4], e[5])
 
+
+# Gewitter über einer Lichtung: hier wartet etwas
+func thunder_spot(c: Vector3, r: float):
+	var t: = Timer.new()
+	t.wait_time = 1.7
+	t.autostart = true
+	add_child(t)
+	t.timeout.connect(func():
+		var at: = c + Vector3(randf_range(-r, r), 0.1, randf_range(-r, r))
+		Fx.bolt(G.main.fx_root, at + Vector3(randf_range(-3, 3), 34.0, randf_range(-3, 3)), at, Color(0.7, 0.85, 1.0))
+		if G.main.player and G.main.player.global_position.distance_to(at) < 50.0:
+			A.at("thunder-1", at, -6, randf_range(0.8, 1.2)))
+	glow(c + Vector3(0, 6, 0), Color(0.55, 0.7, 1.0), 2.5, 24.0)
 
 func fog(pos: Vector3, width: float, boss_id: String, boss_pos: Vector3, center: Vector3, radius: float):
 	var a = {"center": center, "radius": radius, "exit": pos + Vector3(0, 0.1, -2.5), "entry": pos + Vector3(0, 0.1, 3.5), "boss": null, "gate": null, "wall": null}

@@ -13,6 +13,7 @@ static func build(area: String) -> World:
 		"felder": Felder.build(w)
 		"wald": Areas3.wald(w)
 		"gipfel": Areas3.gipfel(w)
+		"riss": Areas4.riss(w)
 	_notes(w, area)
 	_weapon_chests(w, area)
 	_ways(w, area)
@@ -22,8 +23,8 @@ static func build(area: String) -> World:
 	w.optimize()
 	return w
 
-const NAMES: = {"friedhof": "Das Gräberfeld der Wache", "hub": "Der Aschenhort", "vorstadt": "Die Gefallene Vorstadt", "mond": "Der Mondscheingarten", "sturm": "Die Sturmfeste", "gruft": "Die Weinende Gruft", "felder": "Die Hundert-Tage-Felder", "wald": "Der Flüsterwald", "gipfel": "Der Sonnensteig"}
-const MUSIC: = {"friedhof": "area1", "hub": "hub", "vorstadt": "area1", "mond": "area2", "sturm": "area3", "gruft": "area4", "felder": "area5", "wald": "area6", "gipfel": "area7"}
+const NAMES: = {"friedhof": "Das Gräberfeld der Wache", "hub": "Der Aschenhort", "vorstadt": "Die Gefallene Vorstadt", "mond": "Der Mondscheingarten", "sturm": "Die Sturmfeste", "gruft": "Die Weinende Gruft", "felder": "Die Hundert-Tage-Felder", "wald": "Der Flüsterwald", "gipfel": "Der Sonnensteig", "riss": "Das Land hinter dem Gewitter"}
+const MUSIC: = {"friedhof": "area1", "hub": "hub", "vorstadt": "area1", "mond": "area2", "sturm": "area3", "gruft": "area4", "felder": "area5", "wald": "area6", "gipfel": "area7", "riss": "area3"}
 
 # Lesbare Fundstücke in den alten Gebieten, jeweils neben einem Glutmal
 const NOTE_SPOTS: = {
@@ -43,6 +44,8 @@ static func _ways(w: World, area: String):
 		"mond":
 			w.arena_passage("frost", "Aschenhort", "hub", "start", "m_tief")
 			w.passage("boss_frost", Vector3(53, 5, 146.5), PI, "Der Sonnensteig", "gipfel", "p_start", "m_sterne")
+		"wald":
+			w.arena_passage("klinge", "Der Riss im Himmel", "riss", "r_start", "w_riss", "boss_geist")
 		"felder":
 			w.arena_passage("prinz", "Die Sturmfeste", "sturm", "s_start", "f_tief")
 

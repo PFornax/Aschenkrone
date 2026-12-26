@@ -69,6 +69,23 @@ static func _type(t: String) -> Dictionary:
 	var slash_a = H("Sword_Regular_A", [0.17, 0.33], {"rec": "Sword_Regular_A_Rec", "wind": 0.34, "lunge": 0.8})
 	var slash_b = H("Sword_Regular_B", [0.18, 0.33], {"rec": "Sword_Regular_B_Rec", "wind": 0.45, "lunge": 0.8})
 	match t:
+		# Bewohner des Landes hinter dem Gewitter
+		"sturmling":
+			var s0 = _type("assassin")
+			s0.merge({"name": "Sturmling", "hp": 520.0, "poise": 45.0, "runes": 1100, "scale": 0.92, "run": 7.4, "override": {"leather": "black", "cloth": "cloth_white"}, "float": 0.1}, true)
+			for a in s0.attacks:
+				if a.has("dmg"):
+					a.dmg *= 1.6
+				a["trail_col"] = Color(0.6, 0.8, 1.0)
+			return s0
+		"wolkenritter":
+			var w0 = _type("knight")
+			w0.merge({"name": "Wolkenritter", "hp": 1150.0, "poise": 120.0, "runes": 2400, "scale": 1.22, "radius": 0.55, "height": 2.25, "override": {"iron": "cloth_white"}}, true)
+			for a in w0.attacks:
+				if a.has("dmg"):
+					a.dmg *= 1.5
+				a["trail_col"] = Color(0.75, 0.85, 1.0)
+			return w0
 		"hollow":
 			var a1 = slash_a.duplicate();a1.next = slash_b;a1.nextp = 0.55
 			return {"name": "Hohler Soldat", "hp": 210.0, "poise": 30.0, "runes": 140, "walk": 1.7, "run": 3.8, "sight": 13.0, "aggr": 1.0, 

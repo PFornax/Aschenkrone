@@ -1111,6 +1111,9 @@ static func boss_death(b) -> Array:
 				c = "Du hast den Jungen gesehen. Am Ende. Hat er das Schwert weggelegt?"
 			lines = [["Ren", c], ["Ren", "Sag Sayo, sie muss nicht mehr auf mich warten."]]
 			last = [["Elsbeth", "Zwischen den Lampen wird es still. Jemand wird den Schrein wieder fegen müssen."]]
+		"geist":
+			lines = [["Ren", "Der Sturm lässt los."], ["Ren", "Geh hindurch. Oben wartet, was ich nicht halten konnte."]]
+			last = [["Elsbeth", "Der Blitz fährt zurück in den Himmel und lässt ihn offen stehen. Dahinter ist Land."]]
 		"zwillinge":
 			lines = [["Sternwächter", "Ist sie ... untergegangen?"], ["Sternwächter", "Schreib auf, Bruder: Abend."]]
 			last = [["Elsbeth", "Zwei Männer, die nicht wegsehen durften, schließen endlich die Augen."]]

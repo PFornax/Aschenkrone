@@ -223,6 +223,10 @@ static func wald(w: World):
 	w.fog(Vector3(0, 0, 137), 7.6, "klinge", c + Vector3(0, 0.1, 8), c, 19.6)
 	if G.flag("boss_klinge"):
 		w.bonfire("w_klinge", c + Vector3(0, 0, 9), "Lichtung der stillen Klinge")
+	# Nach dem Ende kehrt Ren als Blitzgeist auf seine Lichtung zurück
+	if G.flag("boss_klinge") and G.flag("boss_koenig") and not G.flag("boss_geist"):
+		w.fog(Vector3(0, 0, 137), 7.6, "geist", c + Vector3(0, 0.1, 8), c, 19.6)
+		w.thunder_spot(c, 12.0)
 	w.vista(Vector3(0, 0, 80), 150.0, 175.0, -14.0, "rock_dark", "rock_dark", 40, 24.0)
 
 

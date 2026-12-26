@@ -2,6 +2,7 @@ extends Node
 
 
 const BONFIRES: = {
+	"r_fuss": ["riss", "Schwelle im Gewitter"], "r_ende": ["riss", "Auge des Sturms"], 
 	"hub_fire": ["hub", "Aschenhort"], 
 	"t_grab": ["friedhof", "Aufgebrochenes Grab"], "t_tor": ["friedhof", "Vor dem Riegeltor"], 
 	"v_tor": ["vorstadt", "Zerfallenes Tor"], "v_brucke": ["vorstadt", "Glockenplatz"], "v_glocke": ["vorstadt", "Verstummter Glockenhof"], 
@@ -289,6 +290,9 @@ func enter_area(area: String, spawn: String):
 	_build_world(area)
 	G.S.area = area
 	G.set_flag("way_" + area)
+	if area == "hub" and G.flag("boss_koenig") and not G.flag("boss_geist"):
+		var where: = "Über dem Flüsterwald steht ein Gewitter, das nicht weiterzieht." if G.flag("boss_klinge") else "Über dem Flüsterwald zieht ein Gewitter auf. Die stille Klinge wartet noch."
+		get_tree().create_timer(5.0).timeout.connect(func(): hud.subtitle(where, 6.0))
 	world.respawn()
 	var sp = world.spawns.get(spawn, world.spawns.values()[0])
 	player.global_position = sp[0]

@@ -9,6 +9,7 @@ const KITS: = {
 	"prinz": preload("res://scripts/bosses/prinz.gd"),
 	"koenig": preload("res://scripts/bosses/koenig.gd"),
 	"klinge": preload("res://scripts/bosses/klinge.gd"),
+	"geist": preload("res://scripts/bosses/geist.gd"),
 	"zwillinge": preload("res://scripts/bosses/zwillinge.gd"),
 	"wendel": preload("res://scripts/bosses/wendel.gd"),
 }
@@ -62,6 +63,7 @@ static func info(bid: String) -> Dictionary:
 		"prinz": ["Prinz Corvin, der Ungesehene", "Aldrics erstgeborener Sohn", "Corvin, das brennende Tier", "boss5", "boss5b", 24000, Color(1.0, 0.45, 0.12), "roar-1", "roar-3", "f_prinz", "Asche des Prinzen", 5, "ashbrand", false],
 		"koenig": ["Aldric, der Aschenkönig", "Er, der die Sonne verschlang", "Aldric, König ohne Sonne", "boss3", "boss3b", 40000, Color(1.0, 0.75, 0.3), "roar-5", "thunder-1", "", "", 0, "", false],
 		"klinge": ["Ren, die stille Klinge", "Hüter des Schreins im Flüsterwald", "Ren, der Sturm der Herbstblätter", "boss6", "boss6b", 12000, Color(0.9, 0.35, 0.3), "drawKnife1", "drawKnife1", "w_klinge", "Lichtung der stillen Klinge", 3, "katana", true],
+		"geist": ["Rens Blitzgeist", "Was das Gewitter behalten hat", "Rens Blitzgeist", "boss6b", "boss6b", 30000, Color(0.6, 0.8, 1.0), "thunder-1", "thunder-1", "", "", 6, "", true],
 		"wendel": ["Wendel, der Letzte der Torwache", "Er wartet noch auf den Befehl zum Öffnen", "Wendel, der Letzte der Torwache", "mini", "mini", 1500, Color(0.95, 0.7, 0.4), "roar-4", "bell-1", "", "", 1, "", false],
 		"zwillinge": ["Kaspar und Melchior, die Sternwächter", "Die mit den verbrannten Augen", "Der letzte Sternwächter", "boss7", "boss7b", 20000, Color(0.6, 0.65, 1.0), "roar-3", "bell-1", "p_zwillinge", "Gipfel der Sternwächter", 4, "", true],
 	}
@@ -69,7 +71,7 @@ static func info(bid: String) -> Dictionary:
 		return {}
 	var v = t[bid]
 	var r = {"name": v[0], "title": v[1], "p2name": v[2], "music": v[3], "music2": v[4], "runes": v[5], "col": v[6], "roar": v[7], "card_sfx": v[8], "bonfire": v[9], "bonfire_title": v[10], "glut": v[11], "weapon": v[12], "side": v[13], "flag": "boss_" + bid, "phases": 2, "finisher": FINISHERS.has(bid)}
-	if bid == "wendel":
+	if bid == "wendel" or bid == "geist":
 		r.phases = 1
 	if bid == "koenig":
 		r.phases = 3
