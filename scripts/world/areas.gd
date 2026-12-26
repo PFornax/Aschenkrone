@@ -555,8 +555,9 @@ static func _vorstadt(w: World):
 
 	w.floor_(26, 20, 31, 46, 6, "wood", 0.4)
 	w.box(Vector3(28.5, 2.8, 33), Vector3(4.6, 5.6, 25.6), "brick")
-	w.floor_(23, 16, 34, 24, 6, "stone", 0.5)
-	w.box(Vector3(28.5, 2.75, 20), Vector3(10.6, 5.5, 7.6), "brick")
+	# Steg endet bei z=20, damit er nicht mit dem Holzweg (ab z=20) überlappt
+	w.floor_(23, 16, 34, 20, 6, "stone", 0.5)
+	w.box(Vector3(28.5, 2.75, 18), Vector3(10.6, 5.5, 4.0), "brick")
 	w.chest("v_shield", Vector3(28, 6, 18), 0.0, "shield", "wood", "Eichenschild")
 	w.enemy("assassin", Vector3(32, 6.1, 22), 0.0)
 	w.enemy("archer", Vector3(28.5, 6.1, 30), 0.0)
