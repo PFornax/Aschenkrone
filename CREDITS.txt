@@ -27,6 +27,11 @@ Musik (aus der als CC0 bezeichneten Sammlung github.com/zuujis-cc0, ursprünglic
 
 Rüstungen, Waffen, Architektur, Hund, Effekte: eigens für dieses Spiel erstellt (Blender / Godot).
 
+Blut-Effekt-Texturen (alle CC0, opengameart.org):
+- bloodsplat.png: "Blood splat" von TobiasM_Dev (https://opengameart.org/content/blood-splat)
+- gore.png: "Liquid Splatter Pixel Texture" von AlejandroHaibi (https://opengameart.org/content/liquid-splatter-pixel-texture)
+- droplet.png, splat.png: eigens für dieses Spiel erzeugt
+
 Zusätzliche Musik (CC0, opengameart.org)
 - "Epic Version - Toccata and Fugue" und "The Final Battle": Eldritch Grim bzw. skrjablin
 - "Gladiator's Lament - Epic Tragic Music": Sorth

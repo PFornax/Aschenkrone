@@ -464,7 +464,6 @@ func _deflect(from, poise_dmg: float, info: Dictionary, dir: Vector3):
 	stamina = min(max_stamina, stamina + 10.0)
 	iframes = 0.07
 	cam.shake(0.22)
-	G.main.hitstop(0.075)
 
 	rig.restart("Sword_Block", 0.0, 1.4)
 	rig.ap.seek(0.09, true)
@@ -786,7 +785,6 @@ func on_attack_fx(a: Dictionary):
 			e.receive_critical(self, a.cdmg)
 			A.at("impactPunch_heavy_000", e.global_position, 4, 0.8)
 			A.at("impactMetal_heavy_001", e.global_position, 0, 0.7)
-			G.main.hitstop(0.12)
 			cam.shake(0.35)
 	elif a.has("wave"):
 		Fx.shockwave(G.main.fx_root, global_position + forward() * 1.2, a.wave, a.wave_dmg, self, Color(1.0, 0.7, 0.3))
@@ -1022,18 +1020,28 @@ func receive_hit(from, dmg: float, poise_dmg: float, parryable: bool, info: = {}
 	poise -= poise_dmg
 	poise_timer = 4.0
 	push = - dir * min(9.0, poise_dmg * 0.11)
+	var anim_hit: = false
 	if poise_dmg >= 55.0 and poise <= 0:
 		poise = max_poise
 		set_state("down")
 		rig.restart("Hit_Knockback", 0.05, 0.6)
+		anim_hit = true
 		iframes = 0.9
 	elif poise <= 0:
 		poise = max_poise
 		set_state("hit")
 		rig.restart("Hit_Chest", 0.04, 0.8)
+		anim_hit = true
 	elif G.ARMORS[G.S.armor].poise < 30 or state in ["drink", "cast", "idle", "move", "block", "knife"]:
 		set_state("hit")
 		rig.restart("Hit_Chest", 0.04, 0.9)
+		anim_hit = true
+	# Freeze mitten in der Trefferanimation: Pose der Animation anspringen und dort kurz halten
+	if anim_hit:
+		rig.ap.seek(0.1, true)
+		if G.main and not G.main.busy and not G.main.cine.running and not G.main.menus.open:
+			var heavy_hit: bool = info.get("unblockable", false) or poise_dmg >= 55.0 or dmg >= 45.0
+			G.main.hitstop(0.085 if heavy_hit else 0.05)
 	iframes = max(iframes, 0.25)
 
 func damage_raw(v: float):

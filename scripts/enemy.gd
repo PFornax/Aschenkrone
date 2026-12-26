@@ -34,10 +34,8 @@ const FUSE_T: = 1.3
 const TELL_T: = 0.32
 var told: = false
 var red_fx: Node3D = null
-# Trefferfeedback: kurzes Zurueckzucken, Aufblitzen und Funken
-var flinch_t: = 0.0
-var hit_flash_mat: StandardMaterial3D = null
-var hit_flash_tw: Tween = null
+# Trefferfeedback: kurzes Zurueckzucken, Funken und Blut
+var flinch_until: = 0
 var hit_tilt_tw: Tween = null
 
 static func is_red(a: Dictionary) -> bool:
@@ -319,13 +317,13 @@ func _physics_process(delta):
 	if player.dead and aggro and state != "attack":
 		aggro = false
 		set_state("return")
-	# Kurzes Zurueckzucken nach einem Treffer unterbricht nur Bewegung, keinen Angriff
-	if flinch_t > 0.0 and state in ["chase", "strafe", "idle", "guard", "return"]:
-		flinch_t -= delta
-		move_vel = Vector3.ZERO
-		physics_move(delta)
-		return
-	flinch_t = 0.0
+	# Kurzes Zurueckzucken nach einem Treffer unterbricht nur Bewegung, keinen Angriff (echte Uhrzeit)
+	if flinch_until > 0 and state in ["chase", "strafe", "idle", "guard", "return"]:
+		if Time.get_ticks_msec() < flinch_until:
+			move_vel = Vector3.ZERO
+			physics_move(delta)
+			return
+		flinch_until = 0
 	_brain(delta, to, dist)
 	if red_fx and state != "attack":
 		_end_red()
@@ -725,7 +723,6 @@ func receive_hit(from, dmg: float, poise_dmg: float, _parryable: bool, info: = {
 	if state == "guard" and front:
 		var heavy = poise_dmg >= 38.0 or info.get("kind", "") == "heavy"
 		A.at("impactMetal_heavy_001", global_position, 2, 1.0)
-		_hit_flash(0.55)
 		Fx.burst(G.main.fx_root, global_position + Vector3(0, 1.3, 0) + forward() * 0.6, Color(1.0, 0.8, 0.45), 18, 5.0, 0.04, 0.3)
 		if heavy:
 			poise = max_poise
@@ -735,8 +732,6 @@ func receive_hit(from, dmg: float, poise_dmg: float, _parryable: bool, info: = {
 			G.main.hud.subtitle("Deckung gebrochen!", 1.0)
 		else:
 			_apply_damage(dmg * (1.0 - d.block), from)
-			if not dead:
-				_hit_flash(0.5)
 			if not dead and randf() < 0.45:
 				cd = 0.0
 				set_state("chase")
@@ -746,7 +741,6 @@ func receive_hit(from, dmg: float, poise_dmg: float, _parryable: bool, info: = {
 		if d.get("block", 0.0) > 0 and randf() < 0.3:
 			_apply_damage(dmg * 0.5, from)
 			if not dead:
-				_hit_flash(0.5)
 				set_state("guard")
 				guard_t = randf_range(0.8, 1.5)
 			return
@@ -776,7 +770,7 @@ func receive_hit(from, dmg: float, poise_dmg: float, _parryable: bool, info: = {
 		set_state("evade")
 		rig.restart("Jog_Bwd", 0.05, 2.0)
 
-# Sichtbare Trefferwirkung: Aufblitzen, Funken, leichter Rueckstoss, Zurueckzucken.
+# Sichtbare Trefferwirkung: Funken, kraeftige Blutfontaine, leichter Rueckstoss, Zurueckzucken.
 func _hit_react(from, dmg: float, poise_dmg: float, info: = {}):
 	if dead or rig == null:
 		return
@@ -793,51 +787,24 @@ func _hit_react(from, dmg: float, poise_dmg: float, info: = {}):
 	# Rueckstoss wegschieben
 	if dir != Vector3.ZERO:
 		push += dir * clampf(2.4 + dmg * 0.045, 2.4, 6.5) * k
-	_hit_flash(0.85 if not boss else 0.6)
 	# Funkenschlag am Einschlagpunkt
 	var hit_pos = global_position + Vector3(0, height * 0.62, 0) - dir * radius * 0.8
 	Fx.burst(G.main.fx_root, hit_pos, Color(1.0, 0.76, 0.42), 16, 4.5, 0.05, 0.32, true, -3.5)
-	if poise_dmg >= 35.0 or info.get("kind", "") == "heavy":
-		Fx.pulse(G.main.fx_root, global_position + Vector3(0, 0.08, 0), 1.5, Color(1.0, 0.82, 0.5, 0.85), 0.24, 2.4)
+	var heavy: bool = poise_dmg >= 35.0 or info.get("kind", "") == "heavy" or dmg >= 55.0
+	# Zusaetzlicher Blutschwall in Schlagrichtung (Stein- und Geistergegner bluten nicht)
+	if not d.get("ghost", false) and d.get("body", "") != "stone_dark":
+		Fx.blood_burst(G.main.fx_root, hit_pos, dir if dir != Vector3.ZERO else forward(), 26 if heavy else 18, 1.15 if heavy else 0.9)
 	if not boss and rig is Rig and state in ["chase", "strafe", "idle", "return"]:
-		flinch_t = clampf(0.17 + dmg * 0.004, 0.17, 0.34)
+		flinch_until = Time.get_ticks_msec() + int(clampf(0.17 + dmg * 0.004, 0.17, 0.34) * 1000.0)
 		rig.restart(d.get("hit_an", "Hit_Chest"), 0.05, 1.8)
+		# Schon die Trefferpose zeigen, damit der Freeze in der Animation liegt
+		rig.ap.seek(0.09, true)
 	# Kurzes Zurueckkippen des Oberkoerpers
 	if hit_tilt_tw and hit_tilt_tw.is_valid():
 		hit_tilt_tw.kill()
 	rig.rotation.x = -0.26 if not boss else -0.1
 	hit_tilt_tw = rig.create_tween()
 	hit_tilt_tw.tween_property(rig, "rotation:x", 0.0, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-
-func _hit_flash(amount: = 0.8):
-	if rig == null:
-		return
-	if hit_flash_mat == null:
-		hit_flash_mat = StandardMaterial3D.new()
-		hit_flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		hit_flash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		hit_flash_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		hit_flash_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		hit_flash_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-		if is_in_group("boss"):
-			hit_flash_mat.albedo_color = Color(1.0, 0.55, 0.35, 0.0)
-		else:
-			hit_flash_mat.albedo_color = Color(1.0, 0.84, 0.62, 0.0)
-	var list = []
-	if rig.get("body") != null:
-		list.append(rig.body)
-	var pcs = rig.get("pieces")
-	if pcs != null:
-		for p in pcs:
-			list.append(p)
-	for mi in list:
-		if is_instance_valid(mi) and mi is MeshInstance3D and mi.material_overlay == null:
-			mi.material_overlay = hit_flash_mat
-	if hit_flash_tw and hit_flash_tw.is_valid():
-		hit_flash_tw.kill()
-	hit_flash_mat.albedo_color.a = amount
-	hit_flash_tw = create_tween()
-	hit_flash_tw.tween_property(hit_flash_mat, "albedo_color:a", 0.0, 0.17).set_ease(Tween.EASE_OUT)
 
 func _apply_damage(dmg: float, from):
 	hp -= dmg

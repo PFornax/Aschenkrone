@@ -19,6 +19,8 @@ var mp_flash: = 0.0
 var splats: Array = []
 var trail_hp: = 1.0
 var boss_trail: = 1.0
+# Nachlaufender Lebensbalken fuer normale Gegner und Minibosse (Instanz-ID -> Anteil)
+var enemy_trails: = {}
 var shown_runes: = 0.0
 var fade: ColorRect
 var help_t: = 0.0
@@ -177,6 +179,23 @@ func _process(delta):
 			boss_trail = max(bf, move_toward(boss_trail, bf, delta * 0.22))
 			if b.last_hurt > 3.0:
 				b.shown_dmg = 0.0
+		# Lebensbalken-Nachlauf auch fuer normale Gegner und Minibosse
+		var alive = {}
+		for e in get_tree().get_nodes_in_group("enemy"):
+			if e.is_in_group("boss") or e.dead:
+				continue
+			var id = e.get_instance_id()
+			var ef = clamp(e.hp / e.max_hp, 0.0, 1.0)
+			var tr = enemy_trails.get(id, ef)
+			if tr < ef:
+				tr = ef
+			else:
+				tr = move_toward(tr, ef, delta * 0.3)
+			enemy_trails[id] = tr
+			alive[id] = true
+		for id in enemy_trails.keys():
+			if not alive.has(id):
+				enemy_trails.erase(id)
 		shown_runes = move_toward(shown_runes, float(G.S.runes), max(40.0, abs(G.S.runes - shown_runes) * 3.0) * delta)
 	c.queue_redraw()
 
@@ -357,7 +376,7 @@ func _miniboss_bars(s: Vector2):
 			continue
 		var pos = Vector2(s.x / 2 - w / 2 + 40, s.y - 66 - i * 56)
 		_text(pos + Vector2(0, -9), e.d.title, 20, Color(0.95, 0.92, 0.85))
-		_bar(pos, w, 11, clamp(e.hp / e.max_hp, 0.0, 1.0), Color(0.6, 0.05, 0.04))
+		_bar(pos, w, 11, clamp(e.hp / e.max_hp, 0.0, 1.0), Color(0.6, 0.05, 0.04), enemy_trails.get(e.get_instance_id(), 1.0))
 		_posture(Vector2(pos.x + w / 2, pos.y + 18), w * 0.7, 6.0, e)
 		if e.state == "parried":
 			_deathblow(pos + Vector2(-22, 5))
@@ -424,7 +443,7 @@ func _world_markers(k: float, s: Vector2):
 		if cam.is_position_behind(wp) or wp.distance_to(cam.global_position) > 35:
 			continue
 		var sp = cam.unproject_position(wp) / k
-		_bar(sp + Vector2(-42, 0), 84, 6, clamp(e.hp / e.max_hp, 0.0, 1.0), Color(0.68, 0.08, 0.06))
+		_bar(sp + Vector2(-42, 0), 84, 6, clamp(e.hp / e.max_hp, 0.0, 1.0), Color(0.68, 0.08, 0.06), enemy_trails.get(e.get_instance_id(), 1.0))
 		if e.last_hurt < 2.5 and e.shown_dmg > 0:
 			_text(sp + Vector2(44, -6), str(int(e.shown_dmg)), 16, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, 80)
 		elif e.last_hurt >= 2.5:
