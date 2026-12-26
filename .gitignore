@@ -11,3 +11,6 @@ build/
 *.pck
 *.zip
 *.tmp
+
+# Python
+__pycache__/
