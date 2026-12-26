@@ -831,7 +831,7 @@ const STOCK: = {
 
 func shop(vendor: String):
 	var S = G.S
-	var list = []
+	var list = [{"text": "Verkaufen ...", "desc": "Trage, was du nicht brauchst, gegen Runen ein.", "cb": func(): sell(vendor)}]
 	for entry in STOCK[vendor]:
 		var e = entry
 		var kind: String = e[0]
@@ -877,6 +877,32 @@ func shop(vendor: String):
 	show_list("Handel", list, func(): close(), "Runen: %d" % S.runes, 0.3, false, 0.3, 600)
 
 
+func _confirm_dev(back: Callable, p: bool):
+	var yes: = func():
+		G.cfg.dev = true
+		G.save_cfg()
+		settings(back, p)
+	show_list("Entwicklermodus einschalten?", [{"text": "Ja, ich will testen", "desc": "Öffnet Werkzeuge, die das Spiel aushebeln.", "cb": yes}], func(): settings(back, p), "Nur zum Testen gedacht. Er verändert deinen Spielstand.", 0.5, p, 0.55, 520)
+
+func sell(vendor: String):
+	var list: = []
+	for offer in Trade.offers():
+		var o: Dictionary = offer
+		var do: = func():
+			if Trade.sell(o):
+				A.play("handleCoins", 2)
+				G.save_game()
+			sell(vendor)
+		var cb: = do
+		if o.gear:
+			cb = func():
+				show_list("Wirklich verkaufen?", [{"text": "%s verkaufen für %d Runen" % [o.name, o.value], "cb": do}], func(): sell(vendor), "Ausrüstung ist danach weg, auch ihre Verstärkung.", 0.3, false, 0.3, 600)
+		list.append({"text": "%s    —    %d Runen" % [o.name, o.value], "cb": cb})
+	var info: = "Runen: %d" % G.S.runes
+	if list.is_empty():
+		info += "    Du hast nichts, was er kaufen würde."
+	show_list("Verkaufen", list, func(): shop(vendor), info, 0.3, false, 0.3, 600)
+
 func pause():
 	var entries = [
 		{"text": "Weiterspielen", "cb": func(): close()}, 
@@ -894,19 +920,7 @@ func pause():
 			close()
 			G.main.unstuck()})
 	if G.cfg.dev:
-		var dev: = [{"text": "Unverwundbar: %s  [F4]" % ("An" if G.cfg.get("god", false) else "Aus"), "desc": "Kein Schaden, kein Tod, auch nicht durch Stürze.", "cb": func():
-			G.main.toggle_god()
-			pause()}]
-		if G.main.can_skip_phase():
-			dev.append({"text": "Bossphase überspringen  [F7]", "desc": "Löst die nächste Phase aus; in der letzten Phase den Tod.", "cb": func():
-				close()
-				G.main.skip_phase()})
-		if G.main.can_skip_boss():
-			dev.append({"text": "Boss überspringen  [F9]", "desc": "Besiegt den Boss dieses Gebiets sofort, mit Belohnung.", "cb": func():
-				close()
-				G.main.skip_boss()})
-		for i in dev.size():
-			entries.insert(1 + i, dev[i])
+		entries.insert(1, {"text": "Entwicklermenü", "desc": "Werkzeuge zum Testen.", "cb": func(): DevMenu.open(self)})
 	show_list("Pause", entries, func(): close(), "Spielzeit %d:%02d · Tode: %d" % [int(G.S.time) / 60, int(G.S.time) % 60, G.S.deaths], 0.5, true, 0.55, 420)
 
 func controls(back: Callable, p: = false):
@@ -1048,11 +1062,17 @@ func settings(back: Callable, p: = false):
 	_selector(list, "quality", "Grafikqualität", ["Niedrig", "Mittel", "Hoch"][int(cfg.quality)], func(d):
 		cfg.quality = posmod(int(cfg.quality) + d, 3)
 		G.main.apply_quality(), back, p)
+	_slider(list, "brightness", "Helligkeit", 0.7, 1.6, 0.05, percent)
 	_label(list, "Vollbild: Die Auflösung bestimmt die Schärfe der Spielwelt. Manche Effekte gelten erst im nächsten Gebiet.", 14, Color(0.6, 0.57, 0.5))
 
 	_section(list, "Entwickler")
 	_selector(list, "dev", "Entwicklermodus", "An" if cfg.dev else "Aus", func(_d):
-		cfg.dev = not cfg.dev, back, p)
+		if cfg.dev:
+			cfg.dev = false
+			cfg.god = false
+			cfg.dev_show = false
+		else:
+			_confirm_dev.call_deferred(back, p), back, p)
 	if cfg.dev:
 		_selector(list, "god", "Unverwundbar  [F4]", "An" if cfg.get("god", false) else "Aus", func(_d):
 			G.main.toggle_god(), back, p)

@@ -135,7 +135,7 @@ func _impact():
 				continue
 			var d2 = tg.global_position - global_position
 			if Vector2(d2.x, d2.z).length() < r + tg.radius * 0.5 and abs(d2.y) < 2.5:
-				tg.receive_hit(owner_actor, dmg, 45.0, false, {"unblockable": true, "frost": kind == "ice"})
+				tg.receive_hit(owner_actor, dmg, 45.0, false, {"unblockable": true, "frost": kind == "ice", "strike": true, "el": Dmg.STRIKES.get(kind, ""), "elp": 1.0, "dt": Dmg.STRIKES.get(kind, "wucht")})
 
 
 # Skeletthände, die aus dem Boden brechen.

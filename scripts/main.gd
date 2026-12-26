@@ -83,6 +83,8 @@ func apply_quality():
 	if G.cfg.fullscreen:
 		scale *= clamp(float(resolution().x) / screen_size().x, 0.35, 1.0)
 	vp.scaling_3d_scale = scale
+	if world and world.env:
+		world.env.adjustment_brightness = float(G.cfg.brightness)
 	if DisplayServer.get_name() == "headless" or G.autotest:
 		return
 	var want = DisplayServer.WINDOW_MODE_FULLSCREEN if G.cfg.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED

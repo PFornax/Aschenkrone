@@ -74,6 +74,7 @@ func environment(o: Dictionary):
 		env.ssao_intensity = 2.2
 	env.adjustment_enabled = true
 	env.adjustment_contrast = 1.14
+	env.adjustment_brightness = float(G.cfg.brightness)
 	env.adjustment_saturation = o.get("sat", 0.95) * 0.68
 	# Volumetrischer Nebel für Tiefe
 	if G.cfg.quality >= 1:
@@ -557,6 +558,7 @@ func illusory_wall(id: String, center: Vector3, size: Vector3, mat: = "brick"):
 	add_child(w)
 	var n = Interactable.new("Die Wand untersuchen", Callable(), 0.4)
 	add_child(n)
+	n.add_to_group("secret")
 	n.position = Vector3(center.x, center.y - size.y / 2.0, center.z)
 	n.action = func():
 		G.set_flag("wall_" + id)

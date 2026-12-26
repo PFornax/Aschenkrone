@@ -249,6 +249,13 @@ func _apply_damage(dmg: float, from):
 			gen += 1
 	super._apply_damage(dmg, from)
 
+# Brand zieht einem Boss Leben ab, beendet aber nie selbst eine Phase
+func _apply_burn(v: float):
+	if is_partner or kit.has_method("duo_damage") or broken or transitioning or pending:
+		return
+	hp = max(max_hp * (_threshold() if phase < phases else 0.0) + 2.0, hp - v)
+	last_hurt = 0.0
+
 func _begin_transition():
 	pending = false
 	transitioning = true

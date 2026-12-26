@@ -9,20 +9,20 @@ const CFG_PATH: = "user://aschenkrone_cfg.json"
 
 var S: = {}
 var main = null
-var cfg: = {"sens": 1.0, "music": 0.7, "sfx": 0.85, "quality": 2, "invert_y": false, "fullscreen": true, "dev": false, "god": false, "res": "native"}
+var cfg: = {"sens": 1.0, "music": 0.7, "sfx": 0.85, "quality": 2, "invert_y": false, "fullscreen": true, "dev": false, "god": false, "res": "native", "brightness": 1.0, "dev_show": false}
 var autotest: = false
 # Zeitweilige Stärkungen durch Gegenstände (Sekunden).
 var buffs: = {"atk": 0.0, "def": 0.0, "stam": 0.0, "heal": 0.0}
 
 
 const CLASSES: = {
-	"ritter": {"name": "Ritter", "desc": "Ausgewogen. Langschwert, Drachenschild und Kettenrüstung. Mittlere Rolle.", 
+	"ritter": {"name": "Ritter", "res": {"schnitt": 0.85, "stich": 0.9, "blitz": 1.15}, "desc": "Ausgewogen. Langschwert, Drachenschild und Kettenrüstung. Mittlere Rolle.", 
 		"level": 9, "stats": {"vig": 14, "mind": 9, "end": 12, "str": 13, "dex": 12, "int": 7}, 
 		"weapon": "longsword", "shield": "kite", "armor": "ritter", "spell": "klingensturm", "flask_hp": 4, "runes": 0}, 
 	"dieb": {"name": "Assassine", "desc": "Leicht und schnell. Säbel und Buckler mit weitem Parierfenster. Schnellste Ausweichrolle.", 
 		"level": 8, "stats": {"vig": 11, "mind": 11, "end": 13, "str": 9, "dex": 16, "int": 9}, 
 		"weapon": "sabre", "shield": "buckler", "armor": "leder", "spell": "schattenschritt", "flask_hp": 4, "runes": 0}, 
-	"koloss": {"name": "Koloss", "desc": "Schwer gepanzert. Großschwert, viel Leben und Standfestigkeit, träge Rolle.", 
+	"koloss": {"name": "Koloss", "res": {"schnitt": 0.85, "stich": 0.85, "wucht": 0.88, "frost": 1.1, "blitz": 1.2}, "desc": "Schwer gepanzert. Großschwert, viel Leben und Standfestigkeit, träge Rolle.", 
 		"level": 10, "stats": {"vig": 17, "mind": 8, "end": 15, "str": 18, "dex": 8, "int": 7}, 
 		"weapon": "greatsword", "shield": "tower", "armor": "koloss", "spell": "erdstoss", "flask_hp": 4, "runes": 0}, 
 	"hexer": {"name": "Aschenhexer", "desc": "Zerbrechlich, aber mit starken Feuerzaubern und viel Mana. Leichte Robe.", 
@@ -37,21 +37,21 @@ const STAT_DESC: = {"vig": "Erhöht Lebenspunkte.", "mind": "Erhöht Mana.", "en
 
 
 const WEAPONS: = {
-	"longsword": {"name": "Langschwert", "mesh": "w_longsword", "dmg": 62, "weight": 6.0, "spd": 1.0, "reach": 2.3, "poise": 22, "str": 0.9, "dex": 0.9, "moves": "sword", "desc": "Verlässliche Klinge der Ritterschaft."}, 
-	"sabre": {"name": "Dämmersäbel", "mesh": "w_sabre", "dmg": 52, "weight": 3.5, "spd": 1.22, "reach": 2.1, "poise": 15, "str": 0.4, "dex": 1.5, "moves": "sword", "crit": 1.15, "desc": "Schnelle, gekrümmte Klinge. Starke Gegenstöße."}, 
-	"greatsword": {"name": "Großschwert", "mesh": "w_greatsword", "dmg": 110, "weight": 16.0, "spd": 0.76, "reach": 3.0, "poise": 48, "str": 1.6, "dex": 0.3, "moves": "great", "desc": "Gewaltige Klinge. Bricht Haltungen."}, 
-	"staff": {"name": "Glutklinge", "mesh": "w_staff", "dmg": 44, "weight": 4.0, "spd": 1.0, "reach": 2.4, "poise": 14, "str": 0.4, "dex": 0.7, "int": 1.0, "moves": "sword", "desc": "Zauberstab mit Klauenspitze. Verstärkt Zauber."}, 
-	"claymore": {"name": "Zweihänder Gawens", "mesh": "w_claymore", "dmg": 88, "weight": 10.0, "spd": 0.88, "reach": 2.7, "poise": 34, "str": 1.2, "dex": 0.9, "moves": "great", "price": 5200, "desc": "Sir Gawens Ersatzklinge."}, 
-	"rapier": {"name": "Mondrapier", "mesh": "w_rapier", "dmg": 56, "weight": 3.0, "spd": 1.32, "reach": 2.5, "poise": 12, "str": 0.2, "dex": 1.7, "moves": "sword", "crit": 1.35, "price": 3800, "desc": "Nadelfein. Verheerend nach einem Parry."}, 
-	"greataxe": {"name": "Henkersaxt", "mesh": "w_greataxe", "dmg": 122, "weight": 18.0, "spd": 0.68, "reach": 2.7, "poise": 60, "str": 1.9, "dex": 0.1, "moves": "great", "price": 4600, "desc": "Nur für die Stärksten."}, 
-	"frostblade": {"name": "Isoldes Frostklinge", "mesh": "w_frostblade", "dmg": 74, "weight": 5.0, "spd": 1.12, "reach": 2.5, "poise": 22, "str": 0.5, "dex": 1.6, "int": 0.8, "moves": "sword", "desc": "Seele der Winterklinge. Frostschaden."}, 
-	"cleaver": {"name": "Henkersbeil", "mesh": "w_cleaver", "dmg": 70, "weight": 7.0, "spd": 0.98, "reach": 2.0, "poise": 28, "str": 1.3, "dex": 0.6, "moves": "sword", "desc": "Kurz, schwer und unhöflich."}, 
-	"censer": {"name": "Weihrauchgeißel", "mesh": "w_censer", "dmg": 58, "weight": 6.0, "spd": 0.94, "reach": 2.6, "poise": 26, "str": 0.6, "dex": 0.5, "int": 1.3, "moves": "sword", "desc": "Der Rauch riecht nach Totenmesse."}, 
-	"scythe": {"name": "Seelensense", "mesh": "w_scythe", "dmg": 96, "weight": 11.0, "spd": 0.82, "reach": 3.3, "poise": 34, "str": 0.8, "dex": 1.3, "moves": "great", "desc": "Weite Bögen. Sie erntet, was nicht sterben darf."}, 
-	"needle": {"name": "Klagenadel", "mesh": "w_needle", "dmg": 42, "weight": 2.0, "spd": 1.45, "reach": 2.0, "poise": 9, "str": 0.1, "dex": 1.4, "int": 0.6, "moves": "sword", "crit": 1.55, "desc": "Winzig. Nach einem Parry tödlich."}, 
-	"bellstaff": {"name": "Glockenstab", "mesh": "w_bellstaff", "dmg": 66, "weight": 8.0, "spd": 0.9, "reach": 2.8, "poise": 42, "str": 0.9, "dex": 0.2, "int": 1.1, "moves": "sword", "desc": "Jeder Treffer läutet. Bricht Haltungen."}, 
-	"ashbrand": {"name": "Aschenbrand", "mesh": "w_ashbrand", "dmg": 104, "weight": 13.0, "spd": 0.83, "reach": 2.9, "poise": 44, "str": 1.3, "dex": 0.6, "int": 0.6, "moves": "great", "desc": "Die Klinge glimmt noch."}, 
-	"katana": {"name": "Rens Nachtklinge", "mesh": "w_katana", "dmg": 68, "weight": 4.5, "spd": 1.28, "reach": 2.5, "poise": 17, "str": 0.3, "dex": 1.8, "moves": "sword", "crit": 1.3, "desc": "Sie wurde nie im Zorn gezogen. Fast nie."}, 
+	"longsword": {"name": "Langschwert", "mesh": "w_longsword", "dmg": 62, "weight": 6.0, "spd": 1.0, "reach": 2.3, "poise": 22, "str": 0.9, "dex": 0.9, "moves": "sword", "dt": "schnitt", "desc": "Verlässliche Klinge der Ritterschaft."}, 
+	"sabre": {"name": "Dämmersäbel", "mesh": "w_sabre", "dmg": 52, "weight": 3.5, "spd": 1.22, "reach": 2.1, "poise": 15, "str": 0.4, "dex": 1.5, "moves": "sword", "crit": 1.15, "dt": "schnitt", "desc": "Schnelle, gekrümmte Klinge. Starke Gegenstöße."}, 
+	"greatsword": {"name": "Großschwert", "mesh": "w_greatsword", "dmg": 110, "weight": 16.0, "spd": 0.76, "reach": 3.0, "poise": 48, "str": 1.6, "dex": 0.3, "moves": "great", "dt": "schnitt", "desc": "Gewaltige Klinge. Bricht Haltungen."}, 
+	"staff": {"name": "Glutklinge", "mesh": "w_staff", "dmg": 44, "weight": 4.0, "spd": 1.0, "reach": 2.4, "poise": 14, "str": 0.4, "dex": 0.7, "int": 1.0, "moves": "sword", "dt": "schnitt", "el": "feuer", "elp": 0.5, "desc": "Zauberstab mit Klauenspitze. Verstärkt Zauber."}, 
+	"claymore": {"name": "Zweihänder Gawens", "mesh": "w_claymore", "dmg": 88, "weight": 10.0, "spd": 0.88, "reach": 2.7, "poise": 34, "str": 1.2, "dex": 0.9, "moves": "great", "price": 5200, "dt": "schnitt", "desc": "Sir Gawens Ersatzklinge."}, 
+	"rapier": {"name": "Mondrapier", "mesh": "w_rapier", "dmg": 56, "weight": 3.0, "spd": 1.32, "reach": 2.5, "poise": 12, "str": 0.2, "dex": 1.7, "moves": "sword", "crit": 1.35, "price": 3800, "dt": "stich", "desc": "Nadelfein. Verheerend nach einem Parry."}, 
+	"greataxe": {"name": "Henkersaxt", "mesh": "w_greataxe", "dmg": 122, "weight": 18.0, "spd": 0.68, "reach": 2.7, "poise": 60, "str": 1.9, "dex": 0.1, "moves": "great", "price": 4600, "dt": "wucht", "desc": "Nur für die Stärksten."}, 
+	"frostblade": {"name": "Isoldes Frostklinge", "mesh": "w_frostblade", "dmg": 74, "weight": 5.0, "spd": 1.12, "reach": 2.5, "poise": 22, "str": 0.5, "dex": 1.6, "int": 0.8, "moves": "sword", "dt": "schnitt", "el": "frost", "elp": 0.45, "desc": "Seele der Winterklinge. Frostschaden."}, 
+	"cleaver": {"name": "Henkersbeil", "mesh": "w_cleaver", "dmg": 70, "weight": 7.0, "spd": 0.98, "reach": 2.0, "poise": 28, "str": 1.3, "dex": 0.6, "moves": "sword", "dt": "schnitt", "desc": "Kurz, schwer und unhöflich."}, 
+	"censer": {"name": "Weihrauchgeißel", "mesh": "w_censer", "dmg": 58, "weight": 6.0, "spd": 0.94, "reach": 2.6, "poise": 26, "str": 0.6, "dex": 0.5, "int": 1.3, "moves": "sword", "dt": "wucht", "el": "feuer", "elp": 0.4, "desc": "Der Rauch riecht nach Totenmesse."}, 
+	"scythe": {"name": "Seelensense", "mesh": "w_scythe", "dmg": 96, "weight": 11.0, "spd": 0.82, "reach": 3.3, "poise": 34, "str": 0.8, "dex": 1.3, "moves": "great", "dt": "schnitt", "el": "seele", "elp": 0.35, "desc": "Weite Bögen. Sie erntet, was nicht sterben darf."}, 
+	"needle": {"name": "Klagenadel", "mesh": "w_needle", "dmg": 42, "weight": 2.0, "spd": 1.45, "reach": 2.0, "poise": 9, "str": 0.1, "dex": 1.4, "int": 0.6, "moves": "sword", "crit": 1.55, "dt": "stich", "desc": "Winzig. Nach einem Parry tödlich."}, 
+	"bellstaff": {"name": "Glockenstab", "mesh": "w_bellstaff", "dmg": 66, "weight": 8.0, "spd": 0.9, "reach": 2.8, "poise": 42, "str": 0.9, "dex": 0.2, "int": 1.1, "moves": "sword", "dt": "wucht", "el": "seele", "elp": 0.35, "desc": "Jeder Treffer läutet. Bricht Haltungen."}, 
+	"ashbrand": {"name": "Aschenbrand", "mesh": "w_ashbrand", "dmg": 104, "weight": 13.0, "spd": 0.83, "reach": 2.9, "poise": 44, "str": 1.3, "dex": 0.6, "int": 0.6, "moves": "great", "dt": "schnitt", "el": "feuer", "elp": 0.4, "desc": "Die Klinge glimmt noch."}, 
+	"katana": {"name": "Rens Nachtklinge", "mesh": "w_katana", "dmg": 68, "weight": 4.5, "spd": 1.28, "reach": 2.5, "poise": 17, "str": 0.3, "dex": 1.8, "moves": "sword", "crit": 1.3, "dt": "schnitt", "el": "blitz", "elp": 0.3, "desc": "Sie wurde nie im Zorn gezogen. Fast nie."}, 
 }
 const SHIELDS: = {
 	"none": {"name": "Ohne Schild", "mesh": "", "weight": 0.0, "block": 0.4, "parry": 0.18}, 
@@ -66,11 +66,11 @@ func deflect_window(shield: String) -> float:
 
 
 const ARMORS: = {
-	"leder": {"name": "Schattenleder", "weight": 7.0, "def": 0.1, "poise": 14, "desc": "Leichtes Leder und Kapuze."}, 
-	"robe": {"name": "Aschenrobe", "weight": 5.0, "def": 0.07, "poise": 8, "mp_regen": 0.6, "desc": "Robe der Hexer. Mana kehrt langsam zurück."}, 
+	"leder": {"name": "Schattenleder", "weight": 7.0, "def": 0.1, "poise": 14, "res": {"feuer": 0.95, "frost": 0.95, "blitz": 0.9, "stich": 1.05}, "desc": "Leichtes Leder und Kapuze."}, 
+	"robe": {"name": "Aschenrobe", "weight": 5.0, "def": 0.07, "poise": 8, "mp_regen": 0.6, "res": {"feuer": 0.82, "frost": 0.82, "blitz": 0.85, "seele": 0.75, "schnitt": 1.1, "wucht": 1.1}, "desc": "Robe der Hexer. Mana kehrt langsam zurück."}, 
 	"ritter": {"name": "Ritterrüstung", "weight": 19.0, "def": 0.22, "poise": 34, "desc": "Stahlharnisch und Visierhelm."}, 
 	"koloss": {"name": "Kolossplatte", "weight": 31.0, "def": 0.34, "poise": 62, "desc": "Geschwärzter Stahl, fast undurchdringlich."}, 
-	"gawen": {"name": "Sonnenritter-Harnisch", "weight": 23.0, "def": 0.27, "poise": 46, "price": 6000, "desc": "Gawens alte Paraderüstung."}, 
+	"gawen": {"name": "Sonnenritter-Harnisch", "weight": 23.0, "def": 0.27, "poise": 46, "price": 6000, "res": {"feuer": 0.75, "seele": 0.9, "frost": 1.1}, "desc": "Gawens alte Paraderüstung."}, 
 }
 const RINGS: = {
 	"none": {"name": "Kein Talisman", "desc": ""}, 
@@ -78,6 +78,7 @@ const RINGS: = {
 	"windring": {"name": "Windfeder", "desc": "Ausdauer erholt sich 25% schneller.", "price": 3000}, 
 	"lastring": {"name": "Ochsenband", "desc": "Traglast +25%.", "price": 2200}, 
 	"lebensring": {"name": "Herzstein", "desc": "Maximales Leben +15%.", "price": 4000}, 
+	"aschering": {"name": "Ring der letzten Glut", "desc": "Unter 35% Leben: 20% mehr Schaden."}, 
 }
 const SPELLS: = {
 	"klingensturm": {"name": "Klingensturm", "cost": 18, "desc": "Waffenkunst: wirbelnder Doppelschlag mit Druckwelle."}, 
@@ -154,7 +155,10 @@ func attack_power(wid: = "", lvl: = -1, st = null) -> float:
 	bonus += w.get("str", 0.0) * max(0, s["str"] - 8) * 0.018
 	bonus += w.get("dex", 0.0) * max(0, s["dex"] - 8) * 0.018
 	bonus += w.get("int", 0.0) * max(0, s["int"] - 8) * 0.018
-	return w.dmg * (1.0 + bonus) * (1.0 + lvl * 0.13) * (1.2 if buffs.atk > 0 else 1.0)
+	var glow: = 1.0
+	if S.ring == "aschering" and main and main.player and main.player.hp < main.player.max_hp * 0.35:
+		glow = 1.2
+	return w.dmg * (1.0 + bonus) * (1.0 + lvl * 0.13) * (1.2 if buffs.atk > 0 else 1.0) * glow
 
 func spell_power() -> float:
 	var p = 1.0 + max(0, stat("int") - 8) * 0.055
@@ -165,6 +169,23 @@ func spell_power() -> float:
 func defense() -> float:
 	var a = ARMORS[S.armor]
 	return min(0.7, min(0.6, a.def + 0.025 * int(S.armors.get(S.armor, 0))) + (0.18 if buffs.def > 0 else 0.0))
+
+# Schadensart der gefuehrten Waffe, fuer Angriffs-Woerterbuecher
+func weapon_type(wid: = "") -> Dictionary:
+	var w: Dictionary = WEAPONS[S.weapon if wid == "" else wid]
+	return {"dt": w.get("dt", "schnitt"), "el": w.get("el", ""), "elp": w.get("elp", 0.0)}
+
+func armor_res() -> Dictionary:
+	return ARMORS[S.armor].get("res", {})
+
+# Buchstabe fuer die Skalierung eines Werts
+func scaling_grade(v: float) -> String:
+	if v >= 1.6: return "S"
+	if v >= 1.3: return "A"
+	if v >= 0.9: return "B"
+	if v >= 0.6: return "C"
+	if v >= 0.3: return "D"
+	return "E" if v > 0.0 else "-"
 
 func flask_heal() -> int:
 	return int(max_hp() * (0.42 + 0.045 * S.flask_pow))

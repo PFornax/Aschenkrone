@@ -5,6 +5,7 @@ var dmg: = 100.0
 var owner_actor = null
 var col: = Color(1, 0.5, 0.2)
 var speed: = 14.0
+var info: = {}
 var r: = 0.5
 var hit: = {}
 var mat: ShaderMaterial
@@ -43,6 +44,6 @@ func _physics_process(delta):
 				var i = t.get("iframes")
 				if i != null and i > 0:
 					continue
-				t.receive_hit(owner_actor, dmg, 45.0, false, {"unblockable": false})
+				t.receive_hit(owner_actor, dmg, 45.0, false, info.merged({"unblockable": false, "dt": "wucht", "wave": true}))
 	if r >= max_r:
 		queue_free()

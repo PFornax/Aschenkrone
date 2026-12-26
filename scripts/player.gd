@@ -45,6 +45,10 @@ const HOP_SPEED: = 6.6
 const HOP_COST: = 14.0
 var hop_dir: = Vector3.ZERO
 var last_floor: = Vector3.ZERO
+# Kampferkennung: solange Gegner jagen, und noch kurz danach
+const COMBAT_LINGER: = 3.0
+var combat_t: = 0.0
+var combat_check: = 0.0
 
 func _ready():
 	add_to_group("player")
@@ -199,6 +203,7 @@ func _physics_process(delta):
 	if G.main == null or cam == null:
 		return
 	st += delta
+	_track_combat(delta)
 	buffer_t -= delta
 	if buffer_t <= 0:
 		buffer = ""
@@ -301,6 +306,23 @@ func _rescue():
 	fall_start = global_position.y
 	was_floor = true
 
+func in_combat() -> bool:
+	return combat_t > 0.0
+
+# Im Kampf ist, wer gejagt wird, im Bosskampf steht oder gerade getroffen hat oder wurde
+func _track_combat(delta: float):
+	combat_t -= delta
+	combat_check -= delta
+	if combat_check > 0.0:
+		return
+	combat_check = 0.2
+	for e in get_tree().get_nodes_in_group("enemy"):
+		if e.dead or not e.aggro or e.state == "return":
+			continue
+		if e.is_in_group("boss") or e.global_position.distance_to(global_position) < 32.0:
+			combat_t = COMBAT_LINGER
+			return
+
 func _regen(delta):
 	if cheat() and not dead:
 		hp = max_hp
@@ -337,11 +359,12 @@ func _locomotion(delta):
 	var dir = input_dir()
 	var wc = G.weight_class()
 	var base = [5.0, 4.4, 3.5][wc]
-	sprinting = control and Input.is_action_pressed("sprint") and dir != Vector3.ZERO and stamina > 1.0
+	sprinting = control and Input.is_action_pressed("sprint") and dir != Vector3.ZERO and (stamina > 1.0 or not in_combat())
 	if sprinting:
 		base *= 1.55
-		use_stam(11.0 * delta)
-		stam_delay = 0.2
+		if in_combat():
+			use_stam(11.0 * delta)
+			stam_delay = 0.2
 	if slow > 0:
 		base *= 0.55
 	var tg = current_target()
@@ -683,6 +706,7 @@ func _moves(kind: String) -> Dictionary:
 	a.trail_col = Color(0.55, 0.8, 1.0) if G.S.weapon == "frostblade" else Color(1, 0.9, 0.7)
 	a.pitch = 0.75 if great else 1.1
 	a.kind = kind
+	a.merge(G.weapon_type())
 	return a
 
 func _swing(kind: String):
@@ -787,7 +811,7 @@ func on_attack_fx(a: Dictionary):
 			A.at("impactMetal_heavy_001", e.global_position, 0, 0.7)
 			cam.shake(0.35)
 	elif a.has("wave"):
-		Fx.shockwave(G.main.fx_root, global_position + forward() * 1.2, a.wave, a.wave_dmg, self, Color(1.0, 0.7, 0.3))
+		Fx.shockwave(G.main.fx_root, global_position + forward() * 1.2, a.wave, a.wave_dmg, self, a.get("wave_col", Color(1.0, 0.7, 0.3)), 14.0, {"el": a.get("el", ""), "elp": a.get("elp", 0.0)})
 		A.at("impactMining_000", global_position, 4, 0.6)
 		cam.shake(0.4)
 
@@ -823,7 +847,7 @@ func _apply_item():
 		if tg:
 			aim = (tg.global_position + Vector3(0, tg.height * 0.5, 0) - from).normalized()
 		var fire = id == "brandkrug"
-		Fx.projectile(G.main.fx_root, from, aim * 20.0, {"dmg": (120.0 if fire else 70.0) + G.S.level * 3.0, "poise": 25.0 if fire else 80.0, "owner": self, "color": it.col, "size": 0.22, "explode": 2.6, "home": tg, "homing": 0.8})
+		Fx.projectile(G.main.fx_root, from, aim * 20.0, {"dmg": (120.0 if fire else 70.0) + G.S.level * 3.0, "poise": 25.0 if fire else 80.0, "owner": self, "color": it.col, "size": 0.22, "explode": 2.6, "el": "feuer" if fire else "frost", "elp": 1.0, "home": tg, "homing": 0.8})
 		A.at("arrow-1", global_position, -2, 0.8)
 		G.save_game()
 		return
@@ -903,13 +927,13 @@ func _start_skill() -> bool:
 			a = {"an": "Sword_Regular_Combo", "hit": [0.66, 1.0], "wind": 1.5, "swing": 1.1, "rs": 1.5, "end": 1.9, "dmg": G.attack_power() * 2.2 * (1.0 + (G.spell_power() - 1.0) * 0.5), 
 				"reach": 3.2, "arc": 170.0, "poise": 60.0, "lunge": 2.5, "lunge_t": [0.0, 0.8], "kind": "skill", "wave": 5.0, "wave_dmg": G.attack_power() * 0.8, "trail_col": Color(1.0, 0.55, 0.15)}
 			A.at("magic-2", global_position)
-			start_attack(a, 0.1)
+			start_attack(a.merged(G.weapon_type()), 0.1)
 		"erdstoss":
 			use_stam(24)
 			var a = {"an": "Sword_GroundPound", "hit": [0.25, 0.42], "wind": 0.45, "swing": 0.9, "rs": 1.1, "dmg": G.attack_power() * 1.4, 
 				"reach": 2.8, "arc": 120.0, "poise": 90.0, "lunge": 1.5, "kind": "skill", "wave": 8.0, "wave_dmg": G.attack_power() * 1.3}
 			A.at("magic-4", global_position)
-			start_attack(a, 0.1)
+			start_attack(a.merged({"dt": "wucht"}), 0.1)
 		"schattenschritt":
 			use_stam(16)
 			var tg = current_target()
@@ -927,7 +951,7 @@ func _start_skill() -> bool:
 			A.at("magic-1", global_position, 0, 1.4)
 			var a = {"an": "Sword_UpperCut", "hit": [0.14, 0.38], "wind": 0.8, "swing": 1.0, "rs": 1.4, "dmg": G.attack_power() * 1.8 * G.WEAPONS[G.S.weapon].get("crit", 1.0), 
 				"reach": 2.8, "arc": 110.0, "poise": 45.0, "kind": "skill", "trail_col": Color(0.6, 0.3, 1.0)}
-			start_attack(a, 0.05)
+			start_attack(a.merged({"dt": G.weapon_type().dt, "el": "seele", "elp": 0.3}), 0.05)
 		_:
 			use_stam(12)
 			set_state("cast")
@@ -949,13 +973,13 @@ func _cast(delta):
 		var p = G.spell_power()
 		match G.S.spell:
 			"feuerball":
-				Fx.projectile(G.main.fx_root, from, aim * 20.0, {"dmg": 100.0 * p, "poise": 35.0, "owner": self, "color": Color(1.0, 0.42, 0.08), "size": 0.3, "explode": 2.4, "home": tg, "homing": 1.4})
+				Fx.projectile(G.main.fx_root, from, aim * 20.0, {"dmg": 100.0 * p, "poise": 35.0, "owner": self, "color": Color(1.0, 0.42, 0.08), "size": 0.3, "explode": 2.4, "el": "feuer", "elp": 1.0, "home": tg, "homing": 1.4})
 				A.at("magic-5", global_position)
 			"aschenlanze":
-				Fx.projectile(G.main.fx_root, from, aim * 42.0, {"dmg": 185.0 * p, "poise": 55.0, "owner": self, "color": Color(0.85, 0.9, 1.0), "size": 0.18, "pierce": true, "stretch": 6.0})
+				Fx.projectile(G.main.fx_root, from, aim * 42.0, {"dmg": 185.0 * p, "poise": 55.0, "owner": self, "color": Color(0.85, 0.9, 1.0), "size": 0.18, "el": "seele", "elp": 1.0, "pierce": true, "stretch": 6.0})
 				A.at("magic-2", global_position, 0, 1.3)
 			"glutnova":
-				Fx.shockwave(G.main.fx_root, global_position, 8.0, 170.0 * p, self, Color(1.0, 0.35, 0.05))
+				Fx.shockwave(G.main.fx_root, global_position, 8.0, 170.0 * p, self, Color(1.0, 0.35, 0.05), 14.0, {"el": "feuer", "elp": 1.0})
 				Fx.burst(G.main.fx_root, global_position + Vector3(0, 0.5, 0), Color(1.0, 0.4, 0.05), 120, 9.0, 0.12, 0.8)
 				A.at("magic-4", global_position, 3, 0.7)
 				cam.shake(0.4)
@@ -968,7 +992,7 @@ func _throw_knife():
 	var aim = forward()
 	if tg:
 		aim = (tg.global_position + Vector3(0, tg.height * 0.6, 0) - from).normalized()
-	Fx.projectile(G.main.fx_root, from, aim * 30.0, {"dmg": 38.0 + G.stat("dex") * 2.0, "poise": 6.0, "owner": self, "mesh": "knife", "home": tg, "homing": 0.8})
+	Fx.projectile(G.main.fx_root, from, aim * 30.0, {"dmg": 38.0 + G.stat("dex") * 2.0, "poise": 6.0, "dt": "stich", "owner": self, "mesh": "knife", "home": tg, "homing": 0.8})
 	A.at("arrow-1", global_position, -2, 1.4)
 
 
@@ -988,8 +1012,12 @@ func receive_hit(from, dmg: float, poise_dmg: float, parryable: bool, info: = {}
 	if state == "block" and deflect_age <= deflect_win and guard_ok and (parryable or info.get("projectile", false)):
 		_deflect(from, poise_dmg, info, dir)
 		return
+	combat_t = COMBAT_LINGER
 	if cheat():
 		return
+	if from is Enemy:
+		info = Dmg.of_enemy(info, from.type)
+	dmg *= Dmg.factor(info, G.armor_res())
 	if state == "block" and front and not info.get("unblockable", false):
 		var sh = G.SHIELDS[G.S.shield]
 		var guard: float = max(sh.block, 0.55)

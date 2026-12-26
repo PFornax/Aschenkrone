@@ -27,11 +27,11 @@ Sortiert nach technischer Abhängigkeit, dann Wirkung im Spiel, dann Risiko.
 
 | Nr. | Aufgabe | Status |
 |---|---|---|
-| A1 | Schadensarten, Schwächen, Resistenzen | Nicht begonnen |
-| A2 | Sprint ohne Ausdauer außerhalb von Kämpfen | Nicht begonnen |
-| A3 | Helligkeit | Nicht begonnen |
-| A4 | Verkaufen bei Händlern | Nicht begonnen |
-| A5 | Entwicklermodus: Geheimnisse, Creative-Inventar, Boss- und Zustandstest | Nicht begonnen |
+| A1 | Schadensarten, Schwächen, Resistenzen | Getestet |
+| A2 | Sprint ohne Ausdauer außerhalb von Kämpfen | Getestet |
+| A3 | Helligkeit | Getestet |
+| A4 | Verkaufen bei Händlern | Getestet |
+| A5 | Entwicklermodus: Geheimnisse, Creative-Inventar, Boss- und Zustandstest | Getestet |
 | B1 | Henker: Tod | Nicht begonnen |
 | B2 | Vharok: Stacheln aus der Glocke | Nicht begonnen |
 | B3 | Seraphine: Wandhände, Körper Phase 2, Knochenhand, Tod | Nicht begonnen |
@@ -52,3 +52,9 @@ Sortiert nach technischer Abhängigkeit, dann Wirkung im Spiel, dann Risiko.
 | E1 | Runen in der Arena | Nicht begonnen |
 | E2 | Abwechslungsreiche Bosszugänge | Nicht begonnen |
 | E3 | Blitzgeist und neues Gebiet | Nicht begonnen |
+
+## Stand Paket A (Grundsysteme)
+
+Neue Dateien: `scripts/damage.gd` (Schadensarten, Resistenzen), `scripts/trade.gd` (Verkaufen), `scripts/devmenu.gd` (Entwicklermenü).
+Getestet: headless mit kurzem Testskript (Schadensfaktoren, Kampferkennung, Verkauf, Helligkeit, Menüs öffnen). Noch nicht am PC angespielt.
+Behoben: Der Talisman "Ring der letzten Glut" aus der Gruft-Truhe war nirgends definiert.
