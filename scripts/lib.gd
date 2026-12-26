@@ -148,6 +148,16 @@ static func named(n: String) -> Material:
 		"crystal_storm": return _glowmat("crystal_storm", Color(0.35, 0.6, 0.95), Color(0.15, 0.45, 1.0), 1.3, 0.3, 0.06)
 		"rift": return emat("rift", Color(0.68, 0.84, 1.0), 3.2)
 		"rift_dim": return emat("rift_dim", Color(0.3, 0.45, 0.9), 0.8)
+		# Corvin (assets/models/corvin.glb)
+		"cv_gold": return umat("cv_gold", "metal_alb.jpg", "metal_nrm.jpg", Color(0.86, 0.6, 0.27), 0.9, 0.38)
+		"cv_gold_dark": return umat("cv_gold_dark", "metal_alb.jpg", "metal_nrm.jpg", Color(0.46, 0.31, 0.14), 0.85, 0.45)
+		"cv_mask": return umat("cv_mask", "", "", Color(0.92, 0.7, 0.36), 0.85, 0.3)
+		"cv_char": return umat("cv_char", "rock_alb.jpg", "rock_nrm.jpg", Color(0.12, 0.105, 0.1), 0.55, 0.5, 2.0)
+		"cv_skin": return umat("cv_skin", "leather_alb.jpg", "leather_nrm.jpg", Color(0.11, 0.065, 0.05), 0.0, 0.75, 2.0)
+		"cv_bone": return umat("cv_bone", "leather_alb.jpg", "leather_nrm.jpg", Color(0.55, 0.45, 0.34), 0.0, 0.65, 2.0)
+		"cv_cloth": return umat("cv_cloth", "cloth_alb.jpg", "cloth_nrm.jpg", Color(0.1, 0.075, 0.068), 0.0, 0.95, 2.0)
+		"cv_cloth_red": return umat("cv_cloth_red", "cloth_alb.jpg", "cloth_nrm.jpg", Color(0.2, 0.04, 0.025), 0.0, 0.95, 2.0)
+		"cv_glow": return emat("cv_glow", Color(1.0, 0.4, 0.06), 2.6)
 	return null
 
 static func _glowmat(key: String, col: Color, glow: Color, energy: float, metal: float, rough: float) -> StandardMaterial3D:
@@ -224,7 +234,7 @@ static func nature(n: String) -> Node3D:
 static func _load_armor():
 	if not armor.is_empty():
 		return
-	for f in ["armory", "armory2"]:
+	for f in ["armory", "armory2", "corvin"]:
 		var s = load("res://assets/models/%s.glb" % f).instantiate()
 		for c in s.find_children("*", "MeshInstance3D", true, false):
 			armor[String(c.name)] = {"mesh": c.mesh, "skin": c.skin}

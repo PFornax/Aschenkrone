@@ -2,6 +2,11 @@
 extends "res://scripts/bosses/kit.gd"
 
 const FIRE = Color(1.0, 0.4, 0.05)
+# Teile aus assets/models/corvin.glb (tools/blender/corvin.py)
+const GESTALT = ["cv_torso", "cv_pauldron", "cv_arm_l", "cv_arm_r", "cv_waist", "cv_legs", "cv_coat", "cv_mask", "cv_crown"]
+const BRAND = ["cv2_head", "cv2_back", "cv2_claws", "cv2_coat"]
+# In Phase 2 bricht das hier weg und wird durch BRAND ersetzt
+const VERLOREN = ["cv_arm_l", "cv_arm_r", "cv_coat", "cv_mask", "cv_crown"]
 
 func stats() -> Dictionary:
 	return {"hp": 3800.0, "poise": 170.0, "walk": 2.7, "run": 6.6, "aggr": 0.38, "scale": 1.45, "radius": 0.65, "height": 2.65,
@@ -69,23 +74,33 @@ func fx(b, a: Dictionary):
 					G.main.cam_rig.shake(0.7)
 					A.at("thunder-1", q, 8, 0.6)))
 
+# Phase 1: der verkohlte Prinz. Ersetzt die Rüstung aus stats() durch sein eigenes Modell.
+func ready(b):
+	b.rig.outfit(GESTALT, {}, Lib.named("cv_skin"))
+	# Glutflocken, die vom brennenden Mantelsaum aufsteigen
+	var p = Fx.particles(Color(1.0, 0.45, 0.08, 0.9), 26, 0.035, 1.6, true, "spark.png")
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(0.3, 0.08, 0.22)
+	p.gravity = Vector3(0, 0.55, 0)
+	p.position = Vector3(0, 0.25, -0.15)
+	b.rig.add_child(p)
+
 func look(b):
 	b.rig.visible = true
 	b.collision_layer = 4
-	b.hide_pieces(["helm_prince", "cape_tatter", "pauldron_ash", "chest_dark", "vambrace_dark", "gauntlet_dark", "couter_dark", "arm_upper_dark"])
+	b.hide_pieces(VERLOREN)
 	b.rig.set_weapon("")
+	for n in BRAND:
+		var mi = Lib.armor_piece(n, b.rig.skel)
+		if mi:
+			b.rig.pieces.append(mi)
 	b.rig.body.material_override = Enemy._crack_mat()
 	b.resize(1.8, 0.95, 2.9)
 	b.d["idle"] = "Zombie_Idle"
 	b.d["walk_an"] = "Zombie_Walk_Fwd"
-	b.attach("Head", "beast_head", Vector3(0, 0.08, 0.04), 1.25)
-	b.attach("spine_03", "beast_back", Vector3(0, -0.02, -0.02), 1.0)
-	b.attach("pelvis", "beast_tail", Vector3(0, 0.0, -0.05), 0.9)
-	b.attach("hand_r", "beast_claw", Vector3.ZERO, 1.35, Vector3(0, 0, -PI / 2))
-	b.attach("hand_l", "beast_claw", Vector3.ZERO, 1.35, Vector3(0, 0, PI / 2))
-	Fx.fire(b.aura, Vector3(0, 2.6, -0.5), 1.5, FIRE)
-	Fx.fire(b.aura, Vector3(0, 0.5, 0), 1.0, Color(1.0, 0.25, 0.02), false)
-	b.glow(FIRE, 2.5, 9.0, 1.5, 40, 1.3)
+	Fx.fire(b.aura, Vector3(0, 2.7, -0.75), 1.1, FIRE)
+	Fx.fire(b.aura, Vector3(0, 0.1, -0.7), 0.55, Color(1.0, 0.25, 0.02), false)
+	b.glow(FIRE, 2.2, 9.0, 1.5, 40, 1.3)
 	b.theme("inferno")
 
 func tick(b, delta):
