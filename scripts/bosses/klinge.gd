@@ -7,7 +7,7 @@ var deflect_cd: = 0.0
 var streak: = 0
 
 func stats() -> Dictionary:
-	return {"hp": 2400.0, "poise": 110.0, "walk": 3.0, "run": 8.0, "aggr": 0.3, "scale": 0.94, "radius": 0.38, "height": 1.7, "female": false,
+	return {"hp": 2750.0, "poise": 110.0, "walk": 3.0, "run": 8.0, "aggr": 0.3, "scale": 0.94, "radius": 0.38, "height": 1.7, "female": false,
 		"outfit": ["chest_leather", "belt_leather", "skirt_long", "arm_upper_cloth", "sleeve_robe", "vambrace_dark", "glove_leather", "greave_leather", "boot_leather"],
 		"override": {"cloth": "black"}, "body": "leather_dark", "weapon": "", "run_an": "Sprint"}
 

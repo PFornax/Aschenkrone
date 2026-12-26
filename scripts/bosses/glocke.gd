@@ -4,7 +4,7 @@ extends "res://scripts/bosses/kit.gd"
 const GOLD = Color(1.0, 0.62, 0.22)
 
 func stats() -> Dictionary:
-	return {"hp": 2700.0, "poise": 200.0, "walk": 1.6, "run": 3.6, "aggr": 0.85, "scale": 2.0, "radius": 1.1, "height": 3.7,
+	return {"hp": 3100.0, "poise": 200.0, "walk": 1.6, "run": 3.6, "aggr": 0.85, "scale": 2.0, "radius": 1.1, "height": 3.7,
 		"outfit": ["helm_horned", "chest_boss", "belt_dark", "skirt_king", "pauldron_boss", "arm_upper_dark", "vambrace_dark", "couter_dark", "gauntlet_dark", "cuisse_dark", "knee_dark", "greave_dark", "boot_dark", "mantle_big"],
 		"body": "chain", "weapon": "w_bellhammer", "weapon_scale": 0.8}
 

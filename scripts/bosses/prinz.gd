@@ -9,7 +9,7 @@ const BRAND = ["cv2_head", "cv2_back", "cv2_claws", "cv2_coat"]
 const VERLOREN = ["cv_arm_l", "cv_arm_r", "cv_coat", "cv_mask", "cv_crown"]
 
 func stats() -> Dictionary:
-	return {"hp": 3800.0, "poise": 170.0, "walk": 2.7, "run": 6.6, "aggr": 0.38, "scale": 1.45, "radius": 0.65, "height": 2.65,
+	return {"hp": 4350.0, "poise": 170.0, "walk": 2.7, "run": 6.6, "aggr": 0.38, "scale": 1.45, "radius": 0.65, "height": 2.65,
 		"outfit": ["helm_prince", "chest_dark", "belt_king", "pauldron_ash", "cape_tatter", "arm_upper_dark", "vambrace_dark", "couter_dark", "gauntlet_dark", "cuisse_dark", "knee_dark", "greave_dark", "boot_dark"],
 		"body": "black", "weapon": "w_ashbrand", "run_an": "Sprint"}
 

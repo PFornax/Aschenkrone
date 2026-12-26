@@ -4,7 +4,7 @@ extends "res://scripts/bosses/kit.gd"
 const ICE = Color(0.55, 0.85, 1.0)
 
 func stats() -> Dictionary:
-	return {"hp": 3100.0, "poise": 120.0, "walk": 2.6, "run": 6.4, "aggr": 0.42, "scale": 1.18, "radius": 0.5, "height": 2.15, "female": true,
+	return {"hp": 3550.0, "poise": 120.0, "walk": 2.6, "run": 6.4, "aggr": 0.42, "scale": 1.18, "radius": 0.5, "height": 2.15, "female": true,
 		"outfit": ["helm_frost", "hair_frost", "chest_plate", "belt_king", "skirt_white", "pauldron_frost", "arm_upper_plate", "vambrace_plate", "couter_plate", "gauntlet_plate", "cuisse_plate", "knee_plate", "greave_plate", "boot_plate", "mantle_white", "cape_white"],
 		"override": {"gold": "steel"}, "body": "cloth_blue", "weapon": "w_frostblade", "weapon2": "w_frostblade", "run_an": "Sprint"}
 

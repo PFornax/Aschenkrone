@@ -3,10 +3,10 @@ extends "res://scripts/bosses/kit.gd"
 
 const SUN = Color(1.0, 0.6, 0.15)
 const WHITE = Color(1.0, 0.92, 0.7)
-const P3_HP: = 4200.0
+const P3_HP: = 4800.0
 
 func stats() -> Dictionary:
-	return {"hp": 4600.0, "poise": 230.0, "sight": 80.0, "walk": 2.3, "run": 5.6, "aggr": 0.4, "scale": 1.6, "radius": 0.85, "height": 3.05,
+	return {"hp": 5200.0, "poise": 230.0, "sight": 80.0, "walk": 2.3, "run": 5.6, "aggr": 0.4, "scale": 1.6, "radius": 0.85, "height": 3.05,
 		"outfit": ["helm_crown", "mane_ash", "chest_king", "belt_king", "skirt_king", "pauldron_king", "arm_upper_dark", "vambrace_king", "couter_dark", "gauntlet_dark", "cuisse_dark", "knee_dark", "greave_dark", "boot_dark", "cape_red"],
 		"override": {"cloth_red": "cloth"}, "body": "bronze", "weapon": "w_stormlance"}
 

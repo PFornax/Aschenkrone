@@ -1114,6 +1114,8 @@ static func boss_death(b) -> Array:
 		"zwillinge":
 			lines = [["Sternwächter", "Ist sie ... untergegangen?"], ["Sternwächter", "Schreib auf, Bruder: Abend."]]
 			last = [["Elsbeth", "Zwei Männer, die nicht wegsehen durften, schließen endlich die Augen."]]
+	if b.id == "klinge":
+		return _death_klinge(b, lines, last)
 	var out = [
 		_bs(b, [0.7, 1.5, 0.75], [0.45, 1.25, 0.45], 0.35, 0.15, 3.6, {"fov": 48, "cues": [[0.6, _snd("impactSoft_heavy_001", 2, 0.5)]], "call": _snd("impactBell_heavy_001", 2, 0.4)}),
 		_bs(b, [0.35, 0.85, 0.42], [0.2, 0.75, 0.36], 0.12, 0.1, 5.0, {"fov": 40, "say": lines}),
@@ -1146,6 +1148,63 @@ static func boss_death(b) -> Array:
 		tw.tween_property(sh, "global_position", p0 + Vector3(0, b.height * 0.75, 0), 4.0)
 		tw.tween_property(sh, "rotation:y", 7.0, 6.0)}))
 	return out
+
+# Ren verweht: sein Koerper loest sich in weisse Funken auf, die in den Himmel steigen
+static func _death_klinge(b, lines: Array, last: Array) -> Array:
+	var p0: Vector3 = b.global_position
+	var sky: = func(eye_y: float, dist: float, look_y: float) -> Dictionary:
+		var a: Vector3 = G.main.player.global_position - p0
+		a.y = 0
+		a = (a.normalized() if a.length() > 0.5 else Vector3(0, 0, -1)).rotated(Vector3.UP, 0.7)
+		return {"a": p0 + a * dist + Vector3(0, eye_y, 0), "la": p0 + Vector3(0, look_y, 0)}
+	var low: Dictionary = sky.call(1.2, 3.4, 0.5)
+	var mid: Dictionary = sky.call(1.0, 5.5, 2.4)
+	var high: Dictionary = sky.call(0.6, 7.0, 9.0)
+	return [
+		{"a": low.a, "b": low.a.lerp(mid.a, 0.15), "la": low.la, "lb": low.la, "t": 5.0, "fov": 44, "say": lines},
+		{"a": low.a.lerp(mid.a, 0.15), "b": mid.a, "la": low.la, "lb": mid.la, "t": 5.0, "fov": 50, "call": func(): _dissolve(b, p0)},
+		{"a": mid.a, "b": high.a, "la": mid.la, "lb": high.la, "t": 5.5, "fov": 56, "out": 1.0, "say": last},
+	]
+
+static func _dissolve(b, p0: Vector3):
+	var m: = ShaderMaterial.new()
+	m.shader = load("res://assets/shaders/aufloesen.gdshader")
+	m.set_shader_parameter("base_y", p0.y - 0.1)
+	m.set_shader_parameter("top", 0.9)
+	for mi in b.rig.find_children("*", "MeshInstance3D", true, false):
+		mi.material_override = m
+	b.rig.set_trail(false)
+	for c in b.aura.get_children():
+		c.queue_free()
+	var tw: Tween = b.create_tween()
+	tw.tween_method(func(v): m.set_shader_parameter("progress", v), 0.0, 1.0, 5.5).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func(): b.rig.visible = false)
+	A.play("wind-1", 2, 1.3)
+	A.play("magic-1", -2, 0.5)
+	# Drei Funkenstroeme: kleine dichte, groessere Flocken und ein hoher Zug
+	for spec in [[520, 0.05, 6.0, 0.6, 1.3], [160, 0.12, 7.0, 0.3, 0.8], [90, 0.3, 8.0, 1.2, 1.9]]:
+		var p: = Fx.particles(Color(0.93, 0.96, 1.0, 0.95), spec[0], spec[1], spec[2])
+		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		p.emission_box_extents = Vector3(0.8, 0.25, 0.8)
+		p.direction = Vector3.UP
+		p.spread = 26.0
+		p.initial_velocity_min = 0.15
+		p.initial_velocity_max = spec[3]
+		p.gravity = Vector3(0.12, spec[4], 0.0)
+		G.main.fx_root.add_child(p)
+		p.global_position = p0 + Vector3(0, 0.3, 0)
+		keys.append(p)
+		p.create_tween().tween_property(p, "emitting", false, 0.01).set_delay(5.5)
+	var l: = OmniLight3D.new()
+	l.light_color = Color(0.9, 0.95, 1.0)
+	l.omni_range = 9.0
+	l.light_energy = 0.0
+	G.main.fx_root.add_child(l)
+	l.global_position = p0 + Vector3(0, 1.2, 0)
+	keys.append(l)
+	var lt: = l.create_tween()
+	lt.tween_property(l, "light_energy", 4.0, 2.5)
+	lt.tween_property(l, "light_energy", 0.0, 4.0)
 
 # ---------------------------------------------------------------- Todesstoss
 

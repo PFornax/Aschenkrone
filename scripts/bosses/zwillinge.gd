@@ -3,7 +3,7 @@ extends "res://scripts/bosses/kit.gd"
 
 const STAR = Color(0.6, 0.65, 1.0)
 const BRASS = Color(1.0, 0.75, 0.3)
-const EACH: = 2100.0
+const EACH: = 2400.0
 
 # ---------- Taktik des Doppelbosses: meist abwechselnd, manchmal beide, selten gemeinsam ----------
 var holder: Boss = null
