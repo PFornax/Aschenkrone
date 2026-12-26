@@ -438,9 +438,46 @@ func finish():
 	hp = 0
 	die()
 
+# Parierfenster: ein goldener Ring zieht sich um den Boss zusammen.
+# Wenn er sich schliesst, trifft der Schlag.
+func glint():
+	super.glint()
+	var at: = global_position + Vector3(0, 0.12, 0)
+	var r: = radius + 3.0
+	for y in [0.12, height * 0.55]:
+		var m: = Fx.ring_mat(Color(1.0, 0.85, 0.35, 0.95), 1, 3.0, 0.88, 0.05 if y < 0.5 else 0.028)
+		var ring: = Fx.ring_plane(G.main.fx_root, m, global_position + Vector3(0, y, 0), 1.0 / 0.88)
+		ring.scale = Vector3(r, 1.0, r)
+		var tw: = ring.create_tween()
+		tw.tween_property(ring, "scale", Vector3(radius + 0.4, 1.0, radius + 0.4), TELL_T)
+		tw.tween_callback(ring.queue_free)
+	A.at("impactBell_heavy_000", at, -10, 2.6, 0.01)
+
 func deflected():
 	if not broken:
+		_parry_flash()
 		super.deflected()
+
+# Gelungene Parade: weisser Blitz, goldene Welle und Schriftzug
+func _parry_flash():
+	if dead:
+		return
+	var p: Vector3 = player.global_position
+	var at: = p.lerp(global_position, 0.3) + Vector3(0, 1.35, 0)
+	Fx.pulse(G.main.fx_root, p + Vector3(0, 1.2, 0), 5.0, Color(1.0, 0.95, 0.7, 1.0), 0.35, 4.0)
+	Fx.pulse(G.main.fx_root, p + Vector3(0, 0.12, 0), 7.0, Color(1.0, 0.75, 0.25, 1.0), 0.55, 3.0)
+	Fx.burst(G.main.fx_root, at, Color(1.0, 0.92, 0.55), 70, 13.0, 0.07, 0.45)
+	var l: = OmniLight3D.new()
+	l.light_color = Color(1.0, 0.9, 0.6)
+	l.light_energy = 9.0
+	l.omni_range = 9.0
+	G.main.fx_root.add_child(l)
+	l.global_position = at
+	var tw: = l.create_tween()
+	tw.tween_property(l, "light_energy", 0.0, 0.3)
+	tw.tween_callback(l.queue_free)
+	A.play("impactBell_heavy_000", 2, 1.7)
+	G.main.hud.effect(player, "PARIERT!", Color(1.0, 0.85, 0.3))
 
 func receive_critical(from, dmg: float):
 	if broken:

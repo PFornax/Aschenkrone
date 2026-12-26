@@ -133,14 +133,19 @@ func look(b):
 	b.max_poise = 320.0
 	b.poise = b.max_poise
 	b.attach("spine_03", "sun_halo", Vector3(0, 0.32, -0.28), 0.62)
-	b.attach("spine_03", "sun_wings", Vector3(0, 0.05, -0.2), 0.9)
+	# gedaempfte Flammenfluegel, damit die Gestalt davor lesbar bleibt
+	b.attach("spine_03", "sun_wings", Vector3(0, 0.05, -0.2), 0.9, Vector3.ZERO, {"sunwhite": Lib.emat("wing_white", Color(1.0, 0.72, 0.35), 0.75), "sunfire": Lib.emat("wing_fire", Color(0.95, 0.3, 0.04), 0.9)})
 	b.attach("spine_03", "sun_core", Vector3(0, 0.0, 0.16), 0.8)
 	b.attach("Head", "sun_crown", Vector3(0, 0.16, 0), 1.1)
 	b.attach("Head", "sun_core", Vector3(0, 0.07, 0.1), 0.45)
 	b.attach("pelvis", "sun_robe", Vector3(0, 0.08, 0), 1.05)
 	BM.weapon(b.rig, "sun_sword", 0.95)
-	b.glow(SUN, 4.0, 22.0, 6.0, 120, 3.5, 0.12)
-	b.glow(Color(0.5, 0.55, 1.0), 2.5, 16.0, 2.0, 60, 4.0, 0.08)
+	b.glow(SUN, 2.2, 18.0, 6.0, 50, 3.5, 0.08)
+	b.glow(Color(0.5, 0.55, 1.0), 1.4, 14.0, 2.0, 24, 4.0, 0.06)
+	var rim: = ShaderMaterial.new()
+	rim.shader = load("res://assets/shaders/rand.gdshader")
+	for mi in b.rig.find_children("*", "MeshInstance3D", true, false):
+		mi.material_overlay = rim
 	b.theme("cosmos")
 
 const FIELD_R: = 9.0

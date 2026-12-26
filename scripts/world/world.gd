@@ -1289,7 +1289,7 @@ func arena_theme(theme: String):
 	theme_saved = {"sky": {}, "env": {}, "sun": [sun.light_color, sun.light_energy], "hidden": []}
 	for k in ["sky_top_color", "sky_horizon_color", "ground_horizon_color", "ground_bottom_color"]:
 		theme_saved.sky[k] = sm.get(k)
-	for k in ["ambient_light_color", "ambient_light_energy", "fog_light_color", "fog_density", "fog_sky_affect", "volumetric_fog_enabled"]:
+	for k in ["ambient_light_color", "ambient_light_energy", "fog_light_color", "fog_density", "fog_sky_affect", "volumetric_fog_enabled", "glow_intensity", "glow_bloom"]:
 		theme_saved.env[k] = env.get(k)
 	theme_node = Node3D.new()
 	theme_node.name = "theme_" + theme
@@ -1316,6 +1316,9 @@ func arena_theme(theme: String):
 	match theme:
 		"cosmos":
 			_hide_world()
+			# wenig Leuchtschleier: die Figur und ihre Zeichen sollen scharf bleiben
+			env.glow_intensity = 0.35
+			env.glow_bloom = 0.0
 			_mood(Color(0.0, 0.0, 0.015), Color(0.03, 0.015, 0.07), Color(0.42, 0.4, 0.68), 1.3, Color(0.05, 0.02, 0.1), 0.0, Color(0.85, 0.75, 1.0), 1.0)
 			_theme_floor(r + 2.0, Color(0.06, 0.06, 0.14), 0.7, 0.12, "", Color(0.02, 0.018, 0.055))
 			for i in 4:
@@ -1342,7 +1345,7 @@ func arena_theme(theme: String):
 				mi.position = p
 				mi.rotation = Vector3(rng.randf(), rng.randf() * TAU, rng.randf())
 				mi.scale = Vector3.ONE * rng.randf_range(0.8, 3.2)
-			_storm(Color(0.7, 0.65, 1.0, 0.8), 350, 0.05, Vector3(0, 0.12, 0), 7.0, true)
+			_storm(Color(0.7, 0.65, 1.0, 0.45), 160, 0.05, Vector3(0, 0.12, 0), 7.0, true)
 		"clouds":
 			_hide_world()
 			_mood(Color(0.25, 0.38, 0.62), Color(1.0, 0.7, 0.4), Color(0.7, 0.6, 0.58), 0.7, Color(1.0, 0.72, 0.48), 0.001, Color(1.0, 0.8, 0.52), 1.0)
