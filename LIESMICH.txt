@@ -1,0 +1,40 @@
+ASCHENKRONE  (Zwischenstand 5)
+
+Starten (Windows, 64 Bit): Aschenkrone.exe doppelklicken.
+Falls Windows SmartScreen warnt: "Weitere Informationen" -> "Trotzdem ausführen" (das Programm ist nicht signiert).
+Grafikkarte mit Vulkan-Unterstützung nötig. Bei Rucklern: Einstellungen -> Grafik -> Mittel/Niedrig.
+
+STEUERUNG
+  WASD Bewegen        Shift Sprinten        Maus Kamera
+  Linke Maustaste     leichter Angriff
+  Rechte Maustaste    PARIEREN (im Moment des Treffers klicken), halten = Blocken
+  Q / Daumentaste     schwerer Angriff (halten = aufladen)
+  Leertaste           Ausweichrolle (ohne Richtung: Rückschritt)
+                      beim Sprinten: Sprung nach vorn
+  Mittlere Maustaste / Tab  Anvisieren, Mausrad wechselt das Ziel
+  R  Flasche trinken      G  Lebens-/Manaflasche wechseln
+  F  Waffenkunst/Zauber   X  Wurfmesser      E  Benutzen / Reden   Esc  Pause
+  V  Gegenstand benutzen  B  Gegenstand wechseln
+  I  Inventar             J  Aufgaben
+
+NEU IN DIESEM STAND
+  Neues Spiel beginnt im Gräberfeld der Wache (Tutorial mit eigenem Boss).
+  Jedes Gebiet hat einen verschlungenen Hauptweg mit Hebeln, Brücken, Schlüsseln oder Rätseln.
+  Die Sternwächter wechseln sich ab und haben gemeinsame Attacken.
+  Neue Phasenwechsel, Todesstoß bei Aldric, Ren und Isolde (roter Punkt, dann Linksklick).
+  Reisen: erst Ort, dann Glutmal. Neues Einstellungsmenü mit Auflösung und Anzeigemodus.
+  Pause -> "Zum letzten Glutmal", falls du irgendwo festhängst.
+  Ein alter Spielstand bleibt nutzbar. Das Tutorial siehst du nur mit "Neues Spiel".
+
+PARIEREN
+  Jede abgewehrte Klinge füllt die Haltung des Gegners (Balken unter seinen Lebenspunkten).
+  Ist sie voll: roter Punkt -> Linksklick = Todesstoß.
+  Ein weißgoldenes Aufblitzen mit Klicken kommt kurz vor einem parierbaren Treffer.
+  Wildes Klicken lässt das Zeitfenster fast verschwinden. Eine Sekunde Pause stellt es wieder her.
+  Rot glühende Angriffe kann man nicht parieren, nur ausweichen.
+
+ENTWICKLERMODUS
+  Einstellungen -> Entwicklermodus: An. Zeigt FPS, Position und Gegnerzahl.
+  F4 Unverwundbar an/aus, F7 Bossphase überspringen, F9 Boss sofort besiegen (auch im Pausemenü).
+
+Spielstand: %APPDATA%\Godot\app_userdata\Aschenkrone\

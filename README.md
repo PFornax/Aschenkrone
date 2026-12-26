@@ -1,0 +1,14 @@
+# Aschenkrone
+
+Ein Soulslike in Godot 4.4.1 (GDScript).
+
+## Spielen und bearbeiten
+
+1. Repo klonen.
+2. [Godot 4.4.1](https://godotengine.org/download/archive/4.4.1-stable/) öffnen (Standardversion, nicht .NET).
+3. Im Projektmanager „Importieren“ wählen und `project.godot` aus diesem Ordner öffnen.
+4. Beim ersten Öffnen kurz warten, bis Godot alle Dateien importiert hat. Dann F5.
+
+Für eine Windows-exe: Projekt → Exportieren → „Windows Desktop“ (Godot bietet die Export-Vorlagen zum Herunterladen an).
+
+Steuerung und Neuerungen stehen in [LIESMICH.txt](LIESMICH.txt), Quellen und Lizenzen der Assets in [CREDITS.txt](CREDITS.txt).

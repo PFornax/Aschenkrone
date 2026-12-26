@@ -1,0 +1,13 @@
+# Godot erzeugt diesen Ordner beim ersten Öffnen neu
+.godot/
+
+# Eigene Testskripte und Screenshots
+_t/
+_shots/
+
+# Builds und Archive gehören nicht ins Repo
+build/
+*.exe
+*.pck
+*.zip
+*.tmp

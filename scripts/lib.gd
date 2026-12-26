@@ -1,0 +1,219 @@
+class_name Lib
+
+
+static var mats: = {}
+static var props: = {}
+static var armor: = {}
+static var anim_lib: AnimationLibrary = null
+static var scenes: = {}
+
+static func tex(n: String) -> Texture2D:
+	return load("res://assets/tex/" + n)
+
+
+static func wmat(name: String, alb: String, nrm: String, scale: float, tint: Color, rough: = 0.92, metal: = 0.0, nstr: = 1.0) -> StandardMaterial3D:
+	if mats.has(name):
+		return mats[name]
+	var m = StandardMaterial3D.new()
+	m.albedo_texture = tex(alb)
+	m.albedo_color = tint
+	if nrm != "":
+		m.normal_enabled = true
+		m.normal_texture = tex(nrm)
+		m.normal_scale = nstr
+	m.roughness = rough
+	m.metallic = metal
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3.ONE * scale
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	mats[name] = m
+	return m
+
+static func world(n: String) -> Material:
+	match n:
+		"cobble": return wmat("cobble", "cobble_alb.jpg", "cobble_nrm.jpg", 0.22, Color(0.78, 0.76, 0.74), 0.9, 0.0, 1.2)
+		"cobble_wet": return wmat("cobble_wet", "cobble_alb.jpg", "cobble_nrm.jpg", 0.22, Color(0.45, 0.47, 0.52), 0.35, 0.1, 1.4)
+		"cobble_snow": return wmat("cobble_snow", "cobble_alb.jpg", "cobble_nrm.jpg", 0.22, Color(0.72, 0.8, 1.0), 0.6, 0.0, 1.0)
+		"brick": return wmat("brick", "brick_alb.jpg", "brick_nrm.jpg", 0.28, Color(0.82, 0.78, 0.72))
+		"brick_dark": return wmat("brick_dark", "brick_alb.jpg", "brick_nrm.jpg", 0.24, Color(0.45, 0.44, 0.45))
+		"brick_blue": return wmat("brick_blue", "brick_alb.jpg", "brick_nrm.jpg", 0.26, Color(0.48, 0.54, 0.7))
+		"rock": return wmat("rock", "rock_alb.jpg", "rock_nrm.jpg", 0.16, Color(0.62, 0.6, 0.57), 0.95, 0.0, 1.3)
+		"rock_dark": return wmat("rock_dark", "rock_alb.jpg", "rock_nrm.jpg", 0.12, Color(0.34, 0.35, 0.38), 0.9, 0.0, 1.3)
+		"rock_snow": return wmat("rock_snow", "rock_alb.jpg", "rock_nrm.jpg", 0.14, Color(0.55, 0.63, 0.8), 0.85)
+		"ground": return wmat("ground", "ground_alb.jpg", "ground_nrm.jpg", 0.2, Color(0.62, 0.58, 0.48))
+		"gravel": return wmat("gravel", "gravel_alb.jpg", "gravel_nrm.jpg", 0.25, Color(0.55, 0.5, 0.45))
+		"wood": return wmat("wood", "wood_alb.jpg", "wood_nrm.jpg", 0.4, Color(0.55, 0.45, 0.38), 0.8)
+		"snow": return wmat("snow", "snow_alb.jpg", "snow_nrm.jpg", 0.14, Color(0.78, 0.83, 0.95), 0.6, 0.0, 0.7)
+		"ice": return wmat("ice", "ice_alb.jpg", "ice_nrm.jpg", 0.055, Color(0.34, 0.47, 0.66), 0.14, 0.3, 0.22)
+		"stone": return wmat("stone", "rock_alb.jpg", "rock_nrm.jpg", 0.45, Color(0.66, 0.63, 0.58), 0.9)
+		"stone_dark": return wmat("stone_dark", "brick_alb.jpg", "brick_nrm.jpg", 0.35, Color(0.42, 0.42, 0.45), 0.9)
+		"roof": return wmat("roof", "brick_alb.jpg", "brick_nrm.jpg", 0.7, Color(0.16, 0.19, 0.27), 0.65, 0.15)
+		"iron": return wmat("iron", "metal_alb.jpg", "metal_nrm.jpg", 1.0, Color(0.14, 0.13, 0.12), 0.5, 0.7)
+	return wmat("fallback", "noise.jpg", "", 0.3, Color(0.5, 0.5, 0.5))
+
+
+static func umat(key: String, alb: String, nrm: String, col: Color, metal: float, rough: float, uvs: = 1.0) -> StandardMaterial3D:
+	if mats.has(key):
+		return mats[key]
+	var m = StandardMaterial3D.new()
+	m.albedo_color = col
+	if alb != "":
+		m.albedo_texture = tex(alb)
+	if nrm != "":
+		m.normal_enabled = true
+		m.normal_texture = tex(nrm)
+		m.normal_scale = 0.8
+	m.metallic = metal
+	m.roughness = rough
+	m.uv1_scale = Vector3.ONE * uvs
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.rim_enabled = true
+	m.rim = 0.25
+	m.rim_tint = 0.6
+	mats[key] = m
+	return m
+
+static func emat(key: String, col: Color, energy: float) -> StandardMaterial3D:
+	if mats.has(key):
+		return mats[key]
+	var m = StandardMaterial3D.new()
+	m.albedo_color = col
+	m.emission_enabled = true
+	m.emission = col
+	m.emission_energy_multiplier = energy
+	mats[key] = m
+	return m
+
+static func named(n: String) -> Material:
+	match n:
+		"steel": return umat("steel", "metal_alb.jpg", "metal_nrm.jpg", Color(0.66, 0.68, 0.72), 0.85, 0.42)
+		"darksteel": return umat("darksteel", "metal_alb.jpg", "metal_nrm.jpg", Color(0.27, 0.27, 0.29), 0.8, 0.45)
+		"gold": return umat("gold", "metal_alb.jpg", "metal_nrm.jpg", Color(1.0, 0.74, 0.34), 0.95, 0.35)
+		"bronze": return umat("bronze", "metal_alb.jpg", "metal_nrm.jpg", Color(0.66, 0.46, 0.27), 0.9, 0.45)
+		"rust": return umat("rust", "metal_alb.jpg", "metal_nrm.jpg", Color(0.42, 0.26, 0.17), 0.55, 0.75)
+		"iron": return umat("iron", "metal_alb.jpg", "metal_nrm.jpg", Color(0.22, 0.2, 0.19), 0.75, 0.55)
+		"chain": return umat("chain", "chain_alb.jpg", "chain_nrm.jpg", Color(0.42, 0.42, 0.44), 0.7, 0.55, 3.0)
+		"leather": return umat("leather", "leather_alb.jpg", "leather_nrm.jpg", Color(0.33, 0.21, 0.13), 0.0, 0.7)
+		"leather_dark": return umat("leather_dark", "leather_alb.jpg", "leather_nrm.jpg", Color(0.15, 0.11, 0.09), 0.0, 0.65)
+		"cloth": return umat("cloth", "cloth_alb.jpg", "cloth_nrm.jpg", Color(0.29, 0.25, 0.21), 0.0, 0.95, 2.0)
+		"cloth_red": return umat("cloth_red", "cloth_alb.jpg", "cloth_nrm.jpg", Color(0.42, 0.06, 0.045), 0.0, 0.92, 2.0)
+		"cloth_blue": return umat("cloth_blue", "cloth_alb.jpg", "cloth_nrm.jpg", Color(0.09, 0.17, 0.38), 0.0, 0.9, 2.0)
+		"cloth_white": return umat("cloth_white", "cloth_alb.jpg", "cloth_nrm.jpg", Color(0.78, 0.8, 0.88), 0.0, 0.9, 2.0)
+		"fur": return umat("fur", "fur_alb.jpg", "fur_nrm.jpg", Color(0.3, 0.22, 0.16), 0.0, 1.0)
+		"fur_white": return umat("fur_white", "fur_alb.jpg", "fur_nrm.jpg", Color(0.72, 0.8, 0.86), 0.0, 0.9)
+		"bone": return umat("bone", "leather_alb.jpg", "leather_nrm.jpg", Color(0.78, 0.72, 0.6), 0.0, 0.7)
+		"skin": return umat("skin", "leather_alb.jpg", "leather_nrm.jpg", Color(0.5, 0.36, 0.28), 0.0, 0.75)
+		"black": return umat("black", "", "", Color(0.004, 0.004, 0.004), 0.0, 1.0)
+		"wood": return umat("wood", "wood_alb.jpg", "wood_nrm.jpg", Color(0.42, 0.3, 0.2), 0.0, 0.8)
+		"ember": return emat("ember", Color(1.0, 0.36, 0.05), 3.0)
+		"glass": return emat("glass", Color(1.0, 0.62, 0.22), 1.6)
+		"ice":
+			if not mats.has("uice"):
+				var m = umat("uice", "ice_alb.jpg", "ice_nrm.jpg", Color(0.6, 0.85, 1.0), 0.2, 0.08)
+				m.emission_enabled = true
+				m.emission = Color(0.12, 0.35, 0.7)
+				m.emission_energy_multiplier = 0.9
+			return mats["uice"]
+		"stone", "stone_dark", "roof": return world(n)
+		"snow": return world("snow")
+	return null
+
+static func skin_materials(mi: MeshInstance3D, override: = {}):
+	var me = mi.mesh
+	for i in me.get_surface_count():
+		var m = me.surface_get_material(i)
+		if m == null:
+			continue
+		var n: String = m.resource_name
+		var r: Material = null
+		if override.has(n):
+			r = override[n] if override[n] is Material else named(override[n])
+		else:
+			r = named(n)
+		if r:
+			mi.set_surface_override_material(i, r)
+
+
+static func _load_props():
+	if not props.is_empty():
+		return
+	for f in ["props", "props2", "props3"]:
+		var s = load("res://assets/models/%s.glb" % f).instantiate()
+		for c in s.find_children("*", "MeshInstance3D", true, false):
+			props["breaking_wheel" if String(c.name) == "breaking" else String(c.name)] = c.mesh
+		s.free()
+
+static func prop(n: String, override: = {}) -> MeshInstance3D:
+	_load_props()
+	var mi = MeshInstance3D.new()
+	mi.mesh = props.get(n)
+	if mi.mesh == null:
+		push_warning("Requisite fehlt: " + n)
+		mi.mesh = BoxMesh.new()
+		return mi
+	skin_materials(mi, override)
+	mi.name = n
+	return mi
+
+static func model(path: String) -> Node3D:
+	if not scenes.has(path):
+		scenes[path] = load(path)
+	return scenes[path].instantiate()
+
+static func dungeon(n: String) -> Node3D:
+	return model("res://assets/dungeon/%s.glb" % n)
+
+static func nature(n: String) -> Node3D:
+	var s = model("res://assets/nature/%s.gltf" % n)
+	return s
+
+
+static func _load_armor():
+	if not armor.is_empty():
+		return
+	for f in ["armory", "armory2"]:
+		var s = load("res://assets/models/%s.glb" % f).instantiate()
+		for c in s.find_children("*", "MeshInstance3D", true, false):
+			armor[String(c.name)] = {"mesh": c.mesh, "skin": c.skin}
+		s.free()
+
+static func armor_piece(n: String, sk: Skeleton3D, override: = {}) -> MeshInstance3D:
+	_load_armor()
+	if not armor.has(n):
+		push_warning("Ruestungsteil fehlt: " + n)
+		return null
+	var d = armor[n]
+	var mi = MeshInstance3D.new()
+	mi.name = n
+	mi.mesh = d.mesh
+	var src: Skin = d.skin
+	var sn = Skin.new()
+	for i in src.get_bind_count():
+		var bn = String(src.get_bind_name(i))
+		var bi = sk.find_bone(bn) if bn != "" else src.get_bind_bone(i)
+		if bn == "":
+			bn = sk.get_bone_name(bi)
+		sn.add_named_bind(bn, sk.get_bone_global_rest(sk.find_bone(bn)).affine_inverse())
+	mi.skin = sn
+	sk.add_child(mi)
+	mi.skeleton = NodePath("..")
+	skin_materials(mi, override)
+	return mi
+
+static func animations() -> AnimationLibrary:
+	if anim_lib:
+		return anim_lib
+	anim_lib = AnimationLibrary.new()
+	for p in ["res://assets/anim/UAL1.glb", "res://assets/anim/UAL2.glb"]:
+		var s = load(p).instantiate()
+		var ap: AnimationPlayer = s.find_children("*", "AnimationPlayer", true, false)[0]
+		for n in ap.get_animation_list():
+			if anim_lib.has_animation(n):
+				continue
+			var a: Animation = ap.get_animation(n)
+			if n == "Sword_Idle":
+				a.loop_mode = Animation.LOOP_LINEAR
+			anim_lib.add_animation(n, a)
+		s.free()
+	return anim_lib

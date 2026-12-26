@@ -1,0 +1,94 @@
+class_name GameCamera
+extends Node3D
+
+
+var player
+var yaw: = 0.0
+var pitch: = -0.22
+var cam: Camera3D
+var dist: = 4.6
+var cur_dist: = 4.6
+var shake_amt: = 0.0
+var cine: = false
+var focus: = Vector3.ZERO
+var yaw_goal = null
+
+func _ready():
+	cam = Camera3D.new()
+	cam.fov = 62
+	cam.far = 900
+	add_child(cam)
+	cam.top_level = true
+	cam.current = true
+
+func recenter(y: float):
+	yaw_goal = y + PI
+
+func snap():
+	yaw = player.yaw + PI
+	pitch = -0.2
+	focus = player.global_position + Vector3(0, 1.55, 0)
+	cur_dist = dist
+	_apply(1.0)
+
+func shake(a: float):
+	shake_amt = max(shake_amt, a)
+
+func _unhandled_input(e):
+	if cine or player == null or not player.control:
+		return
+	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		if player.lock == null:
+			yaw -= e.relative.x * 0.0028 * G.cfg.sens
+			pitch -= e.relative.y * 0.0024 * G.cfg.sens * (-1.0 if G.cfg.invert_y else 1.0)
+			pitch = clamp(pitch, -1.2, 0.55)
+			yaw_goal = null
+
+func _physics_process(delta):
+	if player == null or cine:
+		return
+	var stick = Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
+	if stick.length() > 0.2 and player.lock == null:
+		yaw -= stick.x * 2.8 * delta * G.cfg.sens
+		pitch = clamp(pitch - stick.y * 1.8 * delta * G.cfg.sens, -1.2, 0.55)
+	if yaw_goal != null:
+		yaw = lerp_angle(yaw, yaw_goal, min(1.0, delta * 12.0))
+		if abs(angle_difference(yaw, yaw_goal)) < 0.03:
+			yaw_goal = null
+	var goal_dist = dist
+	var tg = player.lock
+	if tg and is_instance_valid(tg):
+		var d = tg.global_position - player.global_position
+		var want = atan2( - d.x, - d.z)
+		if Vector2(d.x, d.z).length() > 0.6:
+			yaw = lerp_angle(yaw, want, min(1.0, delta * 7.0))
+		var h = Vector2(d.x, d.z).length()
+		var big = max(0.0, tg.height - 2.2)
+		var p = clamp(-0.26 + atan2(d.y + big * 0.3, max(2.0, h)) * 0.5 - big * 0.02, -0.7, 0.3)
+		pitch = lerp(pitch, p, min(1.0, delta * 5.0))
+		goal_dist = dist + big * 0.9
+	elif Vector2(player.velocity.x, player.velocity.z).length() > 1.0 and player.control:
+		pass
+	_apply(delta, goal_dist)
+
+func _apply(delta, goal_dist: = 4.6):
+	var target = player.global_position + Vector3(0, 1.55, 0)
+	focus = focus.lerp(target, min(1.0, delta * 14.0))
+	var b = Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
+	var back = b * Vector3(0, 0, 1)
+	var right = b * Vector3(1, 0, 0)
+	var pivot = focus + right * 0.28 + Vector3(0, 0.15, 0)
+	var space = get_world_3d().direct_space_state
+	var want = goal_dist
+	for off in [Vector3.ZERO, right * 0.25, - right * 0.25]:
+		var q = PhysicsRayQueryParameters3D.create(focus, pivot + off + back * goal_dist, 1)
+		var r = space.intersect_ray(q)
+		if r:
+			want = min(want, max(0.7, focus.distance_to(r.position) - 0.3))
+	cur_dist = want if want < cur_dist else lerp(cur_dist, want, min(1.0, delta * 4.0))
+	var pos = pivot + back * cur_dist
+	if shake_amt > 0.001:
+		pos += Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5) * shake_amt * 0.5
+		shake_amt = move_toward(shake_amt, 0.0, delta * 1.4)
+	cam.global_position = pos
+	cam.global_transform.basis = b

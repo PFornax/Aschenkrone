@@ -1,0 +1,1061 @@
+class_name Menus
+extends CanvasLayer
+
+
+var root: Control
+var open: = false
+var back_cb: Callable
+var on_close: Callable
+var pausing: = false
+var dialog_lines: Array = []
+var dialog_i: = 0
+var dialog_done: Callable
+var dialog_label: Label
+var pending: = {}
+var dialog_choices: Array = []
+var choice_box: VBoxContainer
+var choosing: = false
+var dialog_hint: Label
+var screen: = ""
+var inv_tab: = "weapon"
+var inv_sel: = ""
+
+const GOLD: = Color(0.72, 0.6, 0.36)
+
+func _ready():
+	layer = 10
+	process_mode = Node.PROCESS_MODE_ALWAYS
+
+func theme() -> Theme:
+	var t = Theme.new()
+	var n = _box(Color(0.07, 0.06, 0.05, 0.85), Color(0.35, 0.3, 0.2), 1)
+	var h = _box(Color(0.22, 0.17, 0.09, 0.95), GOLD, 2)
+	for st in ["normal", "disabled"]:
+		t.set_stylebox(st, "Button", n)
+	for st in ["hover", "pressed", "focus"]:
+		t.set_stylebox(st, "Button", h)
+	t.set_color("font_color", "Button", Color(0.86, 0.82, 0.72))
+	t.set_color("font_hover_color", "Button", Color(1.0, 0.93, 0.7))
+	t.set_color("font_focus_color", "Button", Color(1.0, 0.93, 0.7))
+	t.set_color("font_disabled_color", "Button", Color(0.45, 0.43, 0.4))
+	t.set_font_size("font_size", "Button", 19)
+	t.set_color("font_color", "Label", Color(0.86, 0.83, 0.75))
+	t.set_font_size("font_size", "Label", 18)
+	t.set_stylebox("panel", "PanelContainer", _box(Color(0.025, 0.022, 0.02, 0.9), Color(0.45, 0.38, 0.24), 2, 22))
+	return t
+
+func _box(bg: Color, border: Color, bw: int, margin: = 9) -> StyleBoxFlat:
+	var s = StyleBoxFlat.new()
+	s.bg_color = bg
+	s.border_color = border
+	s.set_border_width_all(bw)
+	s.set_content_margin_all(margin)
+	return s
+
+func close():
+	if root:
+		root.queue_free()
+		root = null
+	dialog_lines = []
+	choosing = false
+	screen = ""
+	open = false
+	if pausing:
+		get_tree().paused = false
+		pausing = false
+	if G.main.in_game:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		G.main.set_control(true)
+	if on_close.is_valid():
+		var f = on_close
+		on_close = Callable()
+		f.call()
+
+func _begin(dim: = 0.35, pause: = false) -> Control:
+	if root:
+		root.queue_free()
+	dialog_lines = []
+	choosing = false
+	screen = ""
+	open = true
+	if pause:
+		pausing = true
+		get_tree().paused = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if G.main.in_game:
+		G.main.set_control(false)
+	root = Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.theme = theme()
+	add_child(root)
+	var bg = ColorRect.new()
+	bg.color = Color(0, 0, 0, dim)
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(bg)
+	return root
+
+func _label(parent: Node, text: String, sz: = 18, col: = Color(0.86, 0.83, 0.75), center: = false) -> Label:
+	var l = Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", sz)
+	l.add_theme_color_override("font_color", col)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if center:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	parent.add_child(l)
+	return l
+
+func _panel(anchor_x: float, w: float) -> VBoxContainer:
+	var s = get_viewport().get_visible_rect().size
+	var pc = preload("res://scripts/center_panel.gd").new()
+	pc.anchor_x = anchor_x
+	w = min(w, s.x - 40)
+	root.add_child(pc)
+	pc.custom_minimum_size = Vector2(w, 0)
+	var v = VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	pc.add_child(v)
+	return v
+
+
+func show_list(title: String, entries: Array, back: Callable, info: = "", anchor: = 0.27, pause: = false, dim: = 0.3, width: = 480.0):
+	_begin(dim, pause)
+	back_cb = back
+	var v = _panel(anchor, width)
+	_label(v, title, 30, Color(0.95, 0.85, 0.55), true)
+	if info != "":
+		_label(v, info, 17, Color(0.75, 0.72, 0.65), true)
+	v.add_child(HSeparator.new())
+	var s = get_viewport().get_visible_rect().size
+	var sc = ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(0, min(entries.size() * 49.0 + 4.0, s.y - 330.0))
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.follow_focus = true
+	v.add_child(sc)
+	var list = VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(list)
+	var desc = _label(v, "", 16, Color(0.7, 0.68, 0.6), true)
+	desc.custom_minimum_size = Vector2(0, 52)
+	var first: Button = null
+	for e in entries:
+		var b = Button.new()
+		b.text = e.text
+		b.disabled = e.get("disabled", false)
+		b.custom_minimum_size = Vector2(0, 40)
+		b.clip_text = true
+		list.add_child(b)
+		var d = e.get("desc", "")
+		b.focus_entered.connect( func(): desc.text = d)
+		b.mouse_entered.connect( func(): desc.text = d)
+		if e.has("cb"):
+			b.pressed.connect( func():
+				A.play("click_001", -6)
+				e.cb.call())
+		if first == null and not b.disabled:
+			first = b
+	var bb: Button = null
+	if back.is_valid():
+		bb = Button.new()
+		bb.text = "Zurück"
+		bb.pressed.connect( func():
+			A.play("back_001", -6)
+			back.call())
+		v.add_child(bb)
+	if first or bb:
+		(first if first else bb).grab_focus.call_deferred()
+
+func _unhandled_input(e):
+	if not open:
+		return
+	if choosing:
+		var f = get_viewport().gui_get_focus_owner()
+		if e.is_action_pressed("interact") and f is Button and not f.disabled:
+			get_viewport().set_input_as_handled()
+			f.pressed.emit()
+		elif (e.is_action_pressed("forward") or e.is_action_pressed("back")) and f is Button:
+			get_viewport().set_input_as_handled()
+			var list = choice_box.get_children()
+			var i = list.find(f) + (-1 if e.is_action_pressed("forward") else 1)
+			list[posmod(i, list.size())].grab_focus()
+		return
+	if dialog_lines.size() > 0:
+		if e.is_action_pressed("interact") or e.is_action_pressed("ui_accept") or e.is_action_pressed("light") or e.is_action_pressed("evade"):
+			get_viewport().set_input_as_handled()
+			_advance()
+		return
+	if (screen == "inventory" and e.is_action_pressed("inventory")) or (screen == "quests" and e.is_action_pressed("quests")):
+		get_viewport().set_input_as_handled()
+		if back_cb.is_valid():
+			back_cb.call()
+		return
+	if e.is_action_pressed("menu") or (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT):
+		get_viewport().set_input_as_handled()
+		if back_cb.is_valid():
+			A.play("back_001", -6)
+			back_cb.call()
+
+
+# Gespräch: Zeilen nacheinander, am Ende Antworten [[Text, Callable], ...].
+func dialog(speaker: String, lines: Array, done: = Callable(), choices: Array = []):
+	_begin(0.1)
+	back_cb = Callable()
+	var pc = PanelContainer.new()
+	root.add_child(pc)
+	pc.anchor_left = 0.17
+	pc.anchor_right = 0.83
+	pc.anchor_top = 0.96
+	pc.anchor_bottom = 0.96
+	pc.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	var v = VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	pc.add_child(v)
+	_label(v, speaker, 24, Color(0.95, 0.85, 0.55))
+	dialog_label = _label(v, lines[0], 22)
+	dialog_label.custom_minimum_size = Vector2(0, 70)
+	choice_box = VBoxContainer.new()
+	choice_box.add_theme_constant_override("separation", 5)
+	v.add_child(choice_box)
+	dialog_hint = _label(v, "[E] Weiter", 15, Color(0.6, 0.57, 0.5))
+	dialog_lines = lines
+	dialog_choices = choices
+	dialog_i = 0
+	dialog_done = done
+	if lines.size() == 1 and choices.size() > 0:
+		_show_choices()
+
+func _show_choices():
+	choosing = true
+	dialog_hint.text = "[W/S] Wählen · [E] Antworten"
+	var first: Button = null
+	for c in dialog_choices:
+		var b = Button.new()
+		b.text = c[0]
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.custom_minimum_size = Vector2(0, 36)
+		b.disabled = true
+		var cb: Callable = c[1]
+		b.pressed.connect( func():
+			A.play("click_001", -8)
+			cb.call())
+		choice_box.add_child(b)
+		if first == null:
+			first = b
+	# Kurz sperren, damit die Weiter-Taste nicht gleich antwortet.
+	var timer = Timer.new()
+	timer.one_shot = true
+	timer.wait_time = 0.25
+	timer.ignore_time_scale = true
+	timer.autostart = true
+	timer.timeout.connect(_unlock_choices)
+	choice_box.get_parent().add_child(timer)
+
+func _unlock_choices():
+	if not is_instance_valid(choice_box) or choice_box.get_child_count() == 0:
+		return
+	for b in choice_box.get_children():
+		b.disabled = false
+	choice_box.get_child(0).grab_focus()
+
+func _advance():
+	dialog_i += 1
+	A.play("click_001", -12)
+	if dialog_i >= dialog_lines.size():
+		var done = dialog_done
+		close()
+		if done.is_valid():
+			done.call()
+		return
+	dialog_label.text = dialog_lines[dialog_i]
+	if dialog_i == dialog_lines.size() - 1 and dialog_choices.size() > 0:
+		_show_choices()
+
+
+func bonfire(id: String):
+	var p = G.main.player
+	show_list(G.main.BONFIRES[id][1], [
+		{"text": "Stufe aufsteigen", "cb": func(): pending = {};level_up(id), "desc": "Verwandle Runen in Attributpunkte."}, 
+		{"text": "Reisen", "cb": func(): travel(id), "desc": "Zu einem entfachten Glutmal reisen."}, 
+		{"text": "Flaschen aufteilen", "cb": func(): flasks(id), "desc": "Ladungen zwischen Lebens- und Manaflaschen verteilen."}, 
+		{"text": "Inventar", "cb": func(): inventory( func(): bonfire(id)), "desc": "Waffen, Schild, Rüstung, Talisman, Zauber und Gegenstände."}, 
+		{"text": "Aufstehen", "cb": func(): close()}, 
+	], func(): close(), "Runen: %d" % G.S.runes, 0.24, false, 0.15, 400)
+
+func level_up(id: String):
+	_begin(0.4)
+	back_cb = func(): bonfire(id)
+	var v = _panel(0.5, 820)
+	_label(v, "Stufe aufsteigen", 30, Color(0.95, 0.85, 0.55), true)
+	var n = 0
+	var cost = 0
+	for k in pending:
+		n += pending[k]
+	for i in n:
+		cost += G.level_cost(G.S.level + i)
+	var next_cost = G.level_cost(G.S.level + n)
+	_label(v, "Stufe %d → %d      Runen: %d      Kosten: %d      Nächste Stufe: %d" % [G.S.level, G.S.level + n, G.S.runes, cost, next_cost], 18, Color(0.9, 0.87, 0.75), true)
+	v.add_child(HSeparator.new())
+	var h = HBoxContainer.new()
+	h.add_theme_constant_override("separation", 28)
+	v.add_child(h)
+	var left = VBoxContainer.new()
+	left.custom_minimum_size = Vector2(390, 0)
+	h.add_child(left)
+	var right = GridContainer.new()
+	right.columns = 3
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	right.add_theme_constant_override("h_separation", 22)
+	right.add_theme_constant_override("v_separation", 8)
+	h.add_child(right)
+	var newst = G.S.stats.duplicate()
+	for k in pending:
+		newst[k] += pending[k]
+	var first: Button = null
+	for k in G.STAT_NAMES:
+		var row = HBoxContainer.new()
+		left.add_child(row)
+		var name_l = _label(row, G.STAT_NAMES[k], 19)
+		name_l.custom_minimum_size = Vector2(130, 0)
+		name_l.tooltip_text = G.STAT_DESC[k]
+		var minus = Button.new()
+		minus.text = "–"
+		minus.custom_minimum_size = Vector2(46, 36)
+		minus.disabled = pending.get(k, 0) <= 0
+		var key: String = k
+		minus.pressed.connect( func():
+			pending[key] -= 1
+			level_up(id))
+		row.add_child(minus)
+		var val = _label(row, str(newst[k]), 21, Color(0.55, 0.8, 1.0) if pending.get(k, 0) > 0 else Color.WHITE, true)
+		val.custom_minimum_size = Vector2(60, 0)
+		var plus = Button.new()
+		plus.text = "+"
+		plus.custom_minimum_size = Vector2(46, 36)
+		plus.disabled = G.S.runes < cost + next_cost or newst[k] >= 60
+		plus.pressed.connect( func():
+			pending[key] = pending.get(key, 0) + 1
+			A.play("select_001", -6)
+			level_up(id))
+		row.add_child(plus)
+		if first == null and not plus.disabled:
+			first = plus
+	var rows = [["Leben", G.max_hp(), G.max_hp(newst)], ["Mana", G.max_mp(), G.max_mp(newst)], ["Ausdauer", G.max_stam(), G.max_stam(newst)], 
+		["Traglast", int(G.max_load()), int(G.max_load(newst))], ["Angriffskraft", int(G.attack_power()), int(G.attack_power("", -1, newst))], 
+		["Zauberkraft %", int(G.spell_power() * 100), int(G.spell_power() * 100 * (1.0 + max(0, newst["int"] - 8) * 0.055) / (1.0 + max(0, G.stat("int") - 8) * 0.055))]]
+	for r in rows:
+		for cell in [_label(right, r[0], 18), _label(right, str(r[1]), 18, Color(0.7, 0.7, 0.7)), 
+				_label(right, "→ " + str(r[2]), 18, Color(0.55, 0.8, 1.0) if r[2] != r[1] else Color(0.8, 0.8, 0.8))]:
+
+			cell.autowrap_mode = TextServer.AUTOWRAP_OFF
+	var ok = Button.new()
+	ok.text = "Bestätigen"
+	ok.disabled = n == 0
+	ok.pressed.connect( func():
+		G.S.runes -= cost
+		G.S.level += n
+		G.S.stats = newst
+		pending = {}
+		G.main.player.full_restore()
+		G.save_game()
+		A.play("confirmation_001", -2)
+		A.play("bell-1", -10)
+		level_up(id))
+	v.add_child(ok)
+	var bb = Button.new()
+	bb.text = "Zurück"
+	bb.pressed.connect( func(): bonfire(id))
+	v.add_child(bb)
+	(first if first else bb).grab_focus.call_deferred()
+
+const PLACES: = [
+	["friedhof", "Die Gräber der Torwache, unter dem großen Tor."],
+	["hub", "Die letzte Zuflucht rund um das große Glutmal."],
+	["vorstadt", "Stumme Gassen unter Vharoks Glocke."],
+	["gruft", "Wo Seraphine die Atemzüge der Toten sammelt."],
+	["mond", "Frost und Mondlicht über dem Grab der Königin."],
+	["felder", "Hundert Tage Feuer. Asche, so weit man sieht."],
+	["sturm", "Die Burg des Königs im ewigen Gewitter."],
+	["wald", "Alte Bäume, stille Wasser, ein verlassener Schrein."],
+	["gipfel", "Kloster und Sternwarte über den Wolken."],
+]
+
+# Entfachte Glutmale eines Ortes, in der Reihenfolge des Weges.
+func _fires(area: String) -> Array:
+	return G.main.BONFIRES.keys().filter( func(k): return G.main.BONFIRES[k][0] == area and G.S.bonfires.has(k))
+
+func _total(area: String) -> int:
+	return G.main.BONFIRES.values().filter( func(v): return v[0] == area).size()
+
+func travel(id: String):
+	_begin(0.45)
+	screen = "travel"
+	back_cb = func(): bonfire(id)
+	var v = _panel(0.5, 760)
+	_label(v, "Reisen", 32, Color(0.95, 0.85, 0.55), true)
+	_label(v, "Wähle zuerst den Ort.", 16, Color(0.7, 0.67, 0.6), true)
+	v.add_child(HSeparator.new())
+	var list = _scroll(v, 0.0)
+	var here: String = G.main.BONFIRES[id][0]
+	var first: Button = null
+	var count: = 0
+	for place in PLACES:
+		var area: String = place[0]
+		var fires = _fires(area)
+		if fires.is_empty():
+			continue
+		count += 1
+		var total = _total(area)
+		var tag = "%d/%d Glutmale" % [fires.size(), total] if total > 1 else "1 Glutmal"
+		var b = _card(list, Areas.NAMES.get(area, area), place[1], tag + ("  ·  du bist hier" if area == here else ""), area == here)
+		b.set_meta("area", area)
+		b.pressed.connect( func():
+			A.play("click_001", -6)
+			travel_area(id, area))
+		if first == null or area == here:
+			first = b
+	list.get_parent().custom_minimum_size.y = _list_height(count, 74.0, 240.0)
+	var bb = _back_button(v, func(): bonfire(id))
+	(first if first else bb).grab_focus.call_deferred()
+
+func travel_area(id: String, area: String):
+	_begin(0.45)
+	screen = "travel_area"
+	back_cb = func(): travel(id)
+	var v = _panel(0.5, 640)
+	_label(v, Areas.NAMES.get(area, area), 30, Color(0.95, 0.85, 0.55), true)
+	for place in PLACES:
+		if place[0] == area:
+			_label(v, place[1], 16, Color(0.7, 0.67, 0.6), true)
+	v.add_child(HSeparator.new())
+	var list = _scroll(v, 0.0)
+	var fires = _fires(area)
+	var first: Button = null
+	for k in fires:
+		var bid: String = k
+		var b = _card(list, G.main.BONFIRES[k][1], "", "hier rastest du" if k == id else "", false, 52.0)
+		b.disabled = k == id
+		b.set_meta("bonfire", bid)
+		b.pressed.connect( func():
+			A.play("click_001", -6)
+			close()
+			G.main.travel(G.main.BONFIRES[bid][0], bid, true))
+		if first == null and not b.disabled:
+			first = b
+	list.get_parent().custom_minimum_size.y = _list_height(fires.size(), 58.0, 240.0)
+	var bb = _back_button(v, func(): travel(id))
+	(first if first else bb).grab_focus.call_deferred()
+
+func _list_height(n: int, row: float, other: float) -> float:
+	return min(n * row + 4.0, get_viewport().get_visible_rect().size.y - other - 60.0)
+
+func _scroll(parent: Node, height: float) -> VBoxContainer:
+	var sc = ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(0, height)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.follow_focus = true
+	parent.add_child(sc)
+	var list = VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 6)
+	sc.add_child(list)
+	return list
+
+# Breiter Knopf mit Titel, Beschreibung links und Vermerk rechts.
+func _card(parent: Node, title: String, desc: String, tag: String, marked: bool, height: = 68.0) -> Button:
+	var b = Button.new()
+	b.custom_minimum_size = Vector2(0, height)
+	if marked:
+		b.add_theme_stylebox_override("normal", _box(Color(0.15, 0.12, 0.06, 0.95), GOLD, 2))
+	parent.add_child(b)
+	var h = HBoxContainer.new()
+	h.set_anchors_preset(Control.PRESET_FULL_RECT)
+	h.offset_left = 16
+	h.offset_right = -16
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(h)
+	var left = VBoxContainer.new()
+	left.alignment = BoxContainer.ALIGNMENT_CENTER
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	left.add_theme_constant_override("separation", 2)
+	h.add_child(left)
+	var lines = [[title, 21, Color(0.95, 0.9, 0.75)]]
+	if desc != "":
+		lines.append([desc, 15, Color(0.66, 0.63, 0.56)])
+	for t in lines:
+		var l = _label(left, t[0], t[1], t[2])
+		l.autowrap_mode = TextServer.AUTOWRAP_OFF
+		l.clip_text = true
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if tag != "":
+		var r = _label(h, tag, 15, Color(0.85, 0.68, 0.38))
+		r.autowrap_mode = TextServer.AUTOWRAP_OFF
+		r.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return b
+
+func _back_button(parent: Node, back: Callable) -> Button:
+	var bb = Button.new()
+	bb.text = "Zurück"
+	bb.custom_minimum_size = Vector2(0, 40)
+	bb.pressed.connect( func():
+		A.play("back_001", -6)
+		back.call())
+	parent.add_child(bb)
+	return bb
+
+func flasks(id: String):
+	var S = G.S
+	var p = G.main.player
+	var change = func(d: int):
+		S.flask_hp = clamp(S.flask_hp + d, 0, S.flask_total)
+		p.full_restore()
+		G.save_game()
+		flasks(id)
+	show_list("Flaschen aufteilen", [
+		{"text": "Mehr Leben (+1 Karmesin)", "cb": func(): change.call(1), "disabled": S.flask_hp >= S.flask_total}, 
+		{"text": "Mehr Mana (+1 Azur)", "cb": func(): change.call(-1), "disabled": S.flask_hp <= 0}, 
+	], func(): bonfire(id), "Karmesin: %d    Azur: %d\nHeilt %d Leben oder %d Mana pro Schluck." % [S.flask_hp, S.flask_total - S.flask_hp, G.flask_heal(), G.flask_mana()], 0.27)
+
+
+const TABS: = [["weapon", "Waffen"], ["shield", "Schilde"], ["armor", "Rüstungen"], ["ring", "Talismane"], ["spell", "Künste"], ["item", "Gegenstände"], ["key", "Wichtiges"]]
+
+func equipment(back: Callable, pause: = false):
+	inventory(back, pause)
+
+func _owned(tab: String) -> Array:
+	var S = G.S
+	match tab:
+		"weapon":
+			return S.weapons.keys()
+		"shield":
+			return S.shields
+		"armor":
+			return S.armors.keys()
+		"ring":
+			return S.rings
+		"spell":
+			return S.spells
+		"item":
+			return Items.usable()
+	return Items.DATA.keys().filter( func(i): return Items.DATA[i].kind == "key" and Items.count(i) > 0)
+
+func _info(tab: String, id: String) -> Dictionary:
+	var table = {"weapon": G.WEAPONS, "shield": G.SHIELDS, "armor": G.ARMORS, "ring": G.RINGS, "spell": G.SPELLS}
+	return Items.DATA[id] if tab in ["item", "key"] else table[tab][id]
+
+func _icon(tab: String, id: String, size: float) -> Control:
+	var it = _info(tab, id)
+	if tab in ["weapon", "shield"] and it.get("mesh", "") != "":
+		var t = TextureRect.new()
+		t.texture = G.main.hud.icon(it.mesh, {"steel": Lib.emat("icon_steel", Color(0.62, 0.66, 0.74), 0.35)} if tab == "weapon" else {}, "", 0.75 if tab == "weapon" else 0.0)
+		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		t.custom_minimum_size = Vector2(size, size)
+		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		return t
+	var c = preload("res://scripts/item_icon.gd").new()
+	c.kind = it.get("icon", tab)
+	c.col = it.get("col", {"armor": Color(0.7, 0.72, 0.76), "ring": Color(0.95, 0.75, 0.35), "spell": Color(1.0, 0.5, 0.2), "shield": Color(0.6, 0.6, 0.65)}.get(tab, Color(0.8, 0.8, 0.8)))
+	c.custom_minimum_size = Vector2(size, size)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return c
+
+func _equipped(tab: String, id: String) -> bool:
+	if tab == "item":
+		return G.S.get("item_sel", "") == id
+	return tab != "key" and G.S[tab] == id
+
+func inventory(back: Callable, pause: = false):
+	_begin(0.75, pause)
+	screen = "inventory"
+	back_cb = back
+	var S = G.S
+	var frame = PanelContainer.new()
+	root.add_child(frame)
+	frame.anchor_left = 0.05
+	frame.anchor_right = 0.95
+	frame.anchor_top = 0.05
+	frame.anchor_bottom = 0.95
+	var v = VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	frame.add_child(v)
+	var tabs = HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 6)
+	v.add_child(tabs)
+	for t in TABS:
+		var key: String = t[0]
+		var b = Button.new()
+		b.text = t[1]
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if key == inv_tab:
+			b.add_theme_stylebox_override("normal", _box(Color(0.25, 0.19, 0.09), GOLD, 2))
+		b.pressed.connect( func():
+			A.play("click_001", -8)
+			inv_tab = key
+			inv_sel = ""
+			inventory(back, pause))
+		tabs.add_child(b)
+	var h = HBoxContainer.new()
+	h.add_theme_constant_override("separation", 18)
+	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(h)
+	var sc = ScrollContainer.new()
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.follow_focus = true
+	sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.size_flags_stretch_ratio = 1.35
+	h.add_child(sc)
+	var grid = GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(grid)
+	var side = PanelContainer.new()
+	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(side)
+	var detail = VBoxContainer.new()
+	detail.add_theme_constant_override("separation", 8)
+	side.add_child(detail)
+
+	var ids = _owned(inv_tab)
+	if not ids.has(inv_sel):
+		inv_sel = ""
+		for id in ids:
+			if inv_sel == "" or _equipped(inv_tab, id):
+				inv_sel = id
+	var focus: Button = null
+	for id in ids:
+		var key: String = id
+		var it = _info(inv_tab, id)
+		var card = Button.new()
+		card.custom_minimum_size = Vector2(180, 150)
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var eq = _equipped(inv_tab, id)
+		if eq:
+			card.add_theme_stylebox_override("normal", _box(Color(0.16, 0.13, 0.07, 0.95), GOLD, 3))
+		var cv = VBoxContainer.new()
+		cv.set_anchors_preset(Control.PRESET_FULL_RECT)
+		cv.offset_left = 6
+		cv.offset_right = -6
+		cv.offset_top = 4
+		cv.offset_bottom = -4
+		cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.add_child(cv)
+		var ic = _icon(inv_tab, id, 82)
+		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		cv.add_child(ic)
+		var name = it.name
+		if inv_tab in ["weapon", "armor"] and int(S[inv_tab + "s"].get(id, 0)) > 0:
+			name += " +%d" % int(S[inv_tab + "s"][id])
+		if inv_tab in ["item", "key"] and Items.count(id) > 1:
+			name += " ×%d" % Items.count(id)
+		var l = _label(cv, name, 15, Color(1.0, 0.9, 0.6) if eq else Color(0.86, 0.83, 0.75), true)
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.focus_entered.connect( func():
+			inv_sel = key
+			_detail(detail, inv_tab, key))
+		card.mouse_entered.connect( func(): _detail(detail, inv_tab, key))
+		card.pressed.connect( func():
+			_use_card(key)
+			inventory(back, pause))
+		grid.add_child(card)
+		if key == inv_sel:
+			focus = card
+	if ids.is_empty():
+		_label(grid, "Hier ist noch nichts.", 18, Color(0.6, 0.58, 0.5))
+	else:
+		_detail(detail, inv_tab, inv_sel)
+
+	var foot = HBoxContainer.new()
+	foot.add_theme_constant_override("separation", 20)
+	v.add_child(foot)
+	var st = _label(foot, "Traglast %.0f / %.0f  →  %s      Runen %d      Glutsteine %d" % [G.equip_weight(), G.max_load(), G.weight_name(), S.runes, S.glut], 17, Color(0.75, 0.72, 0.65))
+	st.autowrap_mode = TextServer.AUTOWRAP_OFF
+	st.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var bb = Button.new()
+	bb.text = "Zurück"
+	bb.custom_minimum_size = Vector2(220, 40)
+	bb.pressed.connect( func():
+		A.play("back_001", -6)
+		back.call())
+	foot.add_child(bb)
+	(focus if focus else bb).grab_focus.call_deferred()
+
+func _use_card(id: String):
+	A.play("click_001", -6)
+	if inv_tab == "key":
+		return
+	if inv_tab == "item":
+		G.S.item_sel = id
+	else:
+		G.S[inv_tab] = id
+		G.main.player.refresh_equipment()
+	inv_sel = id
+	G.save_game()
+
+func _detail(box: VBoxContainer, tab: String, id: String):
+	for c in box.get_children():
+		box.remove_child(c)
+		c.queue_free()
+	var it = _info(tab, id)
+	var S = G.S
+	var head = HBoxContainer.new()
+	head.add_theme_constant_override("separation", 14)
+	box.add_child(head)
+	head.add_child(_icon(tab, id, 110))
+	var title = _label(head, it.name, 28, Color(0.95, 0.85, 0.55))
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if it.get("desc", "") != "":
+		_label(box, it.desc, 17, Color(0.78, 0.75, 0.68))
+	box.add_child(HSeparator.new())
+	var rows: = []
+	var cur: String = S.get(tab, "") if tab not in ["item", "key"] else ""
+	match tab:
+		"weapon":
+			var w = G.WEAPONS[cur]
+			rows = [["Angriff", int(G.attack_power(cur)), int(G.attack_power(id)), 1], ["Tempo", w.spd, it.spd, 1], ["Reichweite", w.reach, it.reach, 1],
+				["Haltungsschaden", w.poise, it.poise, 1], ["Todesstoß ×", w.get("crit", 1.0), it.get("crit", 1.0), 1], ["Gewicht", w.weight, it.weight, -1]]
+		"shield":
+			var w = G.SHIELDS[cur]
+			rows = [["Block %", int(w.block * 100), int(it.block * 100), 1], ["Parierfenster ms", int(G.deflect_window(cur) * 1000), int(G.deflect_window(id) * 1000), 1], ["Gewicht", w.weight, it.weight, -1]]
+		"armor":
+			var w = G.ARMORS[cur]
+			rows = [["Schutz %", int((w.def + 0.025 * int(S.armors.get(cur, 0))) * 100), int((it.def + 0.025 * int(S.armors.get(id, 0))) * 100), 1], ["Standfestigkeit", w.poise, it.poise, 1], ["Gewicht", w.weight, it.weight, -1]]
+		"spell":
+			rows = [["Mana", G.SPELLS[cur].cost, it.cost, -1]]
+	if rows.size() > 0:
+		var g = GridContainer.new()
+		g.columns = 4
+		g.add_theme_constant_override("h_separation", 24)
+		box.add_child(g)
+		for t in ["", "Angelegt", "Neu", ""]:
+			_label(g, t, 14, Color(0.6, 0.57, 0.5)).autowrap_mode = TextServer.AUTOWRAP_OFF
+		for r in rows:
+			var diff = (float(r[2]) - float(r[1])) * r[3]
+			var col = Color(0.5, 0.9, 0.5) if diff > 0.001 else (Color(0.95, 0.45, 0.4) if diff < -0.001 else Color(0.85, 0.85, 0.85))
+			var f = func(x): return str(x) if x is int else "%.2f" % x
+			for cell in [_label(g, r[0], 18), _label(g, f.call(r[1]), 18, Color(0.7, 0.7, 0.7)), _label(g, f.call(r[2]), 18, col), _label(g, "▲" if diff > 0.001 else ("▼" if diff < -0.001 else ""), 16, col)]:
+				cell.autowrap_mode = TextServer.AUTOWRAP_OFF
+	var hint: = ""
+	if tab == "item":
+		hint = "Anzahl: %d\nKlick legt den Gegenstand auf die Schnelltaste [V]. [B] wechselt." % Items.count(id)
+	elif tab == "key":
+		hint = "Wichtiger Gegenstand."
+	else:
+		hint = "Angelegt." if _equipped(tab, id) else "Klick zum Anlegen."
+	_label(box, hint, 16, Color(0.95, 0.85, 0.55))
+
+func quest_log(back: Callable, pause: = false):
+	Quests.sync()
+	_begin(0.75, pause)
+	screen = "quests"
+	back_cb = back
+	var v = _panel(0.5, 900)
+	_label(v, "Aufgaben", 30, Color(0.95, 0.85, 0.55), true)
+	v.add_child(HSeparator.new())
+	var sc = ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(0, min(560.0, get_viewport().get_visible_rect().size.y - 260.0))
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(sc)
+	var list = VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 6)
+	sc.add_child(list)
+	var entries = Quests.log_entries()
+	if entries.is_empty():
+		_label(list, "Noch keine Aufgaben. Sprich mit den Menschen, denen du begegnest.", 18, Color(0.7, 0.68, 0.6), true)
+	for q in entries:
+		var done = q.stage == Quests.DONE
+		var failed = q.stage == Quests.FAILED
+		var col = Color(0.55, 0.8, 0.5) if done else (Color(0.8, 0.45, 0.4) if failed else Color(1.0, 0.88, 0.55))
+		_label(list, q.name + ("  –  erfüllt" if done else ("  –  gescheitert" if failed else "")), 22, col)
+		_label(list, q.text, 17, Color(0.82, 0.79, 0.72) if not (done or failed) else Color(0.6, 0.58, 0.52))
+		list.add_child(HSeparator.new())
+	var bb = Button.new()
+	bb.text = "Zurück"
+	bb.pressed.connect( func(): back.call())
+	v.add_child(bb)
+	bb.grab_focus.call_deferred()
+
+
+func upgrade_cost(lvl: int) -> Array:
+	return [lvl + 1, int(600 * pow(lvl + 1, 1.5))]
+
+func smith():
+	var S = G.S
+	var maxw = 7 if G.flag("npc_orin") else 3
+	var maxa = 5 if G.flag("npc_orin") else 3
+	var list = []
+	for kind in ["weapons", "armors"]:
+		var table = G.WEAPONS if kind == "weapons" else G.ARMORS
+		var mx = maxw if kind == "weapons" else maxa
+		for id in S[kind]:
+			var l = int(S[kind][id])
+			var cost = upgrade_cost(l)
+			var key: String = id
+			var k: String = kind
+			var text = "%s +%d" % [table[id].name, l]
+			var desc: = ""
+			if l >= mx:
+				text += "   (Maximum)"
+				desc = "" if G.flag("npc_orin") else "Ein Meisterschmied könnte mehr herausholen."
+			else:
+				text += "  →  +%d    %d Glut · %d Runen" % [l + 1, cost[0], cost[1]]
+				if kind == "weapons":
+					desc = "Angriff %d → %d" % [int(G.attack_power(id, l)), int(G.attack_power(id, l + 1))]
+				else:
+					desc = "Schutz %.1f%% → %.1f%%" % [(G.ARMORS[id].def + 0.025 * l) * 100, (G.ARMORS[id].def + 0.025 * (l + 1)) * 100]
+			list.append({"text": text, "desc": desc, "disabled": l >= mx or S.glut < cost[0] or S.runes < cost[1], "cb": func():
+				S.glut -= cost[0]
+				S.runes -= cost[1]
+				S[k][key] = l + 1
+				A.play("impactMetal_heavy_001", 2, 1.1)
+				A.play("impactBell_heavy_000", -6, 1.4)
+				G.main.player.refresh_equipment()
+				G.save_game()
+				smith()})
+	show_list("Schmiede", list, func(): close(), "Glutsteine: %d    Runen: %d" % [S.glut, S.runes], 0.3, false, 0.3, 640)
+
+
+const STOCK: = {
+	"falk": [["use", "heilkraut", 300], ["use", "frostflakon", 700], ["use", "aschebeutel", 500], ["knives", "Wurfmesser x10", 300, 10]], 
+	"kraemer": [["use", "heilkraut", 350], ["use", "brandkrug", 600], ["use", "eisensalbe", 800], ["use", "blutharz", 900], ["use", "heimstein", 1200], ["knives", "Wurfmesser x8", 250, 8], ["glut", "Glutstein", 1500, 1], ["shield", "wood"], ["ring", "blutring"], ["weapon", "greataxe"]], 
+	"mira": [["weapon", "rapier"], ["ring", "lastring"], ["knives", "Wurfmesser x12", 300, 12]], 
+	"gawen": [["weapon", "claymore"], ["armor", "gawen"], ["glut", "Glutstein", 2200, 1]], 
+	"morwen": [["spell", "aschenlanze"], ["spell", "glutnova"], ["spell", "feuerball", 1800]], 
+}
+
+func shop(vendor: String):
+	var S = G.S
+	var list = []
+	for entry in STOCK[vendor]:
+		var e = entry
+		var kind: String = e[0]
+		var name: = ""
+		var price: = 0
+		var desc: = ""
+		var disabled: = false
+		var value = null
+		if kind == "use":
+			var it = Items.DATA[e[1]]
+			name = "%s  (%d)" % [it.name, Items.count(e[1])]
+			price = e[2]
+			value = e[1]
+			desc = it.desc
+			disabled = Items.count(e[1]) >= 9
+		elif kind in ["knives", "glut"]:
+			name = e[1]
+			price = e[2]
+			value = e[3]
+			if kind == "glut":
+				var bought = int(S.flags.get("glut_" + vendor, 0))
+				desc = "Zum Schmieden. Noch %d auf Lager." % (6 - bought)
+				disabled = bought >= 6
+		else:
+			var table = {"weapon": G.WEAPONS, "shield": G.SHIELDS, "ring": G.RINGS, "armor": G.ARMORS, "spell": G.SPELLS}[kind]
+			var it = table[e[1]]
+			name = it.name
+			price = e[2] if e.size() > 2 else it.get("price", 2000)
+			desc = it.get("desc", "")
+			value = e[1]
+			var owned = S[kind + "s"].has(e[1])
+			if owned:
+				disabled = true
+				name += "  (im Besitz)"
+		list.append({"text": "%s    —    %d Runen" % [name, price], "desc": desc, "disabled": disabled or S.runes < price, "cb": func():
+			S.runes -= price
+			if kind == "glut":
+				S.flags["glut_" + vendor] = int(S.flags.get("glut_" + vendor, 0)) + 1
+			A.play("handleCoins", 2)
+			G.main.give(kind, value, e[1] if kind in ["knives", "glut"] else (Items.DATA[value].name if kind == "use" else name))
+			G.save_game()
+			shop(vendor)})
+	show_list("Handel", list, func(): close(), "Runen: %d" % S.runes, 0.3, false, 0.3, 600)
+
+
+func pause():
+	var entries = [
+		{"text": "Weiterspielen", "cb": func(): close()}, 
+		{"text": "Inventar", "cb": func(): inventory( func(): pause(), true)}, 
+		{"text": "Aufgaben", "cb": func(): quest_log( func(): pause(), true)}, 
+		{"text": "Steuerung", "cb": func(): controls( func(): pause(), true)}, 
+		{"text": "Einstellungen", "cb": func(): settings( func(): pause(), true)}, 
+		{"text": "Zum Hauptmenü", "cb": func():
+			G.save_game()
+			close()
+			G.main.to_title()}, 
+	]
+	if G.main.can_unstuck():
+		entries.insert(entries.size() - 1, {"text": "Zum letzten Glutmal", "desc": "Falls du festhängst: zurück an das Feuer, an dem du zuletzt gerastet hast.", "cb": func():
+			close()
+			G.main.unstuck()})
+	if G.cfg.dev:
+		var dev: = [{"text": "Unverwundbar: %s  [F4]" % ("An" if G.cfg.get("god", false) else "Aus"), "desc": "Kein Schaden, kein Tod, auch nicht durch Stürze.", "cb": func():
+			G.main.toggle_god()
+			pause()}]
+		if G.main.can_skip_phase():
+			dev.append({"text": "Bossphase überspringen  [F7]", "desc": "Löst die nächste Phase aus; in der letzten Phase den Tod.", "cb": func():
+				close()
+				G.main.skip_phase()})
+		if G.main.can_skip_boss():
+			dev.append({"text": "Boss überspringen  [F9]", "desc": "Besiegt den Boss dieses Gebiets sofort, mit Belohnung.", "cb": func():
+				close()
+				G.main.skip_boss()})
+		for i in dev.size():
+			entries.insert(1 + i, dev[i])
+	show_list("Pause", entries, func(): close(), "Spielzeit %d:%02d · Tode: %d" % [int(G.S.time) / 60, int(G.S.time) % 60, G.S.deaths], 0.5, true, 0.55, 420)
+
+func controls(back: Callable, p: = false):
+	var lines = ["WASD / Pfeile  –  Bewegen", "Maus  –  Kamera", "Shift  –  Sprinten", "Leertaste  –  Ausweichrolle (ohne Richtung: Rückschritt)", "Leertaste im Sprint  –  kurzer Sprung nach vorn", "Linke Maustaste  –  leichter Angriff (Kombo)", "Rechte Maustaste  –  PARIEREN im Moment des Treffers, halten = Blocken", "Parieren füllt die Haltung des Gegners. Voll: Linksklick = Todesstoß", "Q / Daumentaste  –  schwerer Angriff (halten lädt)", "Mittlere Maustaste / Tab  –  Anvisieren", "Mausrad  –  Ziel wechseln", "R  –  Flasche trinken      G  –  Flasche wechseln", "F  –  Waffenkunst / Zauber", "X  –  Wurfmesser      E  –  Benutzen / Sprechen", "V  –  Gegenstand benutzen      B  –  Gegenstand wechseln", "I  –  Inventar      J  –  Aufgaben"]
+	_begin(0.55, p)
+	back_cb = back
+	var v = _panel(0.5, 620)
+	_label(v, "Steuerung", 30, Color(0.95, 0.85, 0.55), true)
+	for l in lines:
+		_label(v, l, 17, Color(0.86, 0.83, 0.75), true)
+	var bb = Button.new()
+	bb.text = "Zurück"
+	bb.pressed.connect( func(): back.call())
+	v.add_child(bb)
+	bb.grab_focus.call_deferred()
+
+func _grabber(col: Color) -> ImageTexture:
+	var img = Image.create(22, 22, false, Image.FORMAT_RGBA8)
+	for y in 22:
+		for x in 22:
+			var d = abs(x - 10.5) + abs(y - 10.5)
+			if d <= 10.0:
+				img.set_pixel(x, y, col if d > 4.0 and d < 8.0 else col.lightened(0.35))
+	return ImageTexture.create_from_image(img)
+
+func _section(parent: Node, text: String):
+	var l = _label(parent, text.to_upper(), 15, Color(0.85, 0.68, 0.38))
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	var line = ColorRect.new()
+	line.color = Color(GOLD.r, GOLD.g, GOLD.b, 0.35)
+	line.custom_minimum_size = Vector2(0, 1)
+	parent.add_child(line)
+
+func _row(parent: Node, text: String) -> HBoxContainer:
+	var h = HBoxContainer.new()
+	h.add_theme_constant_override("separation", 14)
+	h.custom_minimum_size = Vector2(0, 38)
+	parent.add_child(h)
+	var l = _label(h, text, 19)
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	l.custom_minimum_size = Vector2(250, 0)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	return h
+
+func _slider(parent: Node, key: String, text: String, lo: float, hi: float, step: float, fmt: Callable) -> HSlider:
+	var h = _row(parent, text)
+	var sl = HSlider.new()
+	sl.name = key
+	sl.min_value = lo
+	sl.max_value = hi
+	sl.step = step
+	sl.value = G.cfg[key]
+	sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	sl.custom_minimum_size = Vector2(0, 24)
+	sl.focus_mode = Control.FOCUS_ALL
+	h.add_child(sl)
+	var val = _label(h, fmt.call(sl.value), 18, Color(1.0, 0.9, 0.62))
+	val.autowrap_mode = TextServer.AUTOWRAP_OFF
+	val.custom_minimum_size = Vector2(66, 0)
+	val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	val.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	sl.value_changed.connect( func(x: float):
+		G.cfg[key] = snapped(x, step)
+		val.text = fmt.call(x)
+		A.update_volume()
+		G.save_cfg())
+	if key == "sfx":
+		sl.drag_ended.connect( func(_c): A.play("click_001", -4))
+	return sl
+
+# Auswahl mit Pfeilen: Klick auf die Mitte oder die Pfeile blättert.
+func _selector(parent: Node, key: String, text: String, shown: String, step: Callable, back: Callable, p: bool):
+	var h = _row(parent, text)
+	for d in [-1, 0, 1]:
+		var b = Button.new()
+		b.text = "‹" if d < 0 else ("›" if d > 0 else shown)
+		b.name = key + str(d + 1)
+		b.custom_minimum_size = Vector2(44, 34)
+		if d == 0:
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var dir = d if d != 0 else 1
+		b.pressed.connect( func():
+			A.play("click_001", -8)
+			step.call(dir)
+			G.save_cfg()
+			var focus: String = String(b.name)
+			settings(back, p)
+			var again = root.find_child(focus, true, false)
+			if again:
+				again.grab_focus.call_deferred())
+		h.add_child(b)
+
+func settings(back: Callable, p: = false):
+	var cfg = G.cfg
+	_begin(0.7, p)
+	screen = "settings"
+	back_cb = back
+	var t: Theme = root.theme
+	var groove = _box(Color(0.1, 0.085, 0.06, 1.0), Color(0.4, 0.33, 0.2), 1, 4)
+	var filled = _box(Color(0.62, 0.45, 0.17, 1.0), Color(0.85, 0.68, 0.36), 1, 4)
+	t.set_stylebox("slider", "HSlider", groove)
+	t.set_stylebox("grabber_area", "HSlider", filled)
+	t.set_stylebox("grabber_area_highlight", "HSlider", filled)
+	t.set_icon("grabber", "HSlider", _grabber(Color(0.82, 0.66, 0.34)))
+	t.set_icon("grabber_highlight", "HSlider", _grabber(Color(1.0, 0.86, 0.52)))
+	var v = _panel(0.5, 780)
+	_label(v, "Einstellungen", 32, Color(0.95, 0.85, 0.55), true)
+	var list = _scroll(v, min(620.0, get_viewport().get_visible_rect().size.y - 200.0))
+	list.add_theme_constant_override("separation", 7)
+	var margin = MarginContainer.new()
+	margin.add_theme_constant_override("margin_right", 14)
+	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var sc = list.get_parent()
+	sc.remove_child(list)
+	sc.add_child(margin)
+	margin.add_child(list)
+
+	_section(list, "Ton")
+	var percent = func(x): return "%d %%" % roundi(x * 100)
+	var first = _slider(list, "music", "Musik", 0.0, 1.0, 0.05, percent)
+	_slider(list, "sfx", "Effekte", 0.0, 1.0, 0.05, percent)
+
+	_section(list, "Steuerung")
+	_slider(list, "sens", "Mausempfindlichkeit", 0.2, 2.4, 0.1, func(x): return "%.1f" % x)
+	_selector(list, "invert", "Y-Achse umkehren", "Ja" if cfg.invert_y else "Nein", func(_d):
+		cfg.invert_y = not cfg.invert_y, back, p)
+
+	_section(list, "Anzeige")
+	_selector(list, "window", "Anzeigemodus", "Vollbild" if cfg.fullscreen else "Fenster", func(_d):
+		cfg.fullscreen = not cfg.fullscreen
+		G.main.apply_quality(), back, p)
+	var options: Array = G.main.resolution_options()
+	var cur: String = cfg.get("res", "native") if options.has(cfg.get("res", "native")) else "native"
+	var native: Vector2i = G.main.screen_size()
+	_selector(list, "res", "Auflösung", "Nativ (%d × %d)" % [native.x, native.y] if cur == "native" else cur.replace("x", " × "), func(d):
+		cfg.res = options[posmod(options.find(cur) + d, options.size())]
+		G.main.apply_quality(), back, p)
+	_selector(list, "quality", "Grafikqualität", ["Niedrig", "Mittel", "Hoch"][int(cfg.quality)], func(d):
+		cfg.quality = posmod(int(cfg.quality) + d, 3)
+		G.main.apply_quality(), back, p)
+	_label(list, "Vollbild: Die Auflösung bestimmt die Schärfe der Spielwelt. Manche Effekte gelten erst im nächsten Gebiet.", 14, Color(0.6, 0.57, 0.5))
+
+	_section(list, "Entwickler")
+	_selector(list, "dev", "Entwicklermodus", "An" if cfg.dev else "Aus", func(_d):
+		cfg.dev = not cfg.dev, back, p)
+	if cfg.dev:
+		_selector(list, "god", "Unverwundbar  [F4]", "An" if cfg.get("god", false) else "Aus", func(_d):
+			G.main.toggle_god(), back, p)
+		_label(list, "[F7] Bossphase überspringen   ·   [F9] Boss überspringen (auch im Pausemenü)", 14, Color(0.6, 0.57, 0.5))
+	_back_button(v, back)
+	first.grab_focus.call_deferred()

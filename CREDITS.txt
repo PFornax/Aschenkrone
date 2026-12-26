@@ -1,0 +1,52 @@
+ASCHENKRONE - verwendete Inhalte
+
+Engine: Godot 4.4.1 (MIT), https://godotengine.org
+
+Animationen und Grundfigur (CC0): Quaternius, "Universal Animation Library" 1 und 2
+  (bezogen über github.com/tilakpatell/tilakverse-assets)
+Pflanzen, Bäume, Felsen (CC0): Quaternius, "Stylized Nature MegaKit"
+Fässer, Kisten, Truhen (CC0): KayKit "Dungeon Remastered", Kay Lousberg
+Fels- und Bodentexturen (CC0): ambientCG
+Pflaster- und Kiestexturen (CC BY 4.0): Babylon.js Assets, github.com/BabylonJS/Assets
+  Lizenz: https://creativecommons.org/licenses/by/4.0/  (verändert: entsättigt und angepasst)
+Holz- und Ziegeltexturen: Beispieltexturen aus three.js (github.com/mrdoob/three.js)
+Soundeffekte (bearbeitet: tiefer gestimmt, gefiltert, mit Hall):
+  CC0, gesammelt in github.com/lavenderdotpet/CC0-Public-Domain-Sounds:
+    "80 CC0 RPG SFX", "80 CC0 creature SFX" (1+2), "100 CC0 SFX" (1+2), "100 CC0 wood and metal SFX",
+    "75 CC0 breaking/falling/hit SFX" (rubberduck), "Organic Wooshes", "Bottle Plops" (Ben Burnes/Abstraction),
+    "RPG Audio" (Kenney)
+  CC0 aus github.com/zuujis-cc0: "150 combat sound effects" (u. a. Kenney, lentikula "Basic Spell Impacts"),
+    "Monster Snarls", "Big Scary Troll Sounds", "Hungry Ghoul" (OpenGameArt)
+  Einige Umgebungs- und Nebengeräusche: npm-Paket "game-sound-effects"
+
+Musik (aus der als CC0 bezeichneten Sammlung github.com/zuujis-cc0, ursprünglich OpenGameArt.org):
+  Titel / Ende / Aldric Phase 2: "Fantasy Choir" (3 Stücke)
+  Aschenhort: Lament for a Warrior's Soul     Vorstadt: Ruined City Theme
+  Mondgarten: Lamentation of the Frozen Wastes   Sturmfeste: Time of the Apocalypse
+  Isolde Phase 2: "Fall of Nightmares"
+
+Rüstungen, Waffen, Architektur, Hund, Effekte: eigens für dieses Spiel erstellt (Blender / Godot).
+
+Zusätzliche Musik (CC0, opengameart.org)
+- "Epic Version - Toccata and Fugue" und "The Final Battle": Eldritch Grim bzw. skrjablin
+- "Gladiator's Lament - Epic Tragic Music": Sorth
+- "Final Hour": isaiah658
+- "Catacombs Chanting Loop": beardalaxy
+- "Ambience of a Fallen Age": Umplix
+- "A Lonely and Mournful Tune": Some Weirdo
+Neue Modelle (armory2.glb, props2.glb): für dieses Spiel prozedural in Blender erstellt.
+Neue Modelle (props3.glb: Katana und Kulissenteile): für dieses Spiel prozedural in Blender erstellt.
+
+Kampf- und Gebietsmusik (CC0, opengameart.org, über github.com/zuujis-cc0; in Lautstärke angeglichen)
+  Vharok: "Evil3 - Apocalypse" aus "JRPG Pack 3 Evil" (Juhani Junkala / SubspaceAudio); Phase 2: "Final Stand" 4.1 (Centurion_of_war)
+  Isolde Phase 1: "A Legend Will Rise" (CodeManu)
+  Aldric Phase 1: "Eclipse Legion" (vitalezzz); Phase 3: "At the end of hope" (glitchart)
+  Seraphine: "Nephelim Battle", Golgotha-Soundtrack (Crack.com, eingereicht von Zed Hanok); Phase 2: "The Dark Planet" aus "The Epic Adventure" (northivanastan / Ivan Stanton)
+  Corvin: "Final Stand" 1.3 und 2.2 (Centurion_of_war)
+  Ren: "Boss_Koto" (G_P); Phase 2: "Samurai eats ninja for breakfast" (Ragnar Random)
+  Sternwächter: "Great Labyrinth" (MintoDog); Phase 2: "Inevitable" (vitalezzz)
+  Minibosse: "Basilisk Boss Battle Loop" (beardalaxy)
+  Flüsterwald: "Dark Forest Theme" (cynicmusic)
+  Sonnensteig: "Mountains" aus den "Monster RPG 2"-Stücken (troutsneeze)
+
+KayKit Halloween Bits 1.0 von Kay Lousberg (kaylousberg.com), CC0.

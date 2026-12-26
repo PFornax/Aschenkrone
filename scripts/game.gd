@@ -1,0 +1,312 @@
+extends Node
+
+
+signal stats_changed
+signal message(text)
+
+const SAVE_PATH: = "user://aschenkrone_save.json"
+const CFG_PATH: = "user://aschenkrone_cfg.json"
+
+var S: = {}
+var main = null
+var cfg: = {"sens": 1.0, "music": 0.7, "sfx": 0.85, "quality": 2, "invert_y": false, "fullscreen": true, "dev": false, "god": false, "res": "native"}
+var autotest: = false
+# Zeitweilige Stärkungen durch Gegenstände (Sekunden).
+var buffs: = {"atk": 0.0, "def": 0.0, "stam": 0.0, "heal": 0.0}
+
+
+const CLASSES: = {
+	"ritter": {"name": "Ritter", "desc": "Ausgewogen. Langschwert, Drachenschild und Kettenrüstung. Mittlere Rolle.", 
+		"level": 9, "stats": {"vig": 14, "mind": 9, "end": 12, "str": 13, "dex": 12, "int": 7}, 
+		"weapon": "longsword", "shield": "kite", "armor": "ritter", "spell": "klingensturm", "flask_hp": 4, "runes": 0}, 
+	"dieb": {"name": "Assassine", "desc": "Leicht und schnell. Säbel und Buckler mit weitem Parierfenster. Schnellste Ausweichrolle.", 
+		"level": 8, "stats": {"vig": 11, "mind": 11, "end": 13, "str": 9, "dex": 16, "int": 9}, 
+		"weapon": "sabre", "shield": "buckler", "armor": "leder", "spell": "schattenschritt", "flask_hp": 4, "runes": 0}, 
+	"koloss": {"name": "Koloss", "desc": "Schwer gepanzert. Großschwert, viel Leben und Standfestigkeit, träge Rolle.", 
+		"level": 10, "stats": {"vig": 17, "mind": 8, "end": 15, "str": 18, "dex": 8, "int": 7}, 
+		"weapon": "greatsword", "shield": "tower", "armor": "koloss", "spell": "erdstoss", "flask_hp": 4, "runes": 0}, 
+	"hexer": {"name": "Aschenhexer", "desc": "Zerbrechlich, aber mit starken Feuerzaubern und viel Mana. Leichte Robe.", 
+		"level": 7, "stats": {"vig": 10, "mind": 17, "end": 10, "str": 8, "dex": 11, "int": 17}, 
+		"weapon": "staff", "shield": "buckler", "armor": "robe", "spell": "feuerball", "flask_hp": 3, "runes": 0}, 
+}
+
+const STAT_NAMES: = {"vig": "Vitalität", "mind": "Geist", "end": "Ausdauer", "str": "Stärke", "dex": "Geschick", "int": "Weisheit"}
+const STAT_DESC: = {"vig": "Erhöht Lebenspunkte.", "mind": "Erhöht Mana.", "end": "Erhöht Ausdauer und Traglast.", 
+	"str": "Stärkt wuchtige Waffen.", "dex": "Stärkt flinke Waffen.", "int": "Stärkt Zauber und Waffenkünste."}
+
+
+
+const WEAPONS: = {
+	"longsword": {"name": "Langschwert", "mesh": "w_longsword", "dmg": 62, "weight": 6.0, "spd": 1.0, "reach": 2.3, "poise": 22, "str": 0.9, "dex": 0.9, "moves": "sword", "desc": "Verlässliche Klinge der Ritterschaft."}, 
+	"sabre": {"name": "Dämmersäbel", "mesh": "w_sabre", "dmg": 52, "weight": 3.5, "spd": 1.22, "reach": 2.1, "poise": 15, "str": 0.4, "dex": 1.5, "moves": "sword", "crit": 1.15, "desc": "Schnelle, gekrümmte Klinge. Starke Gegenstöße."}, 
+	"greatsword": {"name": "Großschwert", "mesh": "w_greatsword", "dmg": 110, "weight": 16.0, "spd": 0.76, "reach": 3.0, "poise": 48, "str": 1.6, "dex": 0.3, "moves": "great", "desc": "Gewaltige Klinge. Bricht Haltungen."}, 
+	"staff": {"name": "Glutklinge", "mesh": "w_staff", "dmg": 44, "weight": 4.0, "spd": 1.0, "reach": 2.4, "poise": 14, "str": 0.4, "dex": 0.7, "int": 1.0, "moves": "sword", "desc": "Zauberstab mit Klauenspitze. Verstärkt Zauber."}, 
+	"claymore": {"name": "Zweihänder Gawens", "mesh": "w_claymore", "dmg": 88, "weight": 10.0, "spd": 0.88, "reach": 2.7, "poise": 34, "str": 1.2, "dex": 0.9, "moves": "great", "price": 5200, "desc": "Sir Gawens Ersatzklinge."}, 
+	"rapier": {"name": "Mondrapier", "mesh": "w_rapier", "dmg": 56, "weight": 3.0, "spd": 1.32, "reach": 2.5, "poise": 12, "str": 0.2, "dex": 1.7, "moves": "sword", "crit": 1.35, "price": 3800, "desc": "Nadelfein. Verheerend nach einem Parry."}, 
+	"greataxe": {"name": "Henkersaxt", "mesh": "w_greataxe", "dmg": 122, "weight": 18.0, "spd": 0.68, "reach": 2.7, "poise": 60, "str": 1.9, "dex": 0.1, "moves": "great", "price": 4600, "desc": "Nur für die Stärksten."}, 
+	"frostblade": {"name": "Isoldes Frostklinge", "mesh": "w_frostblade", "dmg": 74, "weight": 5.0, "spd": 1.12, "reach": 2.5, "poise": 22, "str": 0.5, "dex": 1.6, "int": 0.8, "moves": "sword", "desc": "Seele der Winterklinge. Frostschaden."}, 
+	"cleaver": {"name": "Henkersbeil", "mesh": "w_cleaver", "dmg": 70, "weight": 7.0, "spd": 0.98, "reach": 2.0, "poise": 28, "str": 1.3, "dex": 0.6, "moves": "sword", "desc": "Kurz, schwer und unhöflich."}, 
+	"censer": {"name": "Weihrauchgeißel", "mesh": "w_censer", "dmg": 58, "weight": 6.0, "spd": 0.94, "reach": 2.6, "poise": 26, "str": 0.6, "dex": 0.5, "int": 1.3, "moves": "sword", "desc": "Der Rauch riecht nach Totenmesse."}, 
+	"scythe": {"name": "Seelensense", "mesh": "w_scythe", "dmg": 96, "weight": 11.0, "spd": 0.82, "reach": 3.3, "poise": 34, "str": 0.8, "dex": 1.3, "moves": "great", "desc": "Weite Bögen. Sie erntet, was nicht sterben darf."}, 
+	"needle": {"name": "Klagenadel", "mesh": "w_needle", "dmg": 42, "weight": 2.0, "spd": 1.45, "reach": 2.0, "poise": 9, "str": 0.1, "dex": 1.4, "int": 0.6, "moves": "sword", "crit": 1.55, "desc": "Winzig. Nach einem Parry tödlich."}, 
+	"bellstaff": {"name": "Glockenstab", "mesh": "w_bellstaff", "dmg": 66, "weight": 8.0, "spd": 0.9, "reach": 2.8, "poise": 42, "str": 0.9, "dex": 0.2, "int": 1.1, "moves": "sword", "desc": "Jeder Treffer läutet. Bricht Haltungen."}, 
+	"ashbrand": {"name": "Aschenbrand", "mesh": "w_ashbrand", "dmg": 104, "weight": 13.0, "spd": 0.83, "reach": 2.9, "poise": 44, "str": 1.3, "dex": 0.6, "int": 0.6, "moves": "great", "desc": "Die Klinge glimmt noch."}, 
+	"katana": {"name": "Rens Nachtklinge", "mesh": "w_katana", "dmg": 68, "weight": 4.5, "spd": 1.28, "reach": 2.5, "poise": 17, "str": 0.3, "dex": 1.8, "moves": "sword", "crit": 1.3, "desc": "Sie wurde nie im Zorn gezogen. Fast nie."}, 
+}
+const SHIELDS: = {
+	"none": {"name": "Ohne Schild", "mesh": "", "weight": 0.0, "block": 0.4, "parry": 0.18}, 
+	"buckler": {"name": "Buckler", "mesh": "s_buckler", "weight": 1.5, "block": 0.6, "parry": 0.3}, 
+	"kite": {"name": "Drachenschild", "mesh": "s_kite", "weight": 5.0, "block": 0.88, "parry": 0.22}, 
+	"wood": {"name": "Eichenschild", "mesh": "s_wood", "weight": 3.0, "block": 0.75, "parry": 0.24, "price": 900}, 
+	"tower": {"name": "Turmschild", "mesh": "s_tower", "weight": 12.0, "block": 0.97, "parry": 0.16}, 
+}
+
+func deflect_window(shield: String) -> float:
+	return clamp(0.13 + (SHIELDS[shield].parry - 0.22) * 0.35, 0.105, 0.16)
+
+
+const ARMORS: = {
+	"leder": {"name": "Schattenleder", "weight": 7.0, "def": 0.1, "poise": 14, "desc": "Leichtes Leder und Kapuze."}, 
+	"robe": {"name": "Aschenrobe", "weight": 5.0, "def": 0.07, "poise": 8, "mp_regen": 0.6, "desc": "Robe der Hexer. Mana kehrt langsam zurück."}, 
+	"ritter": {"name": "Ritterrüstung", "weight": 19.0, "def": 0.22, "poise": 34, "desc": "Stahlharnisch und Visierhelm."}, 
+	"koloss": {"name": "Kolossplatte", "weight": 31.0, "def": 0.34, "poise": 62, "desc": "Geschwärzter Stahl, fast undurchdringlich."}, 
+	"gawen": {"name": "Sonnenritter-Harnisch", "weight": 23.0, "def": 0.27, "poise": 46, "price": 6000, "desc": "Gawens alte Paraderüstung."}, 
+}
+const RINGS: = {
+	"none": {"name": "Kein Talisman", "desc": ""}, 
+	"blutring": {"name": "Ring der Gier", "desc": "Gegner geben 20% mehr Runen.", "price": 2500}, 
+	"windring": {"name": "Windfeder", "desc": "Ausdauer erholt sich 25% schneller.", "price": 3000}, 
+	"lastring": {"name": "Ochsenband", "desc": "Traglast +25%.", "price": 2200}, 
+	"lebensring": {"name": "Herzstein", "desc": "Maximales Leben +15%.", "price": 4000}, 
+}
+const SPELLS: = {
+	"klingensturm": {"name": "Klingensturm", "cost": 18, "desc": "Waffenkunst: wirbelnder Doppelschlag mit Druckwelle."}, 
+	"schattenschritt": {"name": "Schattenschritt", "cost": 14, "desc": "Waffenkunst: blitzschneller Vorstoß hinter den Feind."}, 
+	"erdstoss": {"name": "Erdstoß", "cost": 20, "desc": "Waffenkunst: rammt die Waffe in den Boden."}, 
+	"feuerball": {"name": "Feuerball", "cost": 14, "desc": "Zauber: explodierendes Geschoss."}, 
+	"aschenlanze": {"name": "Aschenlanze", "cost": 24, "desc": "Zauber: durchbohrender Strahl.", "price": 3500}, 
+	"glutnova": {"name": "Glutnova", "cost": 34, "desc": "Zauber: Feuerkreis um dich.", "price": 5000}, 
+}
+
+
+func new_game(cls: String):
+	var c = CLASSES[cls]
+	S = {"class": cls, "level": c.level, "runes": c.runes, "stats": c.stats.duplicate(), 
+		"weapons": {c.weapon: 0}, "armors": {c.armor: 0}, "shields": ["none", c.shield], "rings": ["none"], "spells": [c.spell], 
+		"weapon": c.weapon, "armor": c.armor, "shield": c.shield, "ring": "none", "spell": c.spell, 
+		"flask_total": 5, "flask_hp": c.flask_hp, "flask_pow": 0, "glut": 0, "meister": 0, "knives": 8, 
+		"flags": {}, "bonfires": [], "bonfire": "hub_fire", "area": "hub", "drop": {}, "deaths": 0, "time": 0.0, "flask_sel": 0, "items": {}, "item_sel": "", "quests": {}}
+	S.spell = c.spell
+	if cls == "hexer":
+		S.spells = ["feuerball"]
+
+func flag(f: String) -> bool:
+	return S.get("flags", {}).get(f, false)
+
+func set_flag(f: String, v: = true):
+	S.flags[f] = v
+
+func stat(n: String) -> int:
+	return int(S.stats[n])
+
+func max_hp(st = null, lvl_ring = null) -> int:
+	var v = int((st if st else S.stats)["vig"])
+	var hp = 260 + v * 26 - int(max(0, v - 40) * 14)
+	if S.ring == "lebensring":
+		hp = int(hp * 1.15)
+	return hp
+
+func max_mp(st = null) -> int:
+	return 30 + int((st if st else S.stats)["mind"]) * 6
+
+func max_stam(st = null) -> int:
+	return 70 + int((st if st else S.stats)["end"]) * 3
+
+func max_load(st = null) -> float:
+	var l = 30.0 + float((st if st else S.stats)["end"]) * 2.0
+	if S.ring == "lastring":
+		l *= 1.25
+	return l
+
+func equip_weight() -> float:
+	return WEAPONS[S.weapon].weight + SHIELDS[S.shield].weight + ARMORS[S.armor].weight
+
+
+func weight_class() -> int:
+	var r = equip_weight() / max_load()
+	if r <= 0.3:
+		return 0
+	if r <= 0.65:
+		return 1
+	return 2
+
+func weight_name() -> String:
+	return ["Leicht", "Mittel", "Schwer"][weight_class()]
+
+func attack_power(wid: = "", lvl: = -1, st = null) -> float:
+	if wid == "":
+		wid = S.weapon
+	if lvl < 0:
+		lvl = int(S.weapons.get(wid, 0))
+	var w = WEAPONS[wid]
+	var s = st if st else S.stats
+	var bonus = 0.0
+	bonus += w.get("str", 0.0) * max(0, s["str"] - 8) * 0.018
+	bonus += w.get("dex", 0.0) * max(0, s["dex"] - 8) * 0.018
+	bonus += w.get("int", 0.0) * max(0, s["int"] - 8) * 0.018
+	return w.dmg * (1.0 + bonus) * (1.0 + lvl * 0.13) * (1.2 if buffs.atk > 0 else 1.0)
+
+func spell_power() -> float:
+	var p = 1.0 + max(0, stat("int") - 8) * 0.055
+	if S.weapon == "staff":
+		p *= 1.15 + int(S.weapons.get("staff", 0)) * 0.07
+	return p
+
+func defense() -> float:
+	var a = ARMORS[S.armor]
+	return min(0.7, min(0.6, a.def + 0.025 * int(S.armors.get(S.armor, 0))) + (0.18 if buffs.def > 0 else 0.0))
+
+func flask_heal() -> int:
+	return int(max_hp() * (0.42 + 0.045 * S.flask_pow))
+
+func flask_mana() -> int:
+	return int(max_mp() * (0.5 + 0.05 * S.flask_pow))
+
+func level_cost(lvl: = -1) -> int:
+	if lvl < 0:
+		lvl = S.level
+	return int(260 + pow(max(0, lvl - 6), 1.55) * 55)
+
+func add_runes(n: int):
+	if S.ring == "blutring":
+		n = int(n * 1.2)
+	S.runes += n
+	stats_changed.emit()
+
+
+func save_game():
+	if S.is_empty() or autotest:
+		return
+	var f = FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(S))
+
+func has_save() -> bool:
+	return FileAccess.file_exists(SAVE_PATH)
+
+func load_game() -> bool:
+	if not has_save():
+		return false
+	var f = FileAccess.open(SAVE_PATH, FileAccess.READ)
+	var d = JSON.parse_string(f.get_as_text())
+	if typeof(d) != TYPE_DICTIONARY or not d.has("stats"):
+		return false
+	new_game(d.get("class", "ritter"))
+	for k in d:
+		S[k] = d[k]
+	for k in ["level", "runes", "flask_total", "flask_hp", "flask_pow", "glut", "meister", "knives", "deaths", "flask_sel"]:
+		S[k] = int(S[k])
+	for k in S.stats:
+		S.stats[k] = int(S.stats[k])
+	# Ältere Spielstände kennen Gegenstände und Quests nicht (Standardwerte aus new_game).
+	for dk in ["items", "quests"]:
+		for k in S[dk]:
+			S[dk][k] = int(S[dk][k])
+	if S.flags.has("npc_kills"):
+		S.flags.npc_kills = int(S.flags.npc_kills)
+	return true
+
+func save_cfg():
+	var f = FileAccess.open(CFG_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(cfg))
+
+func load_cfg():
+	if FileAccess.file_exists(CFG_PATH):
+		var d = JSON.parse_string(FileAccess.open(CFG_PATH, FileAccess.READ).get_as_text())
+		if typeof(d) == TYPE_DICTIONARY:
+			for k in d:
+				cfg[k] = d[k]
+
+
+func _ready():
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	load_cfg()
+	_key("forward", [KEY_W, KEY_UP])
+	_key("back", [KEY_S, KEY_DOWN])
+	_key("left", [KEY_A, KEY_LEFT])
+	_key("right", [KEY_D, KEY_RIGHT])
+	_key("sprint", [KEY_SHIFT])
+	_key("evade", [KEY_SPACE])
+	_key("block", [KEY_C, KEY_CTRL])
+	_key("skill", [KEY_F])
+	_key("use", [KEY_R])
+	_key("swap", [KEY_G, KEY_T])
+	_key("knife", [KEY_X])
+	_key("interact", [KEY_E])
+	_key("menu", [KEY_ESCAPE])
+	_key("item", [KEY_V])
+	_key("item_next", [KEY_B])
+	_key("inventory", [KEY_I])
+	_key("quests", [KEY_J])
+	_pad("item", JOY_BUTTON_DPAD_UP)
+	_pad("item_next", JOY_BUTTON_DPAD_RIGHT)
+	_pad("inventory", JOY_BUTTON_BACK)
+	_key("lock", [KEY_TAB])
+	_mouse("light", MOUSE_BUTTON_LEFT)
+	_mouse("block", MOUSE_BUTTON_RIGHT)
+	_key("heavy", [KEY_Q])
+	_mouse("heavy", MOUSE_BUTTON_XBUTTON1)
+	_mouse("heavy", MOUSE_BUTTON_XBUTTON2)
+	_mouse("lock", MOUSE_BUTTON_MIDDLE)
+	_mouse("next_target", MOUSE_BUTTON_WHEEL_DOWN)
+	_mouse("prev_target", MOUSE_BUTTON_WHEEL_UP)
+	_pad("evade", JOY_BUTTON_B)
+	_pad("interact", JOY_BUTTON_A)
+	_pad("use", JOY_BUTTON_X)
+	_pad("swap", JOY_BUTTON_DPAD_DOWN)
+	_pad("light", JOY_BUTTON_RIGHT_SHOULDER)
+	_pad("block", JOY_BUTTON_LEFT_SHOULDER)
+	_pad("lock", JOY_BUTTON_RIGHT_STICK)
+	_pad("sprint", JOY_BUTTON_LEFT_STICK)
+	_pad("menu", JOY_BUTTON_START)
+	_axis("forward", JOY_AXIS_LEFT_Y, -1.0)
+	_axis("back", JOY_AXIS_LEFT_Y, 1.0)
+	_axis("left", JOY_AXIS_LEFT_X, -1.0)
+	_axis("right", JOY_AXIS_LEFT_X, 1.0)
+	_axis("heavy", JOY_AXIS_TRIGGER_RIGHT, 1.0)
+	_axis("block", JOY_AXIS_TRIGGER_LEFT, 1.0)
+
+func _add(a: String):
+	if not InputMap.has_action(a):
+		InputMap.add_action(a, 0.3)
+
+func _key(a, keys):
+	_add(a)
+	for k in keys:
+		var e = InputEventKey.new()
+		e.physical_keycode = k
+		InputMap.action_add_event(a, e)
+
+func _mouse(a, b):
+	_add(a)
+	var e = InputEventMouseButton.new()
+	e.button_index = b
+	InputMap.action_add_event(a, e)
+
+func _pad(a, b):
+	_add(a)
+	var e = InputEventJoypadButton.new()
+	e.button_index = b
+	InputMap.action_add_event(a, e)
+
+func _axis(a, ax, v):
+	_add(a)
+	var e = InputEventJoypadMotion.new()
+	e.axis = ax
+	e.axis_value = v
+	InputMap.action_add_event(a, e)
+
+func _process(delta):
+	if not S.is_empty() and main and main.in_game and not get_tree().paused:
+		S.time += delta

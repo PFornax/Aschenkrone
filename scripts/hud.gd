@@ -1,0 +1,464 @@
+class_name Hud
+extends CanvasLayer
+
+
+var c: Control
+var icons: = {}
+var font: Font
+var msg_text: = ""
+var msg_t: = 0.0
+var sub_text: = ""
+var sub_t: = 0.0
+var banner_text: = ""
+var banner_sub: = ""
+var banner_t: = 0.0
+var banner_dur: = 4.0
+var banner_col: = Color(0.95, 0.9, 0.75)
+var hurt_t: = 0.0
+var mp_flash: = 0.0
+var splats: Array = []
+var trail_hp: = 1.0
+var boss_trail: = 1.0
+var shown_runes: = 0.0
+var fade: ColorRect
+var help_t: = 0.0
+var hint_text: = ""
+var hint_t: = 0.0
+var hint_dur: = 0.0
+
+const GOLD: = Color(0.72, 0.6, 0.36)
+const GOLD_DIM: = Color(0.45, 0.38, 0.24)
+const PANEL: = Color(0.04, 0.035, 0.03, 0.72)
+
+func _ready():
+	layer = 5
+	font = ThemeDB.fallback_font
+	c = Control.new()
+	c.set_anchors_preset(Control.PRESET_FULL_RECT)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(c)
+	c.draw.connect(_draw_hud)
+	var fl = CanvasLayer.new()
+	fl.layer = 15
+	add_child(fl)
+	fade = ColorRect.new()
+	fade.color = Color(0, 0, 0, 0)
+	fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fl.add_child(fade)
+
+func fade_to(a: float, t: = 0.5):
+	var tw = create_tween()
+	tw.set_ignore_time_scale(true)
+	tw.tween_property(fade, "color:a", a, t)
+	await tw.finished
+
+func subtitle(text: String, t: = 2.5):
+	sub_text = text
+	sub_t = t
+
+func notify(text: String, t: = 3.0):
+	msg_text = text
+	msg_t = t
+
+func banner(text: String, sub: = "", dur: = 4.0, col: = Color(0.95, 0.9, 0.75)):
+	banner_text = text
+	banner_sub = sub
+	banner_t = 0.0
+	banner_dur = dur
+	banner_col = col
+
+# Lehrtafel des Gräberfelds: bleibt lange genug zum Lesen stehen.
+func hint(text: String):
+	if text != hint_text or hint_t >= hint_dur:
+		hint_t = 0.0
+		A.play("select_001", -10, 0.7)
+	else:
+		hint_t = min(hint_t, 0.4)
+	hint_text = text
+	hint_dur = clamp(3.0 + text.length() * 0.065, 5.0, 12.0)
+
+func _draw_hint(s: Vector2):
+	if hint_t >= hint_dur or hint_text == "":
+		return
+	var a: float = clamp(min(hint_t / 0.35, (hint_dur - hint_t) / 0.6), 0.0, 1.0)
+	var w: float = min(720.0, s.x - 80.0)
+	var th: = font.get_multiline_string_size(hint_text, HORIZONTAL_ALIGNMENT_CENTER, w - 48.0, 20).y
+	var r: = Rect2(s.x / 2 - w / 2, 172, w, th + 28)
+	c.draw_rect(r, Color(0.03, 0.025, 0.02, 0.86 * a))
+	c.draw_rect(r, Color(GOLD.r, GOLD.g, GOLD.b, a), false, 2.0)
+	c.draw_rect(r.grow(-4), Color(GOLD.r, GOLD.g, GOLD.b, 0.3 * a), false, 1.0)
+	c.draw_multiline_string(font, r.position + Vector2(24, 34), hint_text, HORIZONTAL_ALIGNMENT_CENTER, w - 48.0, 20, -1, Color(0.95, 0.91, 0.8, a))
+
+func hurt():
+	hurt_t = 0.5
+	# Blutspritzer am Bildschirmrand (Koordinaten 0..1)
+	for k in 4:
+		var q = Vector2(randf(), randf())
+		if randi() % 2 == 0:
+			q.x = randf() * 0.16 if randi() % 2 == 0 else 1.0 - randf() * 0.16
+		else:
+			q.y = randf() * 0.18 if randi() % 2 == 0 else 1.0 - randf() * 0.18
+		var drops = []
+		for i in 9:
+			var d = Vector2.from_angle(randf() * TAU) * randf_range(8.0, 70.0)
+			drops.append([d, randf_range(2.0, 9.0) * (1.0 - d.length() / 110.0)])
+		splats.append({"p": q, "r": randf_range(12.0, 30.0), "t": 2.2, "drops": drops})
+	while splats.size() > 20:
+		splats.pop_front()
+
+func flash_mp():
+	mp_flash = 0.6
+
+
+func icon(mesh: String, override: = {}, key: = "", tilt: = 0.75) -> Texture2D:
+	if key == "":
+		key = mesh
+	if icons.has(key):
+		return icons[key].get_texture()
+	var vp = SubViewport.new()
+	vp.size = Vector2i(160, 160)
+	vp.own_world_3d = true
+	vp.transparent_bg = true
+	add_child(vp)
+	var holder = Node3D.new()
+	vp.add_child(holder)
+	var mi = Lib.prop(mesh, override)
+	holder.add_child(mi)
+	var bb = mi.mesh.get_aabb()
+	mi.position = - bb.get_center()
+	holder.rotation = Vector3(0, 0.35, - tilt)
+	var cam = Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	var ext = max(bb.size.x, bb.size.y)
+	cam.size = ext * (0.8 if tilt > 0.3 else 1.15)
+	var env = Environment.new()
+	env.background_mode = Environment.BG_CLEAR_COLOR
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.8, 0.8, 0.85)
+	env.ambient_light_energy = 1.0
+	cam.environment = env
+	cam.position = Vector3(0, 0, 4)
+	vp.add_child(cam)
+	var l = DirectionalLight3D.new()
+	l.rotation = Vector3(-0.6, 0.6, 0)
+	l.light_energy = 4.5
+	vp.add_child(l)
+	var l2 = DirectionalLight3D.new()
+	l2.rotation = Vector3(0.3, -1.2, 0)
+	l2.light_energy = 2.5
+	l2.light_color = Color(0.7, 0.8, 1.0)
+	vp.add_child(l2)
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	icons[key] = vp
+	return vp.get_texture()
+
+func _process(delta):
+	var m = G.main
+	visible = m != null and m.in_game and not m.cine.running
+	msg_t -= delta
+	sub_t -= delta
+	banner_t += delta
+	hurt_t -= delta
+	mp_flash -= delta
+	for sp in splats:
+		sp.t -= delta
+	splats = splats.filter(func(x): return x.t > 0)
+	help_t -= delta
+	if m != null and visible and not m.busy:
+		hint_t += delta
+	if visible and m.player:
+		var p = m.player
+		var f = clamp(p.hp / p.max_hp, 0.0, 1.0)
+		trail_hp = max(f, move_toward(trail_hp, f, delta * 0.35))
+		var b = m.world.boss if m.world else null
+		if b and is_instance_valid(b):
+			var bf = clamp(b.hp / b.max_hp, 0.0, 1.0)
+			boss_trail = max(bf, move_toward(boss_trail, bf, delta * 0.22))
+			if b.last_hurt > 3.0:
+				b.shown_dmg = 0.0
+		shown_runes = move_toward(shown_runes, float(G.S.runes), max(40.0, abs(G.S.runes - shown_runes) * 3.0) * delta)
+	c.queue_redraw()
+
+
+func _text(pos: Vector2, t: String, sz: int, col: = Color.WHITE, align: = HORIZONTAL_ALIGNMENT_LEFT, w: = -1.0):
+	var p = pos
+	if align == HORIZONTAL_ALIGNMENT_CENTER:
+		p.x -= (w if w > 0 else 1200.0) / 2.0
+		w = w if w > 0 else 1200.0
+	elif align == HORIZONTAL_ALIGNMENT_RIGHT:
+		w = w if w > 0 else 400.0
+		p.x -= w
+	c.draw_string_outline(font, p, t, align, w, sz, 5, Color(0, 0, 0, col.a * 0.85))
+	c.draw_string(font, p, t, align, w, sz, col)
+
+func _bar(pos: Vector2, w: float, h: float, f: float, col: Color, trail: = -1.0):
+	c.draw_rect(Rect2(pos - Vector2(2, 2), Vector2(w + 4, h + 4)), Color(0, 0, 0, 0.75))
+	if trail > f:
+		c.draw_rect(Rect2(pos, Vector2(w * trail, h)), Color(0.85, 0.7, 0.35, 0.85))
+	if f > 0:
+		c.draw_rect(Rect2(pos, Vector2(w * f, h)), col)
+		c.draw_rect(Rect2(pos, Vector2(w * f, h * 0.38)), Color(1, 1, 1, 0.16))
+	c.draw_rect(Rect2(pos - Vector2(2, 2), Vector2(w + 4, h + 4)), GOLD_DIM, false, 1.5)
+
+func _slot(center: Vector2, s: float, tex: Texture2D, count: = "", dim: = false):
+	var r = Rect2(center - Vector2(s, s * 1.15) / 2.0, Vector2(s, s * 1.15))
+	c.draw_rect(r, PANEL)
+	c.draw_rect(r, GOLD_DIM, false, 2.0)
+	c.draw_rect(r.grow(-4), Color(GOLD.r, GOLD.g, GOLD.b, 0.25), false, 1.0)
+	if tex:
+		c.draw_texture_rect(tex, Rect2(center - Vector2(s, s) * 0.5, Vector2(s, s)), false, Color(0.45, 0.45, 0.45) if dim else Color.WHITE)
+	if count != "":
+		_text(Vector2(r.end.x - 5, r.end.y - 7), count, 20, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, 60)
+
+func _spell_icon(center: Vector2, id: String, dim: bool):
+	var cols = {"klingensturm": Color(1.0, 0.6, 0.15), "schattenschritt": Color(0.6, 0.35, 1.0), "erdstoss": Color(0.8, 0.6, 0.3), 
+		"feuerball": Color(1.0, 0.4, 0.05), "aschenlanze": Color(0.85, 0.9, 1.0), "glutnova": Color(1.0, 0.25, 0.05)}
+	var col: Color = cols[id]
+	if dim:
+		col = col.darkened(0.6)
+	for k in 3:
+		c.draw_circle(center, 26.0 - k * 7.0, Color(col.r, col.g, col.b, 0.2 + k * 0.2))
+	match id:
+		"klingensturm":
+			for k in 3:
+				c.draw_arc(center, 12 + k * 6, k * 2.1, k * 2.1 + 2.6, 16, col.lightened(0.4), 3.0)
+		"schattenschritt":
+			c.draw_colored_polygon(PackedVector2Array([center + Vector2(-16, 14), center + Vector2(16, -18), center + Vector2(2, 2), center + Vector2(14, 2), center + Vector2(-8, 22)]), col.lightened(0.4))
+		"erdstoss":
+			c.draw_line(center + Vector2(0, -22), center + Vector2(0, 8), col.lightened(0.4), 5)
+			c.draw_arc(center + Vector2(0, 14), 20, PI, TAU, 16, col.lightened(0.4), 3)
+		"aschenlanze":
+			c.draw_line(center + Vector2(-20, 20), center + Vector2(20, -20), col, 5)
+		"glutnova":
+			for k in 8:
+				var d = Vector2.from_angle(k * TAU / 8)
+				c.draw_line(center + d * 8, center + d * 24, col.lightened(0.3), 3)
+		_:
+			c.draw_circle(center, 11, col.lightened(0.45))
+
+func _draw_hud():
+	var m = G.main
+	if m == null:
+		return
+	if G.cfg.dev:
+		_draw_dev(m)
+	if not m.in_game or m.player == null:
+		return
+	var p = m.player
+	var S = G.S
+	var sz = c.get_viewport_rect().size
+	var k = clamp(sz.y / 900.0, 0.6, 2.0)
+	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2(k, k))
+	var s = sz / k
+	for sp in splats:
+		var col = Color(0.27, 0.0, 0.0, 0.55 * clamp(sp.t / 1.4, 0.0, 1.0))
+		var o: Vector2 = sp.p * s
+		c.draw_circle(o, sp.r, col)
+		for d in sp.drops:
+			c.draw_circle(o + d[0], d[1], col)
+	if hurt_t > 0:
+		var a = hurt_t * 0.5
+		for i in 6:
+			c.draw_rect(Rect2(Vector2(i * 9, i * 9), s - Vector2(i * 18, i * 18)), Color(0.6, 0.0, 0.0, a * (1.0 - i / 6.0)), false, 10.0)
+	if p.hp < p.max_hp * 0.25 and not p.dead:
+		var a = 0.18 + 0.1 * sin(Time.get_ticks_msec() * 0.006)
+		c.draw_rect(Rect2(Vector2.ZERO, s), Color(0.5, 0, 0, a), false, 36.0)
+
+	var o = Vector2(62, 66)
+	var wh = clamp(p.max_hp * 0.42, 180.0, 520.0)
+	var wm = clamp(p.max_mp * 1.5, 120.0, 360.0)
+	var ws = clamp(p.max_stamina * 1.6, 150.0, 420.0)
+	_bar(o + Vector2(34, -26), wh, 17, clamp(p.hp / p.max_hp, 0.0, 1.0), Color(0.68, 0.08, 0.06), trail_hp)
+	_bar(o + Vector2(40, -2), wm, 13, clamp(p.mp / p.max_mp, 0.0, 1.0), Color(0.13, 0.3, 0.75) if mp_flash <= 0 else Color(0.8, 0.8, 1.0))
+	_bar(o + Vector2(34, 18), ws, 13, clamp(p.stamina / p.max_stamina, 0.0, 1.0), Color(0.22, 0.55, 0.2))
+	c.draw_circle(o, 40, Color(0.03, 0.025, 0.02, 0.95))
+	c.draw_arc(o, 40, 0, TAU, 48, GOLD, 3.0)
+	c.draw_arc(o, 34, 0, TAU, 48, GOLD_DIM, 1.0)
+	_text(o + Vector2(0, 11), str(S.level), 30, Color(0.95, 0.9, 0.75), HORIZONTAL_ALIGNMENT_CENTER, 80)
+	var wc = G.weight_class()
+	_text(Vector2(100, 116), "Last: %s  %.0f/%.0f" % [G.weight_name(), G.equip_weight(), G.max_load()], 14, [Color(0.6, 0.85, 0.6), Color(0.85, 0.82, 0.65), Color(0.95, 0.6, 0.4)][wc])
+	if p.slow > 0:
+		_text(Vector2(100, 136), "Unterkühlt", 15, Color(0.6, 0.85, 1.0))
+
+	var base = Vector2(136, s.y - 150)
+	var sp = G.SPELLS[S.spell]
+	var up = base + Vector2(0, -78)
+	_slot(up, 62, null)
+	_spell_icon(up, S.spell, p.mp < sp.cost)
+	_text(up + Vector2(36, -16), "[F] %s" % sp.name, 13, Color(0.8, 0.78, 0.7))
+	var sh = G.SHIELDS[S.shield]
+	_slot(base + Vector2(-70, -6), 62, icon(sh.mesh, {}, "", 0.0) if sh.mesh != "" else null)
+	_slot(base + Vector2(70, -6), 62, icon(G.WEAPONS[S.weapon].mesh, {"steel": Lib.emat("icon_steel", Color(0.62, 0.66, 0.74), 0.35)}))
+	var wl = int(S.weapons.get(S.weapon, 0))
+	if wl > 0:
+		_text(base + Vector2(94, -28), "+%d" % wl, 15, Color(0.95, 0.85, 0.5), HORIZONTAL_ALIGNMENT_RIGHT, 40)
+	var sel = S.flask_sel
+	var down = base + Vector2(0, 62)
+	var cnt = p.flask_hp if sel == 0 else p.flask_mp
+	var tex = icon("flask", {"glass": Lib.emat("flask_hp", Color(0.85, 0.16, 0.03), 0.6)}, "flask_hp", 0.0) if sel == 0 else icon("flask", {"glass": Lib.emat("flask_mp", Color(0.05, 0.2, 0.9), 0.7)}, "flask_mp", 0.0)
+	_slot(down, 68, tex, str(cnt), cnt <= 0)
+	_text(down + Vector2(44, 4), "[R] " + ("Karmesin-Flasche" if sel == 0 else "Azur-Flasche"), 16)
+	_text(down + Vector2(44, 25), "[G] wechseln   HP %d · MP %d" % [p.flask_hp, p.flask_mp], 13, Color(0.7, 0.68, 0.62))
+	_text(Vector2(44, s.y - 24), "[X] Wurfmesser %d     [I] Inventar     [J] Aufgaben" % S.knives, 14, Color(0.75, 0.73, 0.68))
+	_item_slot(base + Vector2(146, -6), S)
+	var by: = 156.0
+	for b in [["atk", "Blutharz"], ["def", "Eisensalbe"], ["stam", "Bitterwurzel"], ["heal", "Heilkraut"]]:
+		if G.buffs[b[0]] > 0:
+			_text(Vector2(100, by), "%s  %d s" % [b[1], int(ceil(G.buffs[b[0]]))], 15, Color(0.9, 0.82, 0.55))
+			by += 20.0
+
+	var rb = Rect2(s.x - 250, s.y - 70, 210, 40)
+	c.draw_rect(rb, PANEL)
+	c.draw_rect(rb, GOLD_DIM, false, 2.0)
+	var rc = rb.position + Vector2(24, 20)
+	c.draw_colored_polygon(PackedVector2Array([rc + Vector2(0, -13), rc + Vector2(9, 0), rc + Vector2(0, 13), rc + Vector2(-9, 0)]), Color(1.0, 0.8, 0.35))
+	_text(Vector2(rb.end.x - 14, rb.position.y + 29), str(int(round(shown_runes))), 24, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, 150)
+	_world_markers(k, s)
+
+	if p.interact_obj and p.control and not p.dead and p.state in ["idle", "move"]:
+		var t = "[E]  " + p.interact_obj.prompt
+		var tw = font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+		var r = Rect2(s.x / 2 - tw / 2 - 20, s.y * 0.68, tw + 40, 40)
+		c.draw_rect(r, PANEL)
+		c.draw_rect(r, GOLD_DIM, false, 1.5)
+		_text(Vector2(s.x / 2, r.position.y + 28), t, 22, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	if msg_t > 0:
+		var a = clamp(msg_t, 0.0, 1.0)
+		c.draw_rect(Rect2(s.x / 2 - 260, s.y * 0.6, 520, 40), Color(0, 0, 0, 0.65 * a))
+		_text(Vector2(s.x / 2, s.y * 0.6 + 27), msg_text, 21, Color(0.95, 0.9, 0.75, a), HORIZONTAL_ALIGNMENT_CENTER)
+	if sub_t > 0:
+		_text(Vector2(s.x / 2, s.y * 0.76), sub_text, 22, Color(1, 0.96, 0.85, clamp(sub_t * 2.0, 0.0, 1.0)), HORIZONTAL_ALIGNMENT_CENTER)
+	if banner_t < banner_dur and banner_text != "":
+		var a = clamp(min(banner_t / 0.7, (banner_dur - banner_t) / 0.8), 0.0, 1.0)
+		var y = s.y * 0.36
+		for i in 8:
+			c.draw_rect(Rect2(0, y - 62 + i * 4, s.x, 118 - i * 8), Color(0, 0, 0, 0.11 * a))
+		_text(Vector2(s.x / 2, y + 8), banner_text, 56 + int(banner_t * 2.0), Color(banner_col.r, banner_col.g, banner_col.b, a), HORIZONTAL_ALIGNMENT_CENTER)
+		if banner_sub != "":
+			_text(Vector2(s.x / 2, y + 44), banner_sub, 22, Color(0.85, 0.82, 0.75, a), HORIZONTAL_ALIGNMENT_CENTER)
+	_draw_hint(s)
+	if help_t > 0:
+		var lines = ["WASD Bewegen · Shift Sprinten", "Linke Maus Schlag · Q schwerer Schlag (halten = laden)", "Rechte Maus PARIEREN (halten = Blocken)", "Leertaste Ausweichrolle · im Sprint: Sprung", "Mittlere Maus / Tab Anvisieren · Mausrad wechseln", "R Flasche · G Flasche wechseln", "F Waffenkunst/Zauber · X Wurfmesser · E Sprechen", "V Gegenstand · B wechseln · I Inventar · J Aufgaben"]
+		var a = clamp(help_t, 0.0, 1.0)
+		c.draw_rect(Rect2(s.x - 500, 30, 470, 215), Color(0, 0, 0, 0.55 * a))
+		for i in lines.size():
+			_text(Vector2(s.x - 485, 56 + i * 25), lines[i], 15, Color(0.92, 0.88, 0.78, a))
+
+
+func _is_mini(e) -> bool:
+	return e.d.get("miniboss", false) and e.d.has("title")
+
+func _miniboss_bars(s: Vector2):
+	var i: = 0
+	var w: float = min(640.0, s.x * 0.42)
+	for e in get_tree().get_nodes_in_group("enemy"):
+		if e.is_in_group("boss") or e.dead or not e.aggro or not _is_mini(e):
+			continue
+		var pos = Vector2(s.x / 2 - w / 2 + 40, s.y - 66 - i * 56)
+		_text(pos + Vector2(0, -9), e.d.title, 20, Color(0.95, 0.92, 0.85))
+		_bar(pos, w, 11, clamp(e.hp / e.max_hp, 0.0, 1.0), Color(0.6, 0.05, 0.04))
+		_posture(Vector2(pos.x + w / 2, pos.y + 18), w * 0.7, 6.0, e)
+		if e.state == "parried":
+			_deathblow(pos + Vector2(-22, 5))
+		i += 1
+		if i >= 2:
+			break
+
+func _item_slot(at: Vector2, S: Dictionary):
+	var id: String = S.get("item_sel", "")
+	_slot(at, 52, null)
+	if id == "" or not Items.DATA.has(id):
+		_text(at + Vector2(0, 6), "–", 18, Color(0.5, 0.48, 0.44), HORIZONTAL_ALIGNMENT_CENTER, 40)
+		return
+	var col: Color = Items.DATA[id].col
+	c.draw_circle(at, 17, col.darkened(0.3))
+	c.draw_circle(at + Vector2(-5, -5), 5, col.lightened(0.4))
+	_text(at + Vector2(22, 24), str(Items.count(id)), 18, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, 50)
+	_text(at + Vector2(34, -4), "[V] " + Items.DATA[id].name, 14, Color(0.85, 0.82, 0.74))
+	_text(at + Vector2(34, 16), "[B] wechseln", 13, Color(0.7, 0.68, 0.62))
+
+func _posture(center: Vector2, w: float, h: float, e):
+	var f: float = clamp(1.0 - e.poise / e.max_poise, 0.0, 1.0)
+	if f < 0.02:
+		return
+	c.draw_rect(Rect2(center - Vector2(w / 2 + 2, 2), Vector2(w + 4, h + 4)), Color(0, 0, 0, 0.7))
+	var col: = Color(1.0, 0.78, 0.2).lerp(Color(1.0, 0.25, 0.05), f)
+	c.draw_rect(Rect2(center - Vector2(w * f / 2, 0), Vector2(w * f, h)), col)
+	c.draw_rect(Rect2(center - Vector2(1, 3), Vector2(2, h + 6)), Color(1.0, 0.95, 0.8))
+
+func _deathblow(at: Vector2):
+	var r: = 9.0 + sin(Time.get_ticks_msec() * 0.012) * 2.0
+	c.draw_circle(at, r + 4.0, Color(0.25, 0.0, 0.0, 0.8))
+	c.draw_circle(at, r, Color(1.0, 0.1, 0.05))
+
+
+func _draw_dev(m):
+	var sz = c.get_viewport_rect().size
+	c.draw_set_transform(Vector2.ZERO)
+	var t: = "FPS %d" % int(Engine.get_frames_per_second())
+	if m.in_game and m.player:
+		var pos: Vector3 = m.player.global_position
+		t += "   Pos %.0f %.0f %.0f   Gegner %d" % [pos.x, pos.y, pos.z, get_tree().get_nodes_in_group("enemy").size()]
+		t += "   [F4] Unverwundbar: %s" % ("AN" if G.cfg.get("god", false) else "aus")
+		if m.can_skip_phase():
+			t += "   [F7] Phase überspringen"
+		if m.can_skip_boss():
+			t += "   [F9] Boss überspringen"
+	var w: float = font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 24
+	c.draw_rect(Rect2(sz.x / 2 - w / 2, 6, w, 26), Color(0, 0, 0, 0.65))
+	_text(Vector2(sz.x / 2, 25), t, 16, Color(0.6, 1.0, 0.6), HORIZONTAL_ALIGNMENT_CENTER)
+
+func _world_markers(k: float, s: Vector2):
+	var m = G.main
+	var p = m.player
+	var cam = get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	for e in get_tree().get_nodes_in_group("enemy"):
+		if e.is_in_group("boss") or e.dead or (e.aggro and _is_mini(e)):
+			continue
+		if not (e.last_hurt < 5.0 or p.lock == e or e.poise < e.max_poise - 0.5):
+			continue
+		var wp = e.global_position + Vector3(0, e.height + 0.3, 0)
+		if cam.is_position_behind(wp) or wp.distance_to(cam.global_position) > 35:
+			continue
+		var sp = cam.unproject_position(wp) / k
+		_bar(sp + Vector2(-42, 0), 84, 6, clamp(e.hp / e.max_hp, 0.0, 1.0), Color(0.68, 0.08, 0.06))
+		if e.last_hurt < 2.5 and e.shown_dmg > 0:
+			_text(sp + Vector2(44, -6), str(int(e.shown_dmg)), 16, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, 80)
+		elif e.last_hurt >= 2.5:
+			e.shown_dmg = 0.0
+		if e.state == "parried":
+			_deathblow(sp + Vector2(0, -22))
+		_posture(sp + Vector2(0, 11), 84.0, 5.0, e)
+	if p.lock and is_instance_valid(p.lock):
+		var wp = p.lock.global_position + Vector3(0, p.lock.height * 0.62, 0)
+		if not cam.is_position_behind(wp):
+			var sp = cam.unproject_position(wp) / k
+			c.draw_circle(sp, 6, Color(1, 1, 1, 0.9))
+			c.draw_arc(sp, 10, 0, TAU, 24, Color(0.9, 0.75, 0.4, 0.9), 2.0)
+	var b = m.world.boss
+	if not (b and is_instance_valid(b) and b.active):
+		_miniboss_bars(s)
+	if b and is_instance_valid(b) and b.active:
+		var w = min(900.0, s.x * 0.56)
+		var pos = Vector2(s.x / 2 - w / 2, s.y - 96)
+		if s.x < 1500:
+			pos.x += 40
+			w -= 80
+		var info = Boss.info(b.id)
+		var bname: String = b.d.name
+		if b.phase == 2:
+			bname = info.get("p2name", bname)
+		elif b.phase >= 3:
+			bname = info.get("p3name", info.get("p2name", bname))
+		_text(pos + Vector2(0, -10), bname, 24, Color(0.95, 0.92, 0.85))
+		if b.shown_dmg > 0 and b.last_hurt < 3.0:
+			_text(pos + Vector2(w, -10), str(int(b.shown_dmg)), 22, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, 200)
+		_bar(pos, w, 14, clamp(b.hp / b.max_hp, 0.0, 1.0), Color(0.6, 0.05, 0.04), boss_trail)
+		c.draw_line(pos + Vector2(w * 0.55, -2), pos + Vector2(w * 0.55, 16), GOLD, 2.0)
+		_posture(Vector2(s.x / 2, pos.y + 32), min(600.0, w * 0.75), 9.0, b)
+		if b.state == "parried":
+			_deathblow(Vector2(s.x / 2 - 150, pos.y - 46))
+			_text(Vector2(s.x / 2, pos.y - 40), "Todesstoß – Linksklick!", 20, Color(1.0, 0.8, 0.3), HORIZONTAL_ALIGNMENT_CENTER)
