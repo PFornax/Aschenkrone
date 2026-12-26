@@ -14,6 +14,7 @@ static func build(area: String) -> World:
 		"wald": Areas3.wald(w)
 		"gipfel": Areas3.gipfel(w)
 	_notes(w, area)
+	Biome.decorate(w)
 	w.rails()
 	w.optimize()
 	return w
@@ -35,7 +36,7 @@ static func _notes(w: World, area: String):
 
 
 static func _hub(w: World):
-	w.environment({"top": Color(0.06, 0.07, 0.13), "hor": Color(0.5, 0.3, 0.2), "amb": Color(0.5, 0.44, 0.42), "amb_e": 0.9,
+	w.environment({"top": Color(0.06, 0.07, 0.13), "hor": Color(0.66, 0.42, 0.24), "amb": Color(0.54, 0.47, 0.42), "amb_e": 0.95, "sat": 1.05,
 		"sun": Color(1.0, 0.68, 0.45), "sun_e": 1.25, "sun_rot": Vector3(-0.42, 2.3, 0), "fog": Color(0.26, 0.18, 0.15), "fog_d": 0.004, "vol_d": 0.008})
 	w.kill_y = -20
 	# Boden: Platz und Viertel, Aussparungen für See (Südwest) und Gruftabstieg (Südost)
@@ -456,8 +457,8 @@ static func _lost(w: World, id: String, pos: Vector3, yaw: float, outfit: Array,
 
 
 static func _vorstadt(w: World):
-	w.environment({"top": Color(0.09, 0.08, 0.1), "hor": Color(0.55, 0.32, 0.17), "amb": Color(0.46, 0.4, 0.37), "amb_e": 0.85, 
-		"sun": Color(1.0, 0.62, 0.36), "sun_e": 1.25, "sun_rot": Vector3(-0.42, 0.9, 0), "fog": Color(0.34, 0.22, 0.15), "fog_d": 0.01})
+	w.environment({"top": Color(0.09, 0.08, 0.1), "hor": Color(0.46, 0.34, 0.26), "amb": Color(0.48, 0.43, 0.41), "amb_e": 0.9, "sat": 0.85, 
+		"sun": Color(1.0, 0.62, 0.36), "sun_e": 1.25, "sun_rot": Vector3(-0.42, 0.9, 0), "fog": Color(0.29, 0.23, 0.19), "fog_d": 0.011})
 	w.kill_y = -18
 
 	w.floor_(-7, -8, 7, 8, 0, "cobble", 1.5)
@@ -636,7 +637,7 @@ static func _vorstadt(w: World):
 	for i in 14:
 		var s = -1.0 if i % 2 == 0 else 1.0
 		w.prop("spire_big" if i % 3 == 0 else "spire_small", Vector3(s * w.rf(105, 145), w.rf(-32, -22), w.rf(-10, 185)), w.rf(0, TAU), Vector3.ONE * w.rf(1.4, 2.4))
-	w.make_weather("ember")
+	w.make_weather("asche")
 
 
 # Hauptweg: Zugbrücke (Winde am Nordufer, erreichbar über die Dächer) und Glockentor (Winde im Marktviertel)

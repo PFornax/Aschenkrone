@@ -359,8 +359,8 @@ static func _gipfel_way(w: World):
 
 
 static func gipfel(w: World):
-	w.environment({"top": Color(0.1, 0.16, 0.34), "hor": Color(0.85, 0.52, 0.36), "amb": Color(0.6, 0.62, 0.8), "amb_e": 0.95,
-		"sun": Color(1.0, 0.72, 0.48), "sun_e": 1.45, "sun_rot": Vector3(-0.3, 2.5, 0), "fog": Color(0.55, 0.42, 0.42), "fog_d": 0.0035, "vol_d": 0.006, "sat": 0.9})
+	w.environment({"top": Color(0.1, 0.16, 0.34), "hor": Color(0.95, 0.6, 0.3), "amb": Color(0.66, 0.62, 0.72), "amb_e": 0.95,
+		"sun": Color(1.0, 0.7, 0.4), "sun_e": 1.6, "sun_rot": Vector3(-0.3, 2.5, 0), "fog": Color(0.62, 0.45, 0.34), "fog_d": 0.0035, "vol_d": 0.006, "sat": 1.05})
 	w.kill_y = -20
 	w.step_sound = "footstep_snow"
 	_clouds(w, Vector3(0, 0, 110))
