@@ -481,7 +481,6 @@ func _spawn_drop():
 		G.save_game()
 
 func _process(delta):
-	_tick_hitstop()
 	if title_cam and world:
 		title_t += delta
 		var a = 0.35 * sin(title_t * 0.09)
@@ -527,35 +526,6 @@ func _notification(what):
 		menus.pause()
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and in_game:
 		G.save_game()
-
-const HITSTOP_SCALE: = 0.06
-var hitstop_until: = 0
-var hitstop_active: = false
-
-# Kurzer Freeze-Frame nach echter Uhrzeit. Mehrere Treffer verlaengern ihn nur (Maximum),
-# das Ende prueft _process jede Runde in Echtzeit, damit er nie haengen bleibt.
-func hitstop(t: float):
-	var until = Time.get_ticks_msec() + int(t * 1000.0)
-	if until <= hitstop_until:
-		return
-	hitstop_until = until
-	hitstop_active = true
-	Engine.time_scale = HITSTOP_SCALE
-
-func _tick_hitstop():
-	if not hitstop_active:
-		return
-	if Time.get_ticks_msec() >= hitstop_until:
-		hitstop_active = false
-		hitstop_until = 0
-		# Nur zuruecksetzen, wenn die Zeitlupe noch von uns kommt (nicht von Zwischensequenzen)
-		if Engine.time_scale <= HITSTOP_SCALE + 0.01:
-			Engine.time_scale = 1.0
-	elif Engine.time_scale > HITSTOP_SCALE + 0.05:
-		# Jemand anderes hat die Zeit uebernommen (z.B. Cutscene-Slowmo) oder sie wurde zurueckgesetzt
-		hitstop_active = false
-		hitstop_until = 0
-
 
 func _cam_point(b: Node3D, angle: float, dist: float, h: float) -> Vector3:
 	var p = b.global_position + Vector3(sin(b.yaw + angle), 0, cos(b.yaw + angle)) * dist

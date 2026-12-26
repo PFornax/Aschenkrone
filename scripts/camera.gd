@@ -9,6 +9,9 @@ var cam: Camera3D
 var dist: = 4.6
 var cur_dist: = 4.6
 var shake_amt: = 0.0
+var shake_axis: Vector3 = Vector3.ZERO
+var shake_t: = 0.0
+var fov_kick: = 0.0
 var cine: = false
 var focus: = Vector3.ZERO
 var yaw_goal = null
@@ -29,10 +32,33 @@ func snap():
 	pitch = -0.2
 	focus = player.global_position + Vector3(0, 1.55, 0)
 	cur_dist = dist
+	shake_amt = 0.0
+	shake_axis = Vector3.ZERO
+	shake_t = 0.0
+	fov_kick = 0.0
+	cam.fov = 62.0
 	_apply(1.0)
 
+# Kurzer Zoom-Stoss (z. B. beim toedlichen Treffer), federt weich zurueck.
+func punch(a: float):
+	fov_kick = max(fov_kick, a)
+
 func shake(a: float):
-	shake_amt = max(shake_amt, a)
+	if a >= shake_amt:
+		shake_amt = a
+		shake_axis = Vector3.ZERO
+		shake_t = 0.0
+
+# Gerichteter Stoss: kickt entlang der Treffrichtung und schwingt weich nach.
+func shake_dir(a: float, dir: Vector3):
+	if dir == Vector3.ZERO:
+		shake(a)
+		return
+	if a >= shake_amt:
+		shake_amt = a
+		var flat = Vector3(dir.x, 0.0, dir.z)
+		shake_axis = flat.normalized() if flat.length() > 0.01 else Vector3.ZERO
+		shake_t = 0.0
 
 func _unhandled_input(e):
 	if cine or player == null or not player.control:
@@ -88,7 +114,30 @@ func _apply(delta, goal_dist: = 4.6):
 	cur_dist = want if want < cur_dist else lerp(cur_dist, want, min(1.0, delta * 4.0))
 	var pos = pivot + back * cur_dist
 	if shake_amt > 0.001:
-		pos += Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5) * shake_amt * 0.5
-		shake_amt = move_toward(shake_amt, 0.0, delta * 1.4)
+		# Weiche Schwingung statt Zufalls-Zittern pro Frame, klingt exponentiell ab
+		shake_t += delta
+		var j: Vector3
+		if shake_axis != Vector3.ZERO:
+			var side = shake_axis.cross(Vector3.UP)
+			side = side.normalized() if side.length() > 0.01 else Vector3.RIGHT
+			# Voller Stoss in Treffrichtung, danach sanftes Nachschwingen
+			j = shake_axis * cos(shake_t * 64.0) * 0.85 + side * sin(shake_t * 49.0 + 1.0) * 0.3 + Vector3.UP * sin(shake_t * 73.0 + 2.2) * 0.25
+		else:
+			j = Vector3(
+				sin(shake_t * 57.0 + 0.6) * 0.55 + sin(shake_t * 89.0 + 1.7) * 0.3,
+				sin(shake_t * 63.0 + 2.4) * 0.55 + sin(shake_t * 81.0 + 0.3) * 0.3,
+				sin(shake_t * 51.0 + 4.1) * 0.4
+			)
+		pos += j * shake_amt * 0.55
+		shake_amt *= exp(-delta * 9.0)
+		if shake_amt < 0.002:
+			shake_amt = 0.0
+			shake_axis = Vector3.ZERO
 	cam.global_position = pos
 	cam.global_transform.basis = b
+	if fov_kick > 0.01:
+		fov_kick *= exp(-delta * 13.0)
+		cam.fov = 62.0 - fov_kick
+	elif cam.fov != 62.0:
+		fov_kick = 0.0
+		cam.fov = 62.0
