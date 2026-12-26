@@ -1119,6 +1119,8 @@ static func boss_death(b) -> Array:
 			last = [["Elsbeth", "Zwei Männer, die nicht wegsehen durften, schließen endlich die Augen."]]
 	if b.id == "klinge":
 		return _death_klinge(b, lines, last)
+	if b.id == "mutter":
+		return _death_mutter(b, lines, last)
 	var out = [
 		_bs(b, [0.7, 1.5, 0.75], [0.45, 1.25, 0.45], 0.35, 0.15, 3.6, {"fov": 48, "cues": [[0.6, _snd("impactSoft_heavy_001", 2, 0.5)]], "call": _snd("impactBell_heavy_001", 2, 0.4)}),
 		_bs(b, [0.35, 0.85, 0.42], [0.2, 0.75, 0.36], 0.12, 0.1, 5.0, {"fov": 40, "say": lines}),
@@ -1151,6 +1153,61 @@ static func boss_death(b) -> Array:
 		tw.tween_property(sh, "global_position", p0 + Vector3(0, b.height * 0.75, 0), 4.0)
 		tw.tween_property(sh, "rotation:y", 7.0, 6.0)}))
 	return out
+
+# Seraphine wird von den Haenden, die sie trugen, in die Gruft zurueckgeholt
+static func _death_mutter(b, lines: Array, last: Array) -> Array:
+	var p0: Vector3 = b.global_position
+	var toward: Vector3 = G.main.player.global_position - p0
+	toward.y = 0
+	toward = (toward.normalized() if toward.length() > 0.5 else Vector3(0, 0, -1))
+	var side: = toward.rotated(Vector3.UP, 0.6)
+	return [
+		{"a": p0 + side * 7.0 + Vector3(0, 2.6, 0), "b": p0 + side * 6.0 + Vector3(0, 2.2, 0), "la": p0 + Vector3(0, 0.8, 0), "lb": p0 + Vector3(0, 0.8, 0), "t": 5.0, "fov": 52, "say": lines},
+		{"a": p0 + side * 6.5 + Vector3(0, 3.6, 0), "b": p0 + side * 7.0 + Vector3(0, 4.2, 0), "la": p0 + Vector3(0, 1.0, 0), "lb": p0 + Vector3(0, 0.4, 0), "t": 6.0, "fov": 55, "call": func(): _drag_down(b, p0, toward)},
+		{"a": p0 + side * 4.5 + Vector3(0, 4.5, 0), "b": p0 + side * 3.5 + Vector3(0, 6.0, 0), "la": p0, "lb": p0, "t": 5.0, "fov": 50, "out": 1.0, "say": last},
+	]
+
+static func _drag_down(b, p0: Vector3, toward: Vector3):
+	var old: = StandardMaterial3D.new()
+	old.albedo_color = Color(0.42, 0.36, 0.28)
+	old.roughness = 0.8
+	old.emission_enabled = true
+	old.emission = Color(0.05, 0.14, 0.09)
+	var base_yaw: float = atan2(toward.x, toward.z)
+	for i in 4:
+		var ang: float = base_yaw + PI / 4.0 + i * PI / 2.0
+		var out: = Vector3(sin(ang), 0, cos(ang))
+		var hand: = Lib.prop("knochenhand", {"bone": old})
+		G.main.fx_root.add_child(hand)
+		hand.global_position = p0 + out * 2.1 + Vector3(0, -5.0, 0)
+		hand.scale = Vector3.ONE * 0.7
+		hand.rotation = Vector3(0, ang + PI, 0)
+		keys.append(hand)
+		var tw: = hand.create_tween()
+		tw.tween_interval(i * 0.25)
+		tw.tween_property(hand, "global_position", p0 + out * 1.9, 1.0).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(hand, "global_position", p0 + out * 0.5 + Vector3(0, 0.3, 0), 1.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_interval(1.2 - i * 0.25)
+		tw.tween_property(hand, "global_position", p0 + out * 0.3 + Vector3(0, -6.0, 0), 2.2).set_ease(Tween.EASE_IN)
+		Fx.burst(G.main.fx_root, p0 + out * 2.1 + Vector3(0, 0.2, 0), Color(0.55, 0.5, 0.45, 0.9), 40, 5.0, 0.14, 1.0, false, -9.0)
+	A.play("impactMining_000", 4, 0.5)
+	var sink: Tween = b.create_tween()
+	sink.tween_interval(3.2)
+	sink.tween_property(b, "global_position", p0 + Vector3(0, -6.0, 0), 2.2).set_ease(Tween.EASE_IN)
+	sink.tween_callback(func(): b.rig.visible = false)
+	# die gezaehlten Atemzuege steigen auf
+	var p: = Fx.particles(Color(0.55, 0.95, 0.7, 0.9), 220, 0.07, 6.0)
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 1.8
+	p.direction = Vector3.UP
+	p.spread = 20.0
+	p.initial_velocity_min = 0.2
+	p.initial_velocity_max = 0.9
+	p.gravity = Vector3(0, 0.7, 0)
+	G.main.fx_root.add_child(p)
+	p.global_position = p0 + Vector3(0, 0.5, 0)
+	keys.append(p)
+	p.create_tween().tween_property(p, "emitting", false, 0.01).set_delay(5.5)
 
 # Ren verweht: sein Koerper loest sich in weisse Funken auf, die in den Himmel steigen
 static func _death_klinge(b, lines: Array, last: Array) -> Array:

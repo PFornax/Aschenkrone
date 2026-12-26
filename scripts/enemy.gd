@@ -316,7 +316,7 @@ func _physics_process(delta):
 	if dead:
 		if st < 2.5:
 			physics_move(delta)
-		elif st > 7.0:
+		elif st > 7.0 and not is_in_group("boss"): # Bosse blendet erst die Todesszene aus
 			visible = false
 			set_physics_process(false)
 		return
