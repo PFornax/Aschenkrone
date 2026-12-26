@@ -636,9 +636,14 @@ func portal(pos: Vector3, yaw: float, label: String, to_area: String, to_spawn: 
 		prop(frame, pos, yaw)
 	var glow = box(pos + Vector3(0, 2.3, 0), Vector3(3.8, 4.6, 0.06), "iron", Vector3(0, yaw, 0), false)
 	var ok = true
+	var unknown = false
 	for f in need:
-		if not G.flag(f):
+		if f.begins_with("way_"):
+			unknown = not _met(f.substr(4))
+		elif not G.flag(f):
 			ok = false
+	var sealed = not ok
+	ok = ok and not unknown
 	var m = Fx.flat(Color(0.55, 0.75, 1.0, 0.3) if ok else Color(0.05, 0.05, 0.06, 0.95), ok)
 	glow.get_child(0).material_override = m
 	if ok:
@@ -659,15 +664,63 @@ func portal(pos: Vector3, yaw: float, label: String, to_area: String, to_spawn: 
 		fogp.position = pos + Basis(Vector3.UP, yaw) * Vector3(0, 0.6, 0.8)
 		deco.add_child(fogp)
 	box(pos + Vector3(0, 2.5, 0), Vector3(4.0, 5.0, 0.3), "iron", Vector3(0, yaw, 0), true, false)
-	var n = Interactable.new(("Reisen: " + label) if ok else "Versiegelt: " + label, Callable(), 1.0)
+	var title = "Reisen: " + label
+	if not ok:
+		title = ("Versiegelt: " if sealed else "Unbekannter Weg: ") + label
+	var n = Interactable.new(title, Callable(), 1.0)
 	add_child(n)
 	n.position = pos + Basis(Vector3.UP, yaw) * Vector3(0, 0, 0.9)
 	n.action = func():
 		if ok:
-			G.main.travel(to_area, to_spawn)
+			var back = _way_back() if to_area == "hub" else []
+			if back.is_empty():
+				G.main.travel(to_area, to_spawn)
+			else:
+				G.main.menus.dialog("Wegweiser", ["Wohin führt dich dein Weg?"], Callable(), [
+					[label, func(): _take(to_area, to_spawn)],
+					["Zurück: " + back[0], func(): _take(back[1], back[2])],
+					["Bleiben", func(): G.main.menus.close()]])
 		else:
-			G.main.hud.subtitle("Die Siegel fehlen. Bezwinge erst die Hüter der Sonnenkrone.", 3.0)
+			G.main.hud.subtitle("Die Siegel fehlen. Bezwinge erst die Hüter der Sonnenkrone." if sealed else "Diesen Weg kennst du noch nicht. Erreiche das Gebiet erst zu Fuß.", 3.0)
 			A.play("error_004", -6)
+
+# Rückweg durch den Durchgang, durch den man das Gebiet zu Fuß erreicht
+const BACK: = {"gruft": ["Die Gefallene Vorstadt", "vorstadt", "v_tief", "boss_glocke"], "mond": ["Die Weinende Gruft", "gruft", "g_tief", "boss_mutter"],
+	"sturm": ["Die Hundert-Tage-Felder", "felder", "f_tief", "boss_prinz"], "wald": ["Die Gefallene Vorstadt", "vorstadt", "v_markt", "boss_glocke"],
+	"gipfel": ["Der Mondscheingarten", "mond", "m_sterne", "boss_frost"]}
+
+func _way_back() -> Array:
+	var b: Array = BACK.get(area, [])
+	return b if not b.is_empty() and G.flag(b[3]) else []
+
+func _take(to_area: String, to_spawn: String):
+	G.main.menus.close()
+	G.main.travel(to_area, to_spawn)
+
+# Ein Gebiet gilt als bekannt, wenn man dort war oder ein Glutmal entfacht hat
+func _met(a: String) -> bool:
+	return G.flag("way_" + a) or G.S.bonfires.any(func(b): return G.main.BONFIRES.has(b) and G.main.BONFIRES[b][0] == a)
+
+# Durchgang, der sich erst mit einer Flagge (meist ein besiegter Boss) auftut
+var pending_passages: = []
+
+func passage(flag: String, pos: Vector3, yaw: float, label: String, to_area: String, to_spawn: String, back_spawn: String):
+	spawn(back_spawn, pos + Basis(Vector3.UP, yaw) * Vector3(0, 0.1, 2.2), yaw)
+	pending_passages.append([flag, pos, yaw, label, to_area, to_spawn])
+	open_passages()
+
+func arena_passage(boss_id: String, label: String, to_area: String, to_spawn: String, back_spawn: String):
+	var a: Dictionary = arenas[boss_id]
+	var d: Vector3 = a.center - a.entry
+	d.y = 0
+	d = d.normalized()
+	passage("boss_" + boss_id, a.center + d * (a.radius - 3.5), atan2(-d.x, -d.z), label, to_area, to_spawn, back_spawn)
+
+func open_passages():
+	for e in pending_passages.duplicate():
+		if G.flag(e[0]):
+			pending_passages.erase(e)
+			portal(e[1], e[2], e[3], e[4], e[5])
 
 
 func fog(pos: Vector3, width: float, boss_id: String, boss_pos: Vector3, center: Vector3, radius: float):

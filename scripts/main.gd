@@ -288,6 +288,7 @@ func enter_area(area: String, spawn: String):
 	player.god = true
 	_build_world(area)
 	G.S.area = area
+	G.set_flag("way_" + area)
 	world.respawn()
 	var sp = world.spawns.get(spawn, world.spawns.values()[0])
 	player.global_position = sp[0]
@@ -768,6 +769,7 @@ func boss_defeated(b: Boss):
 	A.play("victory", 0, 1.0, 0.0)
 	var info = Boss.info(b.id)
 	G.set_flag(info.get("flag", "boss_" + b.id))
+	world.open_passages()
 	G.add_runes(int(info.get("runes", 5000)))
 	G.S.glut += int(info.get("glut", 3))
 	var reward: String = info.get("weapon", "")

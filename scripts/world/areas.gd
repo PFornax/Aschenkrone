@@ -15,6 +15,7 @@ static func build(area: String) -> World:
 		"gipfel": Areas3.gipfel(w)
 	_notes(w, area)
 	_weapon_chests(w, area)
+	_ways(w, area)
 	Geheim.add(w)
 	Biome.decorate(w)
 	w.rails()
@@ -30,6 +31,20 @@ const NOTE_SPOTS: = {
 	"mond": [["m1", "m_pforte"], ["m2", "m_dom"]],
 	"sturm": [["s1", "s_thron"], ["s2", "s_wall"]],
 }
+
+# Direkte Wege zwischen den Gebieten
+static func _ways(w: World, area: String):
+	match area:
+		"vorstadt":
+			w.arena_passage("glocke", "Die Weinende Gruft", "gruft", "g_start", "v_tief")
+			w.passage("boss_glocke", Vector3(-51.4, 0, 90), PI / 2, "Der Flüsterwald", "wald", "w_start", "v_markt")
+		"gruft":
+			w.arena_passage("mutter", "Der Mondscheingarten", "mond", "m_start", "g_tief")
+		"mond":
+			w.arena_passage("frost", "Aschenhort", "hub", "start", "m_tief")
+			w.passage("boss_frost", Vector3(53, 5, 146.5), PI, "Der Sonnensteig", "gipfel", "p_start", "m_sterne")
+		"felder":
+			w.arena_passage("prinz", "Die Sturmfeste", "sturm", "s_start", "f_tief")
 
 # Waffentruhen: je Gebiet eine Waffe fuer jede Klasse, in Sichtweite eines Glutmals
 const WEAPON_CHESTS: = {
@@ -244,13 +259,13 @@ static func _hub(w: World):
 		w.balustrade(Vector3(x, 0, -36), Vector3(x, 0, -26))
 	w.box(Vector3(36, -2.4, -36.4), Vector3(9.6, 4.8, 0.8), "brick_dark")
 	w.balustrade(Vector3(31.6, 0, -36.6), Vector3(40.4, 0, -36.6))
-	w.portal(Vector3(36, -4, -35), 0.0, "Die Weinende Gruft", "gruft", "g_start", ["boss_glocke"], "crypt_arch")
+	w.portal(Vector3(36, -4, -35), 0.0, "Die Weinende Gruft", "gruft", "g_start", ["boss_glocke", "way_gruft"], "crypt_arch")
 	for x in [33.0, 39.0]:
 		w.hw("skull_candle", Vector3(x, -4, -34), 0.0, 1.2)
 		w.hw("post_lantern", Vector3(x + sign(x - 36) * 0.9, 0, -25), PI / 2, 1.0, 0.25)
 	w.glow(Vector3(36, -2, -33), Color(0.45, 0.8, 0.65), 1.6, 8.0)
 	# Mondgarten: Tür auf der Insel
-	w.portal(Vector3(-44, 0, -22), PI / 2, "Der Mondscheingarten", "mond", "m_start", ["boss_glocke"] if G.flag("boss_frost") else ["boss_mutter"], "arch")
+	w.portal(Vector3(-44, 0, -22), PI / 2, "Der Mondscheingarten", "mond", "m_start", (["boss_glocke"] if G.flag("boss_frost") else ["boss_mutter"]) + ["way_mond"], "arch")
 	w.prop("statue_angel", Vector3(-45.3, 4.8, -22), PI / 2, Vector3.ONE * 0.6)
 	w.glow(Vector3(-42, 3, -22), Color(0.6, 0.75, 1.0), 1.8, 10.0)
 	# Felder: verbrannte Straße nach Osten
@@ -276,11 +291,11 @@ static func _hub(w: World):
 		w.box(Vector3(-47, 9.5, z), Vector3(0.4, 7.0, 0.4), "wood")
 		w.deco_box(Vector3(-46.2, 16.0, z), Vector3(0.08, 7.0, 0.08), "iron")
 	w.deco_box(Vector3(-46.4, 13.0, 14), Vector3(1.6, 0.5, 5.4), "wood")
-	w.portal(Vector3(-46.6, 6, 14), PI / 2, "Die Sturmfeste", "sturm", "s_start", ["boss_frost"] if G.flag("boss_koenig") else ["boss_prinz"], "")
+	w.portal(Vector3(-46.6, 6, 14), PI / 2, "Die Sturmfeste", "sturm", "s_start", (["boss_frost"] if G.flag("boss_koenig") else ["boss_prinz"]) + ["way_sturm"], "")
 	w.lantern(Vector3(-43, 6, 17), Color(0.7, 0.8, 1.0), 1.6)
 	# Flüsterwald: Pfad unter toten Bäumen (Nordost)
 	w.floor_(30, 40, 46, 53, 0.02, "ground", 0.2)
-	w.portal(Vector3(37, 0, 51), PI, "Der Flüsterwald", "wald", "w_start", ["boss_glocke"], "")
+	w.portal(Vector3(37, 0, 51), PI, "Der Flüsterwald", "wald", "w_start", ["boss_glocke", "way_wald"], "")
 	for s in [-1.0, 1.0]:
 		w.trunk(Vector3(37 + s * 2.8, 0, 51.5), 0.75, 6.5, true)
 		w.root_(Vector3(37 + s * 2.8, 5.6, 51.5), Vector3(37 - s * 0.6, 6.8, 51.3), 0.3)
@@ -300,7 +315,7 @@ static func _hub(w: World):
 	w.balustrade(Vector3(-28, 5, 45), Vector3(-28, 5, 53.5))
 	w.rail(Vector3(-37.2, 0, 34), Vector3(-37.2, 5, 45))
 	w.rail(Vector3(-30.8, 0, 34), Vector3(-30.8, 5, 45))
-	w.portal(Vector3(-34, 5, 52), PI, "Der Sonnensteig", "gipfel", "p_start", ["boss_frost"], "")
+	w.portal(Vector3(-34, 5, 52), PI, "Der Sonnensteig", "gipfel", "p_start", ["boss_frost", "way_gipfel"], "")
 	for s in [-1.0, 1.0]:
 		w.box(Vector3(-34 + s * 2.4, 7.6, 52), Vector3(0.5, 5.2, 0.5), "wood")
 		for k in 5:
