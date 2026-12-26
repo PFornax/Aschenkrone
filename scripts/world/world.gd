@@ -789,8 +789,28 @@ func fog(pos: Vector3, width: float, boss_id: String, boss_pos: Vector3, center:
 	n.position = pos + Vector3(0, 0, -0.6)
 	n.cond = func(): return is_instance_valid(b) and not b.active and not b.dead and G.main.player.global_position.z < pos.z
 	n.action = func():
+		var seal: Array = SEALS.get(boss_id, [])
+		if not seal.is_empty() and not G.flag(seal[0]):
+			G.main.hud.subtitle(seal[1], 4.5)
+			A.play("error_004", -6)
+			return
 		select_arena(b)
 		G.main.enter_boss(b)
+
+# Runen bleiben im Bossraum: am Todesort, sonst kurz hinter dem Nebel
+func arena_drop_spot(at: Vector3) -> Vector3:
+	var flat: = Vector2(at.x - arena_center.x, at.z - arena_center.z)
+	if flat.length() < arena_radius - 2.0:
+		var hit: = get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3(0, 0.6, 0), at + Vector3(0, -5.0, 0), 1))
+		if hit and absf(hit.position.y - arena_entry.y) < 1.5:
+			return hit.position + Vector3(0, 0.1, 0)
+	return arena_entry
+
+# Manche Nebel hält ein Siegel, das ein besonderer Feind trägt
+const SEALS: = {
+	"prinz": ["mini_aschekoloss", "Ein Siegel aus Asche hält den Nebel. Der Aschekoloss auf den westlichen Feldern trägt es."],
+	"zwillinge": ["mini_frostwaechter", "Ein Siegel aus Frost hält den Nebel. Der Frostwächter an der Sternwarte trägt es."],
+}
 
 func _point(a: Dictionary):
 	arena_center = a.center

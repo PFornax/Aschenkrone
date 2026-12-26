@@ -439,7 +439,7 @@ func player_died():
 	G.S.deaths += 1
 	var pos = safe_pos
 	if world.boss and is_instance_valid(world.boss) and world.boss.active:
-		pos = world.fog_exit
+		pos = world.arena_drop_spot(player.global_position)
 		world.boss.active = false
 	if G.S.runes > 0:
 		G.S.drop = {"area": G.S.area, "x": pos.x, "y": pos.y, "z": pos.z, "runes": G.S.runes}
