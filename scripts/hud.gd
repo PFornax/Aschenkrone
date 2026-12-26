@@ -21,6 +21,8 @@ var trail_hp: = 1.0
 var boss_trail: = 1.0
 # Nachlaufender Lebensbalken fuer normale Gegner und Minibosse (Instanz-ID -> Anteil)
 var enemy_trails: = {}
+# Kurze Schriftzuege ueber Gegnern (Schwaeche, Brand ...)
+var effects: Array = []
 var shown_runes: = 0.0
 var fade: ColorRect
 var help_t: = 0.0
@@ -109,6 +111,14 @@ func hurt():
 	while splats.size() > 20:
 		splats.pop_front()
 
+func effect(target: Node3D, text: String, col: Color):
+	for e in effects:
+		if e.target == target and e.text == text and e.t > 0.3:
+			return
+	effects.append({"target": target, "text": text, "col": col, "t": 1.4})
+	while effects.size() > 8:
+		effects.pop_front()
+
 func flash_mp():
 	mp_flash = 0.6
 
@@ -167,6 +177,9 @@ func _process(delta):
 		sp.t -= delta
 	splats = splats.filter(func(x): return x.t > 0)
 	help_t -= delta
+	for e in effects:
+		e.t -= delta
+	effects = effects.filter(func(x): return x.t > 0 and is_instance_valid(x.target))
 	if m != null and visible and not m.busy:
 		hint_t += delta
 	if visible and m.player:
@@ -309,6 +322,9 @@ func _draw_hud():
 	var sh = G.SHIELDS[S.shield]
 	_slot(base + Vector2(-70, -6), 62, icon(sh.mesh, {}, "", 0.0) if sh.mesh != "" else null)
 	_slot(base + Vector2(70, -6), 62, icon(G.WEAPONS[S.weapon].mesh, {"steel": Lib.emat("icon_steel", Color(0.62, 0.66, 0.74), 0.35)}))
+	var art: = Arts.of(S.weapon)
+	if not art.is_empty():
+		_text(base + Vector2(70, -46), "[T] %s  %d" % [art.name, art.mp], 13, Color(0.8, 0.78, 0.7) if p.mp >= art.mp else Color(0.55, 0.45, 0.45), HORIZONTAL_ALIGNMENT_CENTER, 220)
 	var wl = int(S.weapons.get(S.weapon, 0))
 	if wl > 0:
 		_text(base + Vector2(94, -28), "+%d" % wl, 15, Color(0.95, 0.85, 0.5), HORIZONTAL_ALIGNMENT_RIGHT, 40)
@@ -334,6 +350,8 @@ func _draw_hud():
 	c.draw_colored_polygon(PackedVector2Array([rc + Vector2(0, -13), rc + Vector2(9, 0), rc + Vector2(0, 13), rc + Vector2(-9, 0)]), Color(1.0, 0.8, 0.35))
 	_text(Vector2(rb.end.x - 14, rb.position.y + 29), str(int(round(shown_runes))), 24, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, 150)
 	_world_markers(k, s)
+	if G.cfg.dev and G.cfg.get("dev_show", false):
+		DevMenu.markers(self, k)
 
 	if p.interact_obj and p.control and not p.dead and p.state in ["idle", "move"]:
 		var t = "[E]  " + p.interact_obj.prompt
@@ -358,7 +376,7 @@ func _draw_hud():
 			_text(Vector2(s.x / 2, y + 44), banner_sub, 22, Color(0.85, 0.82, 0.75, a), HORIZONTAL_ALIGNMENT_CENTER)
 	_draw_hint(s)
 	if help_t > 0:
-		var lines = ["WASD Bewegen · Shift Sprinten", "Linke Maus Schlag · Q schwerer Schlag (halten = laden)", "Rechte Maus PARIEREN (halten = Blocken)", "Leertaste Ausweichrolle · im Sprint: Sprung", "Mittlere Maus / Tab Anvisieren · Mausrad wechseln", "R Flasche · G Flasche wechseln", "F Waffenkunst/Zauber · X Wurfmesser · E Sprechen", "V Gegenstand · B wechseln · I Inventar · J Aufgaben"]
+		var lines = ["WASD Bewegen · Shift Sprinten", "Linke Maus Schlag · Q schwerer Schlag (halten = laden)", "Rechte Maus PARIEREN (halten = Blocken)", "Leertaste Ausweichrolle · im Sprint: Sprung", "Mittlere Maus / Tab Anvisieren · Mausrad wechseln", "R Flasche · G Flasche wechseln", "F Zauber · T Waffenkunst · X Wurfmesser · E Sprechen", "V Gegenstand · B wechseln · I Inventar · J Aufgaben"]
 		var a = clamp(help_t, 0.0, 1.0)
 		c.draw_rect(Rect2(s.x - 500, 30, 470, 215), Color(0, 0, 0, 0.55 * a))
 		for i in lines.size():
@@ -451,6 +469,20 @@ func _world_markers(k: float, s: Vector2):
 		if e.state == "parried":
 			_deathblow(sp + Vector2(0, -22))
 		_posture(sp + Vector2(0, 11), 84.0, 5.0, e)
+	var row: = {}
+	for fx in effects:
+		var t: Node3D = fx.target
+		if not is_instance_valid(t):
+			continue
+		var wp = t.global_position + Vector3(0, t.height * 0.85, 0)
+		if cam.is_position_behind(wp):
+			continue
+		var n: int = row.get(t, 0)
+		row[t] = n + 1
+		var sp = cam.unproject_position(wp) / k
+		var fc: Color = fx.col
+		fc.a = clamp(fx.t * 2.0, 0.0, 1.0)
+		_text(sp + Vector2(0, -24 * n - (1.4 - fx.t) * 18.0), fx.text, 17, fc, HORIZONTAL_ALIGNMENT_CENTER, 220)
 	if p.lock and is_instance_valid(p.lock):
 		var wp = p.lock.global_position + Vector3(0, p.lock.height * 0.62, 0)
 		if not cam.is_position_behind(wp):

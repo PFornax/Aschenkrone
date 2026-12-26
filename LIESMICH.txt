@@ -13,7 +13,8 @@ STEUERUNG
                       beim Sprinten: Sprung nach vorn
   Mittlere Maustaste / Tab  Anvisieren, Mausrad wechselt das Ziel
   R  Flasche trinken      G  Lebens-/Manaflasche wechseln
-  F  Waffenkunst/Zauber   X  Wurfmesser      E  Benutzen / Reden   Esc  Pause
+  F  Zauber/Klassenfertigkeit   T  Waffenkunst (jede Waffe hat eine eigene)
+  X  Wurfmesser      E  Benutzen / Reden   Esc  Pause
   V  Gegenstand benutzen  B  Gegenstand wechseln
   I  Inventar             J  Aufgaben
 

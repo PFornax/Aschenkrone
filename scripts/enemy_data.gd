@@ -23,14 +23,69 @@ static func red(a: Dictionary) -> Dictionary:
 
 static func get_type(t: String) -> Dictionary:
 	var d = _type(t)
+	if not d.is_empty():
+		d.attacks = d.attacks + extra_attacks(t)
 	if not d.is_empty() and DROPS.has(t):
 		d["drop"] = DROPS[t]
 	return d
+
+# Weitere Angriffsmuster je Gegnerart, damit keiner nur einen Rhythmus hat
+static func extra_attacks(t: String) -> Array:
+	var spin = func(dmg: float, reach: float, x: = {}) -> Dictionary:
+		return H("Sword_Heavy_C", [0.43, 0.6], {"rec": "Sword_Heavy_C_Rec", "wind": 0.5, "hold": 0.4, "hold_at": 0.3, "dmg": dmg, "reach": reach, "arc": 180.0, "poise": 45.0, "range": [0.0, reach], "cooldown": 7.0}.merged(x, true))
+	var cut = func(an: String, hit: Array, dmg: float, wind: float, x: = {}) -> Dictionary:
+		return H(an, hit, {"wind": wind, "dmg": dmg, "lunge": 1.2, "rec": an + "_Rec"}.merged(x, true))
+	match t:
+		"hollow":
+			# Doppelschlag mit verzoegertem zweiten Hieb
+			var late = cut.call("Sword_Regular_A", [0.17, 0.33], 90.0, 0.9)
+			return [cut.call("Sword_Regular_B", [0.18, 0.33], 80.0, 0.3, {"next": late, "nextp": 1.0, "cooldown": 6.0})]
+		"dog", "firedog":
+			return [red(H("Pounce", [0.48, 0.72], {"wind": 1.0, "dmg": 170.0, "reach": 1.4, "lunge": 8.0, "lunge_t": [0.45, 0.72], "range": [5.0, 9.0], "poise": 45.0, "snd": "dog-3", "cooldown": 8.0}))]
+		"archer":
+			return [H("Bow_Shoot", [0.28, 0.4], {"wind": 0.15, "hold": 0.25, "hold_at": 0.16, "dmg": 0.0, "range": [0.0, 7.0], "shoot": "arrow", "pdmg": 80.0, "track": 6.0, "trail": false, "snd": "arrow-2", "lunge": -4.0, "lunge_t": [0.0, 0.5], "cooldown": 6.0, "w": 2.0})]
+		"spear":
+			return [red(H("Sword_Dash", [0.27, 0.42], {"wind": 0.3, "hold": 0.8, "hold_at": 0.18, "lunge": 8.0, "lunge_t": [0.2, 0.45], "reach": 3.0, "arc": 25.0, "dmg": 210.0, "range": [4.0, 10.0], "cooldown": 9.0, "track": 5.0}))]
+		"assassin":
+			return [H("Sword_Regular_C", [0.58, 0.72], {"tp": "back", "wind": 0.55, "dmg": 130.0, "lunge": 1.0, "range": [2.0, 10.0], "cooldown": 9.0, "w": 1.5})]
+		"ghoul":
+			return [H("Sword_GroundPound", [0.28, 0.42], {"wind": 0.3, "hold": 0.3, "hold_at": 0.17, "dmg": 110.0, "reach": 2.0, "arc": 180.0, "leap": 2.6, "range": [3.0, 8.0], "cooldown": 8.0, "trail": false, "snd": "roar-3"})]
+		"penitent":
+			return [red(spin.call(180.0, 2.8, {"snd": "roar-2"}))]
+		"knight":
+			return [red(H("Sword_GroundPound", [0.28, 0.42], {"wind": 0.3, "hold": 0.6, "hold_at": 0.17, "dmg": 220.0, "reach": 3.0, "arc": 180.0, "shock": [6.0, 120.0], "range": [0.0, 5.0], "cooldown": 11.0}))]
+		"moench":
+			return [spin.call(130.0, 3.0)]
+		"reaper":
+			return [spin.call(190.0, 3.8, {"trail_col": Color(0.7, 0.55, 1.0)})]
+		"wraith":
+			return [H("Spell_Simple_Shoot", [0.1, 0.45], {"wind": 0.2, "swing": 0.5, "dmg": 0.0, "range": [2.0, 8.0], "shoot": "breath", "pdmg": 55.0, "trail": false, "snd": "magic-2", "cooldown": 9.0})]
+		"cultist":
+			var second = H("Spell_Simple_Shoot", [0.1, 0.2], {"wind": 0.2, "dmg": 0.0, "shoot": "fireball", "pdmg": 90.0, "track": 6.0, "trail": false, "snd": "magic-5"})
+			return [H("Spell_Simple_Shoot", [0.1, 0.2], {"wind": 0.12, "dmg": 0.0, "range": [5.0, 18.0], "shoot": "fireball", "pdmg": 90.0, "track": 6.0, "trail": false, "snd": "magic-5", "next": second, "nextp": 1.0, "cooldown": 7.0})]
+	return []
 
 static func _type(t: String) -> Dictionary:
 	var slash_a = H("Sword_Regular_A", [0.17, 0.33], {"rec": "Sword_Regular_A_Rec", "wind": 0.34, "lunge": 0.8})
 	var slash_b = H("Sword_Regular_B", [0.18, 0.33], {"rec": "Sword_Regular_B_Rec", "wind": 0.45, "lunge": 0.8})
 	match t:
+		# Bewohner des Landes hinter dem Gewitter
+		"sturmling":
+			var s0 = _type("assassin")
+			s0.merge({"name": "Sturmling", "hp": 520.0, "poise": 45.0, "runes": 1100, "scale": 0.92, "run": 7.4, "override": {"leather": "black", "cloth": "cloth_white"}, "float": 0.1}, true)
+			for a in s0.attacks:
+				if a.has("dmg"):
+					a.dmg *= 1.6
+				a["trail_col"] = Color(0.6, 0.8, 1.0)
+			return s0
+		"wolkenritter":
+			var w0 = _type("knight")
+			w0.merge({"name": "Wolkenritter", "hp": 1150.0, "poise": 120.0, "runes": 2400, "scale": 1.22, "radius": 0.55, "height": 2.25, "override": {"iron": "cloth_white"}}, true)
+			for a in w0.attacks:
+				if a.has("dmg"):
+					a.dmg *= 1.5
+				a["trail_col"] = Color(0.75, 0.85, 1.0)
+			return w0
 		"hollow":
 			var a1 = slash_a.duplicate();a1.next = slash_b;a1.nextp = 0.55
 			return {"name": "Hohler Soldat", "hp": 210.0, "poise": 30.0, "runes": 140, "walk": 1.7, "run": 3.8, "sight": 13.0, "aggr": 1.0, 
@@ -195,7 +250,7 @@ static func _type(t: String) -> Dictionary:
 					red(H("Sword_GroundPound", [0.28, 0.42], {"wind": 0.3, "dmg": 190.0, "reach": 2.8, "arc": 180.0, "leap": 2.5, "range": [2.0, 7.0], "cooldown": 8.0}))]}
 		"henker":
 			var d0 = _type("brute")
-			d0.merge({"name": "Henker Gorm", "title": "Henker Gorm", "miniboss": true, "hp": 1900.0, "poise": 170.0, "runes": 3200, "scale": 1.6, "radius": 0.8, "height": 2.9, "sight": 16.0, 
+			d0.merge({"name": "Henker Gorm", "title": "Henker Gorm", "death_an": "Death01", "miniboss": true, "hp": 1900.0, "poise": 170.0, "runes": 3200, "scale": 1.6, "radius": 0.8, "height": 2.9, "sight": 16.0, 
 				"outfit": ["helm_sack", "chest_leather", "belt_dark", "skirt_cloth", "pauldron_dark", "vambrace_dark", "greave_dark", "boot_dark"], "body": "skin", "weapon": "w_axe", "weapon_scale": 1.3}, true)
 			d0.attacks = [d0.attacks[0], d0.attacks[1], d0.attacks[2], 
 				red(H("Melee_Uppercut", [0.34, 0.55], {"wind": 0.32, "hold": 0.5, "hold_at": 0.2, "dmg": 320.0, "reach": 3.0, "arc": 60.0, "lunge": 3.0, "range": [0.0, 3.6], "cooldown": 8.0, "trail": false})), 

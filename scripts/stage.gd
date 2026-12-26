@@ -48,6 +48,7 @@ func _init(look: String, pos: Vector3):
 	env.glow_bloom = 0.1
 	env.adjustment_enabled = true
 	env.adjustment_contrast = 1.12
+	env.adjustment_brightness = float(G.cfg.brightness)
 	env.adjustment_saturation = l.sat
 	if int(G.cfg.quality) >= 1:
 		env.volumetric_fog_enabled = true

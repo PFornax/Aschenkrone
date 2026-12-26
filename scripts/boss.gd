@@ -9,6 +9,7 @@ const KITS: = {
 	"prinz": preload("res://scripts/bosses/prinz.gd"),
 	"koenig": preload("res://scripts/bosses/koenig.gd"),
 	"klinge": preload("res://scripts/bosses/klinge.gd"),
+	"geist": preload("res://scripts/bosses/geist.gd"),
 	"zwillinge": preload("res://scripts/bosses/zwillinge.gd"),
 	"wendel": preload("res://scripts/bosses/wendel.gd"),
 }
@@ -40,6 +41,12 @@ var marker: Node3D = null
 var skip_req: = false
 var mourned: = false
 var away_t: = 0.0 # solange > 0 ist der Boss fort (Sprung in den Himmel)
+# Aufladeangriffe mit "ward": unangreifbar, solange genau dieser Angriff laeuft
+var guarded: = false
+var ward_node: Node3D = null
+var ward_lift: = 0.0 # Hoehe, auf die der Angriff den Boss hebt
+var lift_tw: Tween = null
+var ward_note_t: = 0.0
 
 static func H(an: String, hit: Array, extra: = {}) -> Dictionary:
 	var a = EnemyData.H(an, hit, extra)
@@ -56,6 +63,7 @@ static func info(bid: String) -> Dictionary:
 		"prinz": ["Prinz Corvin, der Ungesehene", "Aldrics erstgeborener Sohn", "Corvin, das brennende Tier", "boss5", "boss5b", 24000, Color(1.0, 0.45, 0.12), "roar-1", "roar-3", "f_prinz", "Asche des Prinzen", 5, "ashbrand", false],
 		"koenig": ["Aldric, der Aschenkönig", "Er, der die Sonne verschlang", "Aldric, König ohne Sonne", "boss3", "boss3b", 40000, Color(1.0, 0.75, 0.3), "roar-5", "thunder-1", "", "", 0, "", false],
 		"klinge": ["Ren, die stille Klinge", "Hüter des Schreins im Flüsterwald", "Ren, der Sturm der Herbstblätter", "boss6", "boss6b", 12000, Color(0.9, 0.35, 0.3), "drawKnife1", "drawKnife1", "w_klinge", "Lichtung der stillen Klinge", 3, "katana", true],
+		"geist": ["Rens Blitzgeist", "Was das Gewitter behalten hat", "Rens Blitzgeist", "boss6b", "boss6b", 30000, Color(0.6, 0.8, 1.0), "thunder-1", "thunder-1", "", "", 6, "", true],
 		"wendel": ["Wendel, der Letzte der Torwache", "Er wartet noch auf den Befehl zum Öffnen", "Wendel, der Letzte der Torwache", "mini", "mini", 1500, Color(0.95, 0.7, 0.4), "roar-4", "bell-1", "", "", 1, "", false],
 		"zwillinge": ["Kaspar und Melchior, die Sternwächter", "Die mit den verbrannten Augen", "Der letzte Sternwächter", "boss7", "boss7b", 20000, Color(0.6, 0.65, 1.0), "roar-3", "bell-1", "p_zwillinge", "Gipfel der Sternwächter", 4, "", true],
 	}
@@ -63,7 +71,7 @@ static func info(bid: String) -> Dictionary:
 		return {}
 	var v = t[bid]
 	var r = {"name": v[0], "title": v[1], "p2name": v[2], "music": v[3], "music2": v[4], "runes": v[5], "col": v[6], "roar": v[7], "card_sfx": v[8], "bonfire": v[9], "bonfire_title": v[10], "glut": v[11], "weapon": v[12], "side": v[13], "flag": "boss_" + bid, "phases": 2, "finisher": FINISHERS.has(bid)}
-	if bid == "wendel":
+	if bid == "wendel" or bid == "geist":
 		r.phases = 1
 	if bid == "koenig":
 		r.phases = 3
@@ -157,7 +165,9 @@ func _physics_process(delta):
 	if skip_req:
 		_do_skip()
 	var h0: float = rig.position.y
+	ward_note_t -= delta
 	super._physics_process(delta)
+	_update_ward()
 	if dead:
 		return
 	if player.dead and not mourned:
@@ -188,7 +198,53 @@ func _physics_process(delta):
 		rig.position.y = move_toward(h0, base, delta * 14.0)
 	elif not atk.has("leap"):
 		rig.position.y = lerp(h0, float(d.get("float", 0.0)), min(1.0, delta * 8.0))
+	if ward_lift > 0.01:
+		rig.position.y = ward_lift
 	_unperch(delta)
+
+func _update_ward():
+	var want: bool = not dead and not broken and not transitioning and state == "attack" and atk.get("ward", false)
+	if guarded and ward_node and is_instance_valid(ward_node):
+		ward_node.global_position = global_position # z. B. beim Sprung in die Mitte
+	if want == guarded:
+		return
+	guarded = want
+	if want:
+		ward_node = Node3D.new()
+		G.main.fx_root.add_child(ward_node)
+		ward_node.global_position = global_position
+		if kit.has_method("ward_start"):
+			kit.ward_start(self, ward_node)
+	else:
+		end_ward()
+
+func end_ward():
+	guarded = false
+	lift_to(0.0, 0.45)
+	if ward_node and is_instance_valid(ward_node):
+		var n: = ward_node
+		var tw: = n.create_tween()
+		tw.tween_property(n, "position:y", n.position.y - 4.5, 0.7).set_ease(Tween.EASE_IN)
+		tw.tween_callback(n.queue_free)
+	ward_node = null
+
+func lift_to(y: float, t: float):
+	if lift_tw and lift_tw.is_valid():
+		lift_tw.kill()
+	lift_tw = create_tween()
+	lift_tw.tween_property(self, "ward_lift", y, t).set_trans(Tween.TRANS_SINE)
+
+# Treffer prallen sichtbar ab, damit klar ist: jetzt nicht
+func _ward_bounce(from):
+	if ward_note_t > 0.0:
+		return
+	ward_note_t = 0.35
+	var at: = global_position + Vector3(0, height * 0.5 + ward_lift, 0)
+	if from and is_instance_valid(from):
+		at += (from.global_position - global_position).normalized() * (radius + 0.5)
+	Fx.burst(G.main.fx_root, at, Color(0.8, 0.9, 1.0), 24, 5.0, 0.06, 0.35)
+	A.at("impactGlass_heavy_000", at, -2, 1.5)
+	G.main.hud.effect(self, "Unangreifbar", Color(0.8, 0.9, 1.0))
 
 # Steht der Boss nur mit dem Rand der Kapsel auf etwas (Trümmer, Sockel), rutscht er herunter
 var perch_t: = 0.0
@@ -217,6 +273,9 @@ func recover():
 func receive_hit(from, dmg: float, poise_dmg: float, parryable: bool, inf: = {}):
 	var owner_b: Boss = main_boss if is_partner else self
 	if not is_instance_valid(owner_b) or not owner_b.active or owner_b.transitioning or owner_b.pending or owner_b.broken or not rig.visible:
+		return
+	if owner_b.guarded or guarded:
+		_ward_bounce(from)
 		return
 	if kit.has_method("intercept") and kit.intercept(self, from, inf):
 		return
@@ -249,6 +308,13 @@ func _apply_damage(dmg: float, from):
 			gen += 1
 	super._apply_damage(dmg, from)
 
+# Brand zieht einem Boss Leben ab, beendet aber nie selbst eine Phase
+func _apply_burn(v: float):
+	if guarded or is_partner or kit.has_method("duo_damage") or broken or transitioning or pending:
+		return
+	hp = max(max_hp * (_threshold() if phase < phases else 0.0) + 2.0, hp - v)
+	last_hurt = 0.0
+
 func _begin_transition():
 	pending = false
 	transitioning = true
@@ -260,6 +326,8 @@ func _begin_transition():
 	rig.position.y = 0.0
 	move_vel = Vector3.ZERO
 	recover()
+	end_ward()
+	ward_lift = 0.0
 	settle()
 	set_state("chase")
 	G.main.boss_phase_cinematic(self)
@@ -372,9 +440,46 @@ func finish():
 	hp = 0
 	die()
 
+# Parierfenster: ein goldener Ring zieht sich um den Boss zusammen.
+# Wenn er sich schliesst, trifft der Schlag.
+func glint():
+	super.glint()
+	var at: = global_position + Vector3(0, 0.12, 0)
+	var r: = radius + 3.0
+	for y in [0.12, height * 0.55]:
+		var m: = Fx.ring_mat(Color(1.0, 0.85, 0.35, 0.95), 1, 3.0, 0.88, 0.05 if y < 0.5 else 0.028)
+		var ring: = Fx.ring_plane(G.main.fx_root, m, global_position + Vector3(0, y, 0), 1.0 / 0.88)
+		ring.scale = Vector3(r, 1.0, r)
+		var tw: = ring.create_tween()
+		tw.tween_property(ring, "scale", Vector3(radius + 0.4, 1.0, radius + 0.4), TELL_T)
+		tw.tween_callback(ring.queue_free)
+	A.at("impactBell_heavy_000", at, -10, 2.6, 0.01)
+
 func deflected():
 	if not broken:
+		_parry_flash()
 		super.deflected()
+
+# Gelungene Parade: weisser Blitz, goldene Welle und Schriftzug
+func _parry_flash():
+	if dead:
+		return
+	var p: Vector3 = player.global_position
+	var at: = p.lerp(global_position, 0.3) + Vector3(0, 1.35, 0)
+	Fx.pulse(G.main.fx_root, p + Vector3(0, 1.2, 0), 5.0, Color(1.0, 0.95, 0.7, 1.0), 0.35, 4.0)
+	Fx.pulse(G.main.fx_root, p + Vector3(0, 0.12, 0), 7.0, Color(1.0, 0.75, 0.25, 1.0), 0.55, 3.0)
+	Fx.burst(G.main.fx_root, at, Color(1.0, 0.92, 0.55), 70, 13.0, 0.07, 0.45)
+	var l: = OmniLight3D.new()
+	l.light_color = Color(1.0, 0.9, 0.6)
+	l.light_energy = 9.0
+	l.omni_range = 9.0
+	G.main.fx_root.add_child(l)
+	l.global_position = at
+	var tw: = l.create_tween()
+	tw.tween_property(l, "light_energy", 0.0, 0.3)
+	tw.tween_callback(l.queue_free)
+	A.play("impactBell_heavy_000", 2, 1.7)
+	G.main.hud.effect(player, "PARIERT!", Color(1.0, 0.85, 0.3))
 
 func receive_critical(from, dmg: float):
 	if broken:
@@ -546,6 +651,8 @@ func die():
 	gen += 1
 	broken = false
 	_drop_marker()
+	end_ward()
+	ward_lift = 0.0
 	recover()
 	super.die()
 	active = false

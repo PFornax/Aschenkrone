@@ -58,3 +58,5 @@ Kampf- und Gebietsmusik (CC0, opengameart.org, über github.com/zuujis-cc0; in L
   Sonnensteig: "Mountains" aus den "Monster RPG 2"-Stücken (troutsneeze)
 
 KayKit Halloween Bits 1.0 von Kay Lousberg (kaylousberg.com), CC0.
+Waffen (weapons.glb) und Corvin (corvin.glb): für dieses Spiel prozedural in Blender erstellt
+  (tools/blender/weapons.py, corvin.py, meshkit.py); keine fremden Modelle.

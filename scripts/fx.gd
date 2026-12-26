@@ -425,13 +425,14 @@ static func pulse(parent: Node, pos: Vector3, end_r: float, col: Color, life: = 
 	tw.tween_method(func(v): m.set_shader_parameter("fade", v), 1.0, 0.0, life)
 	tw.chain().tween_callback(mi.queue_free)
 
-static func shockwave(parent: Node, pos: Vector3, max_r: float, dmg: float, owner, col: Color, speed: = 14.0, warn: = true):
+static func shockwave(parent: Node, pos: Vector3, max_r: float, dmg: float, owner, col: Color, speed: = 14.0, info: = {}):
 	var w = preload("res://scripts/shockwave.gd").new()
 	w.max_r = max_r
 	w.dmg = dmg
 	w.owner_actor = owner
 	w.col = col
 	w.speed = speed
+	w.info = info
 	parent.add_child(w)
 	w.global_position = pos
 

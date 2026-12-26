@@ -10,16 +10,21 @@ static func build(area: String) -> World:
 		"mond": _mond(w)
 		"sturm": _sturm(w)
 		"gruft": Areas2.gruft(w)
-		"felder": Areas2.felder(w)
+		"felder": Felder.build(w)
 		"wald": Areas3.wald(w)
 		"gipfel": Areas3.gipfel(w)
+		"riss": Areas4.riss(w)
 	_notes(w, area)
+	_weapon_chests(w, area)
+	_ways(w, area)
+	Geheim.add(w)
+	Biome.decorate(w)
 	w.rails()
 	w.optimize()
 	return w
 
-const NAMES: = {"friedhof": "Das Gräberfeld der Wache", "hub": "Der Aschenhort", "vorstadt": "Die Gefallene Vorstadt", "mond": "Der Mondscheingarten", "sturm": "Die Sturmfeste", "gruft": "Die Weinende Gruft", "felder": "Die Hundert-Tage-Felder", "wald": "Der Flüsterwald", "gipfel": "Der Sonnensteig"}
-const MUSIC: = {"friedhof": "area1", "hub": "hub", "vorstadt": "area1", "mond": "area2", "sturm": "area3", "gruft": "area4", "felder": "area5", "wald": "area6", "gipfel": "area7"}
+const NAMES: = {"friedhof": "Das Gräberfeld der Wache", "hub": "Der Aschenhort", "vorstadt": "Die Gefallene Vorstadt", "mond": "Der Mondscheingarten", "sturm": "Die Sturmfeste", "gruft": "Die Weinende Gruft", "felder": "Die Hundert-Tage-Felder", "wald": "Der Flüsterwald", "gipfel": "Der Sonnensteig", "riss": "Das Land hinter dem Gewitter"}
+const MUSIC: = {"friedhof": "area1", "hub": "hub", "vorstadt": "area1", "mond": "area2", "sturm": "area3", "gruft": "area4", "felder": "area5", "wald": "area6", "gipfel": "area7", "riss": "area3"}
 
 # Lesbare Fundstücke in den alten Gebieten, jeweils neben einem Glutmal
 const NOTE_SPOTS: = {
@@ -28,6 +33,37 @@ const NOTE_SPOTS: = {
 	"sturm": [["s1", "s_thron"], ["s2", "s_wall"]],
 }
 
+# Direkte Wege zwischen den Gebieten
+static func _ways(w: World, area: String):
+	match area:
+		"vorstadt":
+			w.arena_passage("glocke", "Die Weinende Gruft", "gruft", "g_start", "v_tief")
+			w.passage("boss_glocke", Vector3(-51.4, 0, 90), PI / 2, "Der Flüsterwald", "wald", "w_start", "v_markt")
+		"gruft":
+			w.arena_passage("mutter", "Der Mondscheingarten", "mond", "m_start", "g_tief")
+		"mond":
+			w.arena_passage("frost", "Aschenhort", "hub", "start", "m_tief")
+			w.passage("boss_frost", Vector3(53, 5, 146.5), PI, "Der Sonnensteig", "gipfel", "p_start", "m_sterne")
+		"wald":
+			w.arena_passage("klinge", "Der Riss im Himmel", "riss", "r_start", "w_riss", "boss_geist")
+		"felder":
+			w.arena_passage("prinz", "Die Sturmfeste", "sturm", "s_start", "f_tief")
+
+# Waffentruhen: je Gebiet eine Waffe fuer jede Klasse, in Sichtweite eines Glutmals
+const WEAPON_CHESTS: = {
+	"vorstadt": [["cleaver", Vector3(-5.2, 0.00, -4.9), 0.19], ["needle", Vector3(-8.6, 0.00, 92.0), -0.07]],
+	"mond": [["moonsickle", Vector3(2.1, 0.00, 5.7), 2.81], ["starstaff", Vector3(-11.9, 0.00, 113.7), 2.81], ["scythe", Vector3(-16.0, 0.00, 107.6), 1.50]],
+	"gruft": [["gravesword", Vector3(1.6, 0.00, 6.7), 2.81], ["bonemaul", Vector3(-1.2, 0.00, 136.0), -0.59]],
+	"felder": [["sunblade", Vector3(2.6, 0.00, 6.7), 2.81], ["lanternstaff", Vector3(-10.5, 2.50, 89.9), 2.29]],
+	"sturm": [["stormspear", Vector3(-9.7, 0.00, -0.9), 1.24], ["featherblade", Vector3(36.1, 12.00, 101.5), 0.72], ["thunderhammer", Vector3(-16.9, 12.00, 105.7), 2.81], ["stormscepter", Vector3(-17.6, 12.00, 94.6), 0.46]],
+	"wald": [["rootsword", Vector3(3.1, 0.00, 7.7), 2.81], ["censer", Vector3(0.5, 0.00, 5.9), 2.29], ["treeclub", Vector3(-52.0, 0.06, 100.6), 1.50], ["antlerstaff", Vector3(-45.6, 0.06, 95.0), -0.07]],
+	"gipfel": [["sunlance", Vector3(3.1, 0.00, 7.7), 2.81], ["sundagger", Vector3(0.5, 0.00, 5.9), 2.29], ["sunmaul", Vector3(14.1, 12.00, 97.7), 2.81], ["sunstaff", Vector3(11.5, 12.00, 95.9), 2.29]],
+}
+
+static func _weapon_chests(w: World, area: String):
+	for e in WEAPON_CHESTS.get(area, []):
+		w.chest("waffe_" + e[0], e[1], e[2], "weapon", e[0], G.WEAPONS[e[0]].name)
+
 static func _notes(w: World, area: String):
 	for e in NOTE_SPOTS.get(area, []):
 		if w.bonfire_nodes.has(e[1]):
@@ -35,7 +71,7 @@ static func _notes(w: World, area: String):
 
 
 static func _hub(w: World):
-	w.environment({"top": Color(0.06, 0.07, 0.13), "hor": Color(0.5, 0.3, 0.2), "amb": Color(0.5, 0.44, 0.42), "amb_e": 0.9,
+	w.environment({"top": Color(0.06, 0.07, 0.13), "hor": Color(0.66, 0.42, 0.24), "amb": Color(0.54, 0.47, 0.42), "amb_e": 0.95, "sat": 1.05,
 		"sun": Color(1.0, 0.68, 0.45), "sun_e": 1.25, "sun_rot": Vector3(-0.42, 2.3, 0), "fog": Color(0.26, 0.18, 0.15), "fog_d": 0.004, "vol_d": 0.008})
 	w.kill_y = -20
 	# Boden: Platz und Viertel, Aussparungen für See (Südwest) und Gruftabstieg (Südost)
@@ -226,13 +262,13 @@ static func _hub(w: World):
 		w.balustrade(Vector3(x, 0, -36), Vector3(x, 0, -26))
 	w.box(Vector3(36, -2.4, -36.4), Vector3(9.6, 4.8, 0.8), "brick_dark")
 	w.balustrade(Vector3(31.6, 0, -36.6), Vector3(40.4, 0, -36.6))
-	w.portal(Vector3(36, -4, -35), 0.0, "Die Weinende Gruft", "gruft", "g_start", ["boss_glocke"], "crypt_arch")
+	w.portal(Vector3(36, -4, -35), 0.0, "Die Weinende Gruft", "gruft", "g_start", ["boss_glocke", "way_gruft"], "crypt_arch")
 	for x in [33.0, 39.0]:
 		w.hw("skull_candle", Vector3(x, -4, -34), 0.0, 1.2)
 		w.hw("post_lantern", Vector3(x + sign(x - 36) * 0.9, 0, -25), PI / 2, 1.0, 0.25)
 	w.glow(Vector3(36, -2, -33), Color(0.45, 0.8, 0.65), 1.6, 8.0)
 	# Mondgarten: Tür auf der Insel
-	w.portal(Vector3(-44, 0, -22), PI / 2, "Der Mondscheingarten", "mond", "m_start", ["boss_glocke"] if G.flag("boss_frost") else ["boss_mutter"], "arch")
+	w.portal(Vector3(-44, 0, -22), PI / 2, "Der Mondscheingarten", "mond", "m_start", (["boss_glocke"] if G.flag("boss_frost") else ["boss_mutter"]) + ["way_mond"], "arch")
 	w.prop("statue_angel", Vector3(-45.3, 4.8, -22), PI / 2, Vector3.ONE * 0.6)
 	w.glow(Vector3(-42, 3, -22), Color(0.6, 0.75, 1.0), 1.8, 10.0)
 	# Felder: verbrannte Straße nach Osten
@@ -258,11 +294,11 @@ static func _hub(w: World):
 		w.box(Vector3(-47, 9.5, z), Vector3(0.4, 7.0, 0.4), "wood")
 		w.deco_box(Vector3(-46.2, 16.0, z), Vector3(0.08, 7.0, 0.08), "iron")
 	w.deco_box(Vector3(-46.4, 13.0, 14), Vector3(1.6, 0.5, 5.4), "wood")
-	w.portal(Vector3(-46.6, 6, 14), PI / 2, "Die Sturmfeste", "sturm", "s_start", ["boss_frost"] if G.flag("boss_koenig") else ["boss_prinz"], "")
+	w.portal(Vector3(-46.6, 6, 14), PI / 2, "Die Sturmfeste", "sturm", "s_start", (["boss_frost"] if G.flag("boss_koenig") else ["boss_prinz"]) + ["way_sturm"], "")
 	w.lantern(Vector3(-43, 6, 17), Color(0.7, 0.8, 1.0), 1.6)
 	# Flüsterwald: Pfad unter toten Bäumen (Nordost)
 	w.floor_(30, 40, 46, 53, 0.02, "ground", 0.2)
-	w.portal(Vector3(37, 0, 51), PI, "Der Flüsterwald", "wald", "w_start", ["boss_glocke"], "")
+	w.portal(Vector3(37, 0, 51), PI, "Der Flüsterwald", "wald", "w_start", ["boss_glocke", "way_wald"], "")
 	for s in [-1.0, 1.0]:
 		w.trunk(Vector3(37 + s * 2.8, 0, 51.5), 0.75, 6.5, true)
 		w.root_(Vector3(37 + s * 2.8, 5.6, 51.5), Vector3(37 - s * 0.6, 6.8, 51.3), 0.3)
@@ -282,7 +318,7 @@ static func _hub(w: World):
 	w.balustrade(Vector3(-28, 5, 45), Vector3(-28, 5, 53.5))
 	w.rail(Vector3(-37.2, 0, 34), Vector3(-37.2, 5, 45))
 	w.rail(Vector3(-30.8, 0, 34), Vector3(-30.8, 5, 45))
-	w.portal(Vector3(-34, 5, 52), PI, "Der Sonnensteig", "gipfel", "p_start", ["boss_frost"], "")
+	w.portal(Vector3(-34, 5, 52), PI, "Der Sonnensteig", "gipfel", "p_start", ["boss_frost", "way_gipfel"], "")
 	for s in [-1.0, 1.0]:
 		w.box(Vector3(-34 + s * 2.4, 7.6, 52), Vector3(0.5, 5.2, 0.5), "wood")
 		for k in 5:
@@ -456,8 +492,8 @@ static func _lost(w: World, id: String, pos: Vector3, yaw: float, outfit: Array,
 
 
 static func _vorstadt(w: World):
-	w.environment({"top": Color(0.09, 0.08, 0.1), "hor": Color(0.55, 0.32, 0.17), "amb": Color(0.46, 0.4, 0.37), "amb_e": 0.85, 
-		"sun": Color(1.0, 0.62, 0.36), "sun_e": 1.25, "sun_rot": Vector3(-0.42, 0.9, 0), "fog": Color(0.34, 0.22, 0.15), "fog_d": 0.01})
+	w.environment({"top": Color(0.09, 0.08, 0.1), "hor": Color(0.46, 0.34, 0.26), "amb": Color(0.48, 0.43, 0.41), "amb_e": 0.9, "sat": 0.85, 
+		"sun": Color(1.0, 0.62, 0.36), "sun_e": 1.25, "sun_rot": Vector3(-0.42, 0.9, 0), "fog": Color(0.29, 0.23, 0.19), "fog_d": 0.011})
 	w.kill_y = -18
 
 	w.floor_(-7, -8, 7, 8, 0, "cobble", 1.5)
@@ -637,7 +673,7 @@ static func _vorstadt(w: World):
 	for i in 14:
 		var s = -1.0 if i % 2 == 0 else 1.0
 		w.prop("spire_big" if i % 3 == 0 else "spire_small", Vector3(s * w.rf(105, 145), w.rf(-32, -22), w.rf(-10, 185)), w.rf(0, TAU), Vector3.ONE * w.rf(1.4, 2.4))
-	w.make_weather("ember")
+	w.make_weather("asche")
 
 
 # Hauptweg: Zugbrücke (Winde am Nordufer, erreichbar über die Dächer) und Glockentor (Winde im Marktviertel)
@@ -740,7 +776,7 @@ static func _vorstadt_east(w: World):
 	w.floor_(61, 20, 67, 106, -0.35, "gravel", 1.2)
 	w.water(61, 20.5, 67, 105.5, -0.08)
 	w.side(false, 44, 20, 106, [[95.0, 101.0]], 5.5, "brick_dark")
-	w.side(false, 84, 20, 106, [], 6.0, "brick_dark")
+	w.side(false, 84, 20, 106, [[58.0, 62.0]], 6.0, "brick_dark")
 	w.side(true, 20, 44, 84, [], 6.0, "brick_dark")
 	w.side(true, 106, 44, 84, [], 6.0, "brick_dark")
 	for z in [44.0, 78.0]:
@@ -998,7 +1034,7 @@ static func _mond_gardens(w: World):
 	w.floor_(13, 43, 18, 46, 0.0, "cobble_snow", 1.0)
 	for x in [12.6, 18.4]:
 		w.wall(Vector2(x, 43), Vector2(x, 46), 0, 3.0, "brick_blue", 0.6)
-	w.district(8, 4, 34, 43, {"n": [[13.0, 18.0]]}, 4.5, "brick_blue", "cobble_snow", 0.0, "rock_snow")
+	w.district(8, 4, 34, 43, {"n": [[13.0, 18.0]], "e": [[23.0, 27.0]]}, 4.5, "brick_blue", "cobble_snow", 0.0, "rock_snow")
 	for z in [10.0, 18.0, 26.0, 34.0]:
 		for x in [13.0, 29.0]:
 			w.prop("pillar_broken" if int(z + x) % 5 == 0 else "pillar", Vector3(x, 0, z), 0.0, Vector3(0.8, 0.8, 0.8), true)
@@ -1019,7 +1055,7 @@ static func _mond_gardens(w: World):
 	w.npc("tobias", Vector3(30, 0, 38), PI + 0.5)
 
 	# ---- Frostlabyrinth (Nordwest)
-	w.district(-60, 82, -24, 122, {"e": [[98.0, 118.0]]}, 4.5, "brick_blue", "snow", 0.0, "rock_snow")
+	w.district(-60, 82, -24, 122, {"e": [[98.0, 118.0]], "w": [[93.0, 97.0]]}, 4.5, "brick_blue", "snow", 0.0, "rock_snow")
 	w.floor_(-28, 104, -24, 110, 0.02, "cobble_snow", 0.5)
 	for k in [[-52, 90, -40, 90], [-34, 90, -24, 90], [-44, 98, -32, 98], [-52, 98, -52, 114], [-44, 106, -44, 122], [-36, 106, -36, 114], [-44, 106, -30, 106], [-60, 106, -56, 106]]:
 		w.wall(Vector2(k[0], k[1]), Vector2(k[2], k[3]), 0, 3.0, "brick_blue", 0.7)
@@ -1056,7 +1092,7 @@ static func _mond_gardens(w: World):
 
 
 static func _sturm(w: World):
-	w.environment({"top": Color(0.04, 0.05, 0.08), "hor": Color(0.24, 0.26, 0.32), "amb": Color(0.38, 0.4, 0.5), "amb_e": 0.9, 
+	w.environment({"top": Color(0.04, 0.05, 0.08), "hor": Color(0.27, 0.31, 0.38), "amb": Color(0.42, 0.47, 0.56), "amb_e": 1.25, "sat": 1.0, 
 		"sun": Color(0.75, 0.8, 0.95), "sun_e": 0.85, "sun_rot": Vector3(-0.8, 0.5, 0), "fog": Color(0.2, 0.22, 0.29), "fog_d": 0.012, "exposure": 1.1})
 	w.kill_y = -16
 	w.floor_(-7, -8, 7, 8, 0, "cobble_wet", 1.5)
@@ -1229,7 +1265,7 @@ static func _sturm_wings(w: World):
 	w.floor_(-12, -4, -7, 2, 0.0, "rock", 1.2)
 	w.balustrade(Vector3(-12, 0, -4), Vector3(-7, 0, -4))
 	w.balustrade(Vector3(-12, 0, 2), Vector3(-7, 0, 2))
-	w.district(-48, -8, -12, 40, {"e": [[-4.0, 2.0]]}, 5.0, "brick_dark", "cobble_wet", 0.0, "rock_dark")
+	w.district(-48, -8, -12, 40, {"e": [[-4.0, 2.0]], "w": [[30.0, 34.0]]}, 5.0, "brick_dark", "cobble_wet", 0.0, "rock_dark")
 	w.house(-48, 14, -39, 26, 6.0, 0, "brick_dark")
 	w.ruin(Vector3(-22, 0, 28), 11, 9)
 	w.prop("wreck_siege", Vector3(-30, 0, 8), 0.8, Vector3.ONE, true)
@@ -1237,7 +1273,7 @@ static func _sturm_wings(w: World):
 	w.prop("cart_burnt", Vector3(-19, 0, 12), 1.0, Vector3.ONE, true)
 	for p in [Vector3(-16, 0, -5), Vector3(-44, 0, -4), Vector3(-44, 0, 36), Vector3(-16, 0, 36), Vector3(-30, 0, 20)]:
 		w.brazier(p)
-	w.edge_dress(-48, -8, -12, 40, 0, 4.0, ["barrel_large", "crates_stacked", "box_large", "keg", "rubble_half"], [Rect2(-18, -6, 8, 10)])
+	w.edge_dress(-48, -8, -12, 40, 0, 4.0, ["barrel_large", "crates_stacked", "box_large", "keg", "rubble_half"], [Rect2(-18, -6, 8, 10), Rect2(-49, 28.5, 6, 7)])
 	w.litter(-47, -7, -13, 39, 0, 130, "stone")
 	w.litter(-47, -7, -13, 39, 0, 30, "wood")
 	for i in 8:
@@ -1252,7 +1288,7 @@ static func _sturm_wings(w: World):
 	w.floor_(-24, 62, -18, 68, 6.0, "cobble_wet", 1.0)
 	w.balustrade(Vector3(-24, 6, 62), Vector3(-18, 6, 62))
 	w.balustrade(Vector3(-24, 6, 68), Vector3(-18, 6, 68))
-	w.district(-70, 44, -24, 110, {"e": [[62.0, 68.0]]}, 6.0, "brick_dark", "cobble_wet", 6.0, "rock_dark")
+	w.district(-70, 44, -24, 110, {"e": [[62.0, 68.0]], "w": [[70.5, 74.5]]}, 6.0, "brick_dark", "cobble_wet", 6.0, "rock_dark")
 	# Waffenkammer und Schlafsaal
 	w.side(true, 66, -70, -50, [[-61.0, -57.0]], 4.5, "brick_dark", 6.0, 0.7)
 	w.side(false, -50, 44, 66, [[53.0, 57.0]], 4.5, "brick_dark", 6.0, 0.7)

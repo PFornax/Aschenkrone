@@ -2,6 +2,7 @@ extends Node
 
 
 const BONFIRES: = {
+	"r_fuss": ["riss", "Schwelle im Gewitter"], "r_ende": ["riss", "Auge des Sturms"], 
 	"hub_fire": ["hub", "Aschenhort"], 
 	"t_grab": ["friedhof", "Aufgebrochenes Grab"], "t_tor": ["friedhof", "Vor dem Riegeltor"], 
 	"v_tor": ["vorstadt", "Zerfallenes Tor"], "v_brucke": ["vorstadt", "Glockenplatz"], "v_glocke": ["vorstadt", "Verstummter Glockenhof"], 
@@ -83,6 +84,8 @@ func apply_quality():
 	if G.cfg.fullscreen:
 		scale *= clamp(float(resolution().x) / screen_size().x, 0.35, 1.0)
 	vp.scaling_3d_scale = scale
+	if world and world.env:
+		world.env.adjustment_brightness = float(G.cfg.brightness)
 	if DisplayServer.get_name() == "headless" or G.autotest:
 		return
 	var want = DisplayServer.WINDOW_MODE_FULLSCREEN if G.cfg.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
@@ -286,6 +289,10 @@ func enter_area(area: String, spawn: String):
 	player.god = true
 	_build_world(area)
 	G.S.area = area
+	G.set_flag("way_" + area)
+	if area == "hub" and G.flag("boss_koenig") and not G.flag("boss_geist"):
+		var where: = "Über dem Flüsterwald steht ein Gewitter, das nicht weiterzieht." if G.flag("boss_klinge") else "Über dem Flüsterwald zieht ein Gewitter auf. Die stille Klinge wartet noch."
+		get_tree().create_timer(5.0).timeout.connect(func(): hud.subtitle(where, 6.0))
 	world.respawn()
 	var sp = world.spawns.get(spawn, world.spawns.values()[0])
 	player.global_position = sp[0]
@@ -432,7 +439,7 @@ func player_died():
 	G.S.deaths += 1
 	var pos = safe_pos
 	if world.boss and is_instance_valid(world.boss) and world.boss.active:
-		pos = world.fog_exit
+		pos = world.arena_drop_spot(player.global_position)
 		world.boss.active = false
 	if G.S.runes > 0:
 		G.S.drop = {"area": G.S.area, "x": pos.x, "y": pos.y, "z": pos.z, "runes": G.S.runes}
@@ -766,6 +773,7 @@ func boss_defeated(b: Boss):
 	A.play("victory", 0, 1.0, 0.0)
 	var info = Boss.info(b.id)
 	G.set_flag(info.get("flag", "boss_" + b.id))
+	world.open_passages()
 	G.add_runes(int(info.get("runes", 5000)))
 	G.S.glut += int(info.get("glut", 3))
 	var reward: String = info.get("weapon", "")

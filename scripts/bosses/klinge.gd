@@ -7,7 +7,7 @@ var deflect_cd: = 0.0
 var streak: = 0
 
 func stats() -> Dictionary:
-	return {"hp": 2400.0, "poise": 110.0, "walk": 3.0, "run": 8.0, "aggr": 0.3, "scale": 0.94, "radius": 0.38, "height": 1.7, "female": false,
+	return {"hp": 2750.0, "poise": 110.0, "walk": 3.0, "run": 8.0, "aggr": 0.3, "scale": 0.94, "radius": 0.38, "height": 1.7, "female": false,
 		"outfit": ["chest_leather", "belt_leather", "skirt_long", "arm_upper_cloth", "sleeve_robe", "vambrace_dark", "glove_leather", "greave_leather", "boot_leather"],
 		"override": {"cloth": "black"}, "body": "leather_dark", "weapon": "", "run_an": "Sprint"}
 
@@ -31,6 +31,8 @@ func attacks(_b) -> Array:
 		q.call("DASH", 0.5, 150.0, {"tp": "side", "range": [2.0, 9.0], "cooldown": 6.0, "lunge": 3.5}),
 		# Feger: nicht parierbar
 		red(q.call("HC", 0.55, 230.0, {"arc": 180.0, "hold": 0.45, "hold_at": 0.3, "range": [0.0, 3.4], "cooldown": 9.0, "reach": 3.0})),
+		# Kreuzgang: drei Schnitte aus drei Richtungen, jeder mit eigenem Takt
+		combo([q.call("DASH", 0.45, 120.0, {"tp": "side", "lunge": 5.0}), q.call("DASH", 0.75, 120.0, {"tp": "back", "lunge": 5.0}), q.call("DASH", 0.4, 180.0, {"tp": "side", "lunge": 6.0})], 1.0).merged({"range": [3.0, 14.0], "cooldown": 9.0, "w": 1.6, "say": "Zähl mit."}, true),
 		cast("kunai", {"range": [4.0, 16.0], "cooldown": 6.0, "lunge": -4.0, "lunge_t": [0.1, 0.9], "wind": 1.5, "swing": 1.5, "rs": 1.6}, "FLIP"),
 		cast("airslash", {"range": [5.0, 24.0], "cooldown": 7.0, "wind": 0.7, "p": [1, 2], "snd": "knifeSlice2"}, "HB"),
 		red(m("POUND", 0.35, 260.0, 2.8, {"leap": 4.0, "arc": 180.0, "range": [4.0, 16.0], "cooldown": 9.0, "p": [2], "w": 1.6, "fxn": "cross"})),
@@ -38,6 +40,8 @@ func attacks(_b) -> Array:
 		# Tanz der Herbstblaetter
 		red(cast("dance", {"p": [2], "cooldown": 24.0, "w": 6.0, "hold": 3.9, "hold_at": 0.3, "wind": 0.35, "say": "Tausend Herbstblätter.", "snd": "drawKnife1", "range": [0.0, 20.0]})),
 		q.call("A", 0.55, 100.0, {"range": [0.0, 0.0], "counter": true}),
+		# Gewittertanz: er schwebt, ein Blitz trifft ihn, er gibt ihn nach unten weiter
+		red(cast("tempest", {"p": [2], "cooldown": 30.0, "w": 6.0, "hold": 4.0, "hold_at": 0.3, "wind": 0.3, "say": "Der Himmel zieht mit mir.", "snd": "thunder-1", "range": [0.0, 30.0], "ward": true})),
 	]
 
 func fx(b, a: Dictionary):
@@ -58,6 +62,8 @@ func fx(b, a: Dictionary):
 					var to = (b.ppos() - from).normalized()
 					Fx.burst(G.main.fx_root, from + Vector3(0, 1, 0), PALE, 30, 2.0, 0.1, 0.5, true, 0.0)
 					b.line(from, to, 8, 1.3, 0.9, 0.55, 0.04, 140.0, "slash"))
+		"tempest":
+			pass # laeuft ueber ward_start, solange er auflaedt
 		"dance":
 			# drei Sturmboeen aus Schnitten, dann der letzte Schnitt
 			for burst in 3:
@@ -78,6 +84,36 @@ func fx(b, a: Dictionary):
 				var c = b.ppos()
 				b.blink(c + b.player.forward() * 4.0, RED)
 				b.line(b.global_position, (c - b.global_position).normalized(), 7, 1.4, 1.2, 0.6, 0.02, 220.0, "slash"))
+
+const BOLT: = Color(0.7, 0.85, 1.0)
+
+func ward_start(b, node: Node3D):
+	var c: Vector3 = b.center()
+	b.blink(c, PALE)
+	b.lift_to(3.4, 0.8)
+	var l: = OmniLight3D.new()
+	l.light_color = BOLT
+	l.light_energy = 5.0
+	l.omni_range = 11.0
+	l.position.y = 4.4
+	node.add_child(l)
+	# Blitz aus dem Himmel in den Schwebenden, dann kleine Blitze in den Boden
+	for i in 5:
+		b.later(0.75 + i * 0.62, func():
+			if not b.guarded:
+				return
+			var body: Vector3 = b.global_position + Vector3(0, b.ward_lift + 1.1, 0)
+			Fx.bolt(G.main.fx_root, body + Vector3(randf_range(-2, 2), 30.0, randf_range(-2, 2)), body, BOLT)
+			Fx.burst(G.main.fx_root, body, BOLT, 60, 9.0, 0.07, 0.4)
+			A.at("thunder-1", body, 4, 1.1 + i * 0.06)
+			G.main.cam_rig.shake(0.25)
+			var targets: = [b.ppos(0.25)]
+			for k in 4:
+				var a: float = k * TAU / 4 + i * 0.6
+				targets.append(c + Vector3(cos(a), 0, sin(a)) * (3.0 + i * 1.9))
+			for t in targets:
+				b.strike_at(t, 1.5, 0.85, 175.0, "lightning")
+				Fx.bolt(G.main.fx_root, body, t + Vector3(0, 0.1, 0), Color(0.55, 0.7, 1.0)))
 
 # Abwehr wie im Schwertduell: Spielerangriff wird zurueckgeschlagen, dann Konter
 func intercept(b, from, inf: Dictionary) -> bool:

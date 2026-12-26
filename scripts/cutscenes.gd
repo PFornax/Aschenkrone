@@ -1111,9 +1111,16 @@ static func boss_death(b) -> Array:
 				c = "Du hast den Jungen gesehen. Am Ende. Hat er das Schwert weggelegt?"
 			lines = [["Ren", c], ["Ren", "Sag Sayo, sie muss nicht mehr auf mich warten."]]
 			last = [["Elsbeth", "Zwischen den Lampen wird es still. Jemand wird den Schrein wieder fegen müssen."]]
+		"geist":
+			lines = [["Ren", "Der Sturm lässt los."], ["Ren", "Geh hindurch. Oben wartet, was ich nicht halten konnte."]]
+			last = [["Elsbeth", "Der Blitz fährt zurück in den Himmel und lässt ihn offen stehen. Dahinter ist Land."]]
 		"zwillinge":
 			lines = [["Sternwächter", "Ist sie ... untergegangen?"], ["Sternwächter", "Schreib auf, Bruder: Abend."]]
 			last = [["Elsbeth", "Zwei Männer, die nicht wegsehen durften, schließen endlich die Augen."]]
+	if b.id == "klinge":
+		return _death_klinge(b, lines, last)
+	if b.id == "mutter":
+		return _death_mutter(b, lines, last)
 	var out = [
 		_bs(b, [0.7, 1.5, 0.75], [0.45, 1.25, 0.45], 0.35, 0.15, 3.6, {"fov": 48, "cues": [[0.6, _snd("impactSoft_heavy_001", 2, 0.5)]], "call": _snd("impactBell_heavy_001", 2, 0.4)}),
 		_bs(b, [0.35, 0.85, 0.42], [0.2, 0.75, 0.36], 0.12, 0.1, 5.0, {"fov": 40, "say": lines}),
@@ -1146,6 +1153,118 @@ static func boss_death(b) -> Array:
 		tw.tween_property(sh, "global_position", p0 + Vector3(0, b.height * 0.75, 0), 4.0)
 		tw.tween_property(sh, "rotation:y", 7.0, 6.0)}))
 	return out
+
+# Seraphine wird von den Haenden, die sie trugen, in die Gruft zurueckgeholt
+static func _death_mutter(b, lines: Array, last: Array) -> Array:
+	var p0: Vector3 = b.global_position
+	var toward: Vector3 = G.main.player.global_position - p0
+	toward.y = 0
+	toward = (toward.normalized() if toward.length() > 0.5 else Vector3(0, 0, -1))
+	var side: = toward.rotated(Vector3.UP, 0.6)
+	return [
+		{"a": p0 + side * 7.0 + Vector3(0, 2.6, 0), "b": p0 + side * 6.0 + Vector3(0, 2.2, 0), "la": p0 + Vector3(0, 0.8, 0), "lb": p0 + Vector3(0, 0.8, 0), "t": 5.0, "fov": 52, "say": lines},
+		{"a": p0 + side * 6.5 + Vector3(0, 3.6, 0), "b": p0 + side * 7.0 + Vector3(0, 4.2, 0), "la": p0 + Vector3(0, 1.0, 0), "lb": p0 + Vector3(0, 0.4, 0), "t": 6.0, "fov": 55, "call": func(): _drag_down(b, p0, toward)},
+		{"a": p0 + side * 4.5 + Vector3(0, 4.5, 0), "b": p0 + side * 3.5 + Vector3(0, 6.0, 0), "la": p0, "lb": p0, "t": 5.0, "fov": 50, "out": 1.0, "say": last},
+	]
+
+static func _drag_down(b, p0: Vector3, toward: Vector3):
+	var old: = StandardMaterial3D.new()
+	old.albedo_color = Color(0.42, 0.36, 0.28)
+	old.roughness = 0.8
+	old.emission_enabled = true
+	old.emission = Color(0.05, 0.14, 0.09)
+	var base_yaw: float = atan2(toward.x, toward.z)
+	for i in 4:
+		var ang: float = base_yaw + PI / 4.0 + i * PI / 2.0
+		var out: = Vector3(sin(ang), 0, cos(ang))
+		var hand: = Lib.prop("knochenhand", {"bone": old})
+		G.main.fx_root.add_child(hand)
+		hand.global_position = p0 + out * 2.1 + Vector3(0, -5.0, 0)
+		hand.scale = Vector3.ONE * 0.7
+		hand.rotation = Vector3(0, ang + PI, 0)
+		keys.append(hand)
+		var tw: = hand.create_tween()
+		tw.tween_interval(i * 0.25)
+		tw.tween_property(hand, "global_position", p0 + out * 1.9, 1.0).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(hand, "global_position", p0 + out * 0.5 + Vector3(0, 0.3, 0), 1.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_interval(1.2 - i * 0.25)
+		tw.tween_property(hand, "global_position", p0 + out * 0.3 + Vector3(0, -6.0, 0), 2.2).set_ease(Tween.EASE_IN)
+		Fx.burst(G.main.fx_root, p0 + out * 2.1 + Vector3(0, 0.2, 0), Color(0.55, 0.5, 0.45, 0.9), 40, 5.0, 0.14, 1.0, false, -9.0)
+	A.play("impactMining_000", 4, 0.5)
+	var sink: Tween = b.create_tween()
+	sink.tween_interval(3.2)
+	sink.tween_property(b, "global_position", p0 + Vector3(0, -6.0, 0), 2.2).set_ease(Tween.EASE_IN)
+	sink.tween_callback(func(): b.rig.visible = false)
+	# die gezaehlten Atemzuege steigen auf
+	var p: = Fx.particles(Color(0.55, 0.95, 0.7, 0.9), 220, 0.07, 6.0)
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 1.8
+	p.direction = Vector3.UP
+	p.spread = 20.0
+	p.initial_velocity_min = 0.2
+	p.initial_velocity_max = 0.9
+	p.gravity = Vector3(0, 0.7, 0)
+	G.main.fx_root.add_child(p)
+	p.global_position = p0 + Vector3(0, 0.5, 0)
+	keys.append(p)
+	p.create_tween().tween_property(p, "emitting", false, 0.01).set_delay(5.5)
+
+# Ren verweht: sein Koerper loest sich in weisse Funken auf, die in den Himmel steigen
+static func _death_klinge(b, lines: Array, last: Array) -> Array:
+	var p0: Vector3 = b.global_position
+	var sky: = func(eye_y: float, dist: float, look_y: float) -> Dictionary:
+		var a: Vector3 = G.main.player.global_position - p0
+		a.y = 0
+		a = (a.normalized() if a.length() > 0.5 else Vector3(0, 0, -1)).rotated(Vector3.UP, 0.7)
+		return {"a": p0 + a * dist + Vector3(0, eye_y, 0), "la": p0 + Vector3(0, look_y, 0)}
+	var low: Dictionary = sky.call(1.2, 3.4, 0.5)
+	var mid: Dictionary = sky.call(1.0, 5.5, 2.4)
+	var high: Dictionary = sky.call(0.6, 7.0, 9.0)
+	return [
+		{"a": low.a, "b": low.a.lerp(mid.a, 0.15), "la": low.la, "lb": low.la, "t": 5.0, "fov": 44, "say": lines},
+		{"a": low.a.lerp(mid.a, 0.15), "b": mid.a, "la": low.la, "lb": mid.la, "t": 5.0, "fov": 50, "call": func(): _dissolve(b, p0)},
+		{"a": mid.a, "b": high.a, "la": mid.la, "lb": high.la, "t": 5.5, "fov": 56, "out": 1.0, "say": last},
+	]
+
+static func _dissolve(b, p0: Vector3):
+	var m: = ShaderMaterial.new()
+	m.shader = load("res://assets/shaders/aufloesen.gdshader")
+	m.set_shader_parameter("base_y", p0.y - 0.1)
+	m.set_shader_parameter("top", 0.9)
+	for mi in b.rig.find_children("*", "MeshInstance3D", true, false):
+		mi.material_override = m
+	b.rig.set_trail(false)
+	for c in b.aura.get_children():
+		c.queue_free()
+	var tw: Tween = b.create_tween()
+	tw.tween_method(func(v): m.set_shader_parameter("progress", v), 0.0, 1.0, 5.5).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func(): b.rig.visible = false)
+	A.play("wind-1", 2, 1.3)
+	A.play("magic-1", -2, 0.5)
+	# Drei Funkenstroeme: kleine dichte, groessere Flocken und ein hoher Zug
+	for spec in [[520, 0.05, 6.0, 0.6, 1.3], [160, 0.12, 7.0, 0.3, 0.8], [90, 0.3, 8.0, 1.2, 1.9]]:
+		var p: = Fx.particles(Color(0.93, 0.96, 1.0, 0.95), spec[0], spec[1], spec[2])
+		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		p.emission_box_extents = Vector3(0.8, 0.25, 0.8)
+		p.direction = Vector3.UP
+		p.spread = 26.0
+		p.initial_velocity_min = 0.15
+		p.initial_velocity_max = spec[3]
+		p.gravity = Vector3(0.12, spec[4], 0.0)
+		G.main.fx_root.add_child(p)
+		p.global_position = p0 + Vector3(0, 0.3, 0)
+		keys.append(p)
+		p.create_tween().tween_property(p, "emitting", false, 0.01).set_delay(5.5)
+	var l: = OmniLight3D.new()
+	l.light_color = Color(0.9, 0.95, 1.0)
+	l.omni_range = 9.0
+	l.light_energy = 0.0
+	G.main.fx_root.add_child(l)
+	l.global_position = p0 + Vector3(0, 1.2, 0)
+	keys.append(l)
+	var lt: = l.create_tween()
+	lt.tween_property(l, "light_energy", 4.0, 2.5)
+	lt.tween_property(l, "light_energy", 0.0, 4.0)
 
 # ---------------------------------------------------------------- Todesstoss
 

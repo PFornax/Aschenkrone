@@ -37,6 +37,12 @@ var red_fx: Node3D = null
 # Trefferfeedback: kurzes Zurueckzucken, Funken und Blut
 var flinch_until: = 0
 var hit_tilt_tw: Tween = null
+# Zustaende durch Elementschaden (Brand, Frost, Ueberladung)
+var buildup: = {}
+var burn_t: = 0.0
+var burn_dps: = 0.0
+var chill_t: = 0.0
+var last_eff: = 1.0
 
 static func is_red(a: Dictionary) -> bool:
 	return a.get("red", false) or a.get("unblockable", false) or (not a.get("parry", true) and a.get("dmg", 0.0) > 0.0)
@@ -310,7 +316,7 @@ func _physics_process(delta):
 	if dead:
 		if st < 2.5:
 			physics_move(delta)
-		elif st > 7.0:
+		elif st > 7.0 and not is_in_group("boss"): # Bosse blendet erst die Todesszene aus
 			visible = false
 			set_physics_process(false)
 		return
@@ -324,7 +330,12 @@ func _physics_process(delta):
 			physics_move(delta)
 			return
 		flinch_until = 0
+	_tick_status(delta)
+	if dead:
+		return
 	_brain(delta, to, dist)
+	if chill_t > 0.0 and state != "attack":
+		move_vel *= 0.65
 	if red_fx and state != "attack":
 		_end_red()
 	if state != "attack" and rig.position.y != 0.0:
@@ -728,6 +739,11 @@ func receive_hit(from, dmg: float, poise_dmg: float, _parryable: bool, info: = {
 		alert()
 		if state == "lurk":
 			rise()
+	dmg = _typed(dmg, info)
+	if last_eff >= 1.12:
+		G.main.hud.effect(self, "Schwäche!", Color(1.0, 0.8, 0.35))
+	elif last_eff <= 0.8:
+		G.main.hud.effect(self, "Widerstand", Color(0.62, 0.65, 0.7))
 	if state == "fuse":
 		_apply_damage(dmg, from)
 		# Auch der toedliche Treffer bekommt die volle Trefferwirkung
@@ -768,7 +784,7 @@ func receive_hit(from, dmg: float, poise_dmg: float, _parryable: bool, info: = {
 		return
 	if state in ["parried", "crit"]:
 		return
-	poise -= poise_dmg
+	poise -= poise_dmg * (1.25 if last_eff > 1.12 else (0.8 if last_eff < 0.8 else 1.0))
 	poise_timer = 4.0
 	if poise <= 0:
 		if is_in_group("boss") or max_poise >= 90:
@@ -852,6 +868,69 @@ func _hit_react(from, dmg: float, poise_dmg: float, info: = {}, killed: bool = f
 	hit_tilt_tw = rig.create_tween()
 	hit_tilt_tw.tween_property(rig, "rotation:x", 0.0, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
+func res_table() -> Dictionary:
+	return d.get("res", Dmg.RES.get(type, {}))
+
+# Schadensart gegen Schwaechen und Resistenzen, dazu der Aufbau von Zustaenden
+func _typed(dmg: float, info: Dictionary) -> float:
+	last_eff = Dmg.factor(info, res_table())
+	if chill_t > 0.0:
+		dmg *= 1.12
+	var el: String = info.get("el", "")
+	var share: float = info.get("elp", 0.0)
+	if el != "" and share > 0.0:
+		var k: float = res_table().get(el, 1.0)
+		if k > 0.25:
+			buildup[el] = buildup.get(el, 0.0) + dmg * share * k
+			if buildup[el] >= 90.0 + max_hp * 0.07:
+				buildup[el] = 0.0
+				_status(el, k)
+	return dmg * last_eff
+
+func _status(el: String, k: float):
+	var at_body: = global_position + Vector3(0, height * 0.6, 0)
+	var big: bool = is_in_group("boss") or d.get("miniboss", false)
+	Fx.burst(G.main.fx_root, at_body, Dmg.color_of(el), 60, 5.0, 0.09, 0.8, true, 1.0)
+	match el:
+		"feuer":
+			burn_t = 4.0
+			burn_dps = max_hp * (0.008 if big else 0.045) * k
+			A.at("impactSoft_heavy_000", global_position, 2, 1.1)
+			G.main.hud.effect(self, "Brennt", Dmg.color_of(el))
+		"frost":
+			chill_t = 6.0
+			A.at("ice-1", global_position, 0, 1.2)
+			G.main.hud.effect(self, "Unterkühlt", Dmg.color_of(el))
+		"blitz":
+			A.at("thunder-1", global_position, -4, 1.6)
+			G.main.hud.effect(self, "Überladen", Dmg.color_of(el))
+			if not state in ["parried", "crit"]:
+				poise -= max_poise * (0.18 if big else 0.4)
+				poise_timer = 4.0
+		"seele":
+			player.mp = min(player.max_mp, player.mp + 14.0)
+			A.at("magic-1", global_position, -2, 1.5)
+			G.main.hud.effect(self, "Seele entrissen", Dmg.color_of(el))
+
+func _tick_status(delta: float):
+	chill_t -= delta
+	for k in buildup:
+		buildup[k] = max(0.0, buildup[k] - delta * (8.0 + max_hp * 0.004))
+	if burn_t <= 0.0:
+		return
+	var before: = int(burn_t * 2.0)
+	burn_t -= delta
+	if int(max(0.0, burn_t) * 2.0) != before:
+		Fx.burst(G.main.fx_root, global_position + Vector3(0, height * 0.6, 0), Dmg.color_of("feuer"), 10, 2.0, 0.07, 0.5, true, 2.0)
+		_apply_burn(burn_dps * 0.5)
+
+func _apply_burn(v: float):
+	hp -= v
+	last_hurt = 0.0
+	shown_dmg += v
+	if hp <= 0:
+		die()
+
 func _apply_damage(dmg: float, from):
 	hp -= dmg
 	last_hurt = 0.0
@@ -882,7 +961,14 @@ func die():
 	if fuse_light:
 		fuse_light.queue_free()
 		fuse_light = null
+	push = Vector3.ZERO
+	flinch_until = 0
+	if hit_tilt_tw and hit_tilt_tw.is_valid():
+		hit_tilt_tw.kill()
+	rig.rotation.x = 0.0
 	rig.restart(d.get("death_an", "Death01" if randf() < 0.5 else "Death02"), 0.08, 1.2)
+	if rig is Rig and not is_in_group("boss"):
+		rig.locked = true
 	collision_layer = 0
 	collision_mask = 1
 	_end_red()
