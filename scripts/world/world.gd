@@ -142,8 +142,9 @@ func moon(pos: Vector3, r: float, col: Color):
 	mi.position = pos
 
 func make_weather(kind: String):
-	weather = Node3D.new()
-	add_child(weather)
+	if weather == null:
+		weather = Node3D.new()
+		add_child(weather)
 	var p: CPUParticles3D
 	match kind:
 		"snow":
@@ -172,6 +173,21 @@ func make_weather(kind: String):
 			p.initial_velocity_min = 6
 			p.initial_velocity_max = 9
 			p.color_ramp = Fx._ramp("soft.png")
+		"asche", "glutasche", "sporen", "gold", "hof", "blaetter":
+			# Schwebeteilchen je Biom: [Farbe, Anzahl, Größe, Bild, Schwerkraft]
+			var d: Array = {
+				"asche": [Color(0.62, 0.56, 0.52, 0.55), 260, 0.035, "snow.png", Vector3(0.2, -0.18, 0.12)],
+				"glutasche": [Color(0.34, 0.24, 0.2, 0.7), 200, 0.04, "snow.png", Vector3(0.35, -0.1, 0.15)],
+				"sporen": [Color(0.62, 1.0, 0.72, 0.55), 180, 0.022, "soft.png", Vector3(0.02, 0.04, 0.02)],
+				"gold": [Color(1.0, 0.78, 0.36, 0.75), 160, 0.022, "flare.png", Vector3(0.3, 0.02, 0.1)],
+				"hof": [Color(1.0, 0.72, 0.34, 0.6), 110, 0.02, "soft.png", Vector3(0.05, 0.16, 0.03)],
+				"blaetter": [Color(0.3, 0.34, 0.2, 0.9), 90, 0.06, "leaf.png", Vector3(3.2, -0.5, 1.2)],
+			}[kind]
+			p = Fx.particles(d[0], d[1], d[2], 7.0, kind == "sporen" or kind == "gold" or kind == "hof", d[3])
+			p.gravity = d[4]
+			p.spread = 180
+			p.initial_velocity_min = 0.05
+			p.initial_velocity_max = 0.45
 		_:
 			p = Fx.particles(Color(1.0, 0.55, 0.2, 0.85), 200, 0.022, 7.0, true, "spark.png")
 			p.gravity = Vector3(0.25, 0.12, 0.1)
@@ -194,6 +210,7 @@ func _process(_d):
 
 
 func box(center: Vector3, size: Vector3, mat: String, rot: = Vector3.ZERO, collide: = true, visible_mesh: = true) -> Node3D:
+	mat = ground_name(mat)
 	var root: Node3D
 	if collide:
 		root = StaticBody3D.new()
@@ -215,6 +232,11 @@ func box(center: Vector3, size: Vector3, mat: String, rot: = Vector3.ZERO, colli
 	root.position = center
 	root.rotation = rot
 	return root
+
+
+# Gebiete ersetzen die Standardböden durch ihren eigenen (flora.gd)
+func ground_name(mat: String) -> String:
+	return Flora.AREA_GROUND.get(area, {}).get(mat, mat)
 
 
 func floor_(x0: float, z0: float, x1: float, z1: float, y: = 0.0, mat: = "cobble", thick: = 1.0):
@@ -340,7 +362,10 @@ func dungeon(n: String, pos: Vector3, yaw: = 0.0, s: = 0.75, collide: = 0.0) -> 
 	return m
 
 func nature(n: String, pos: Vector3, s: = 1.0, yaw: = -100.0, collide: = 0.0) -> Node3D:
-	var m = Lib.nature(n)
+	var rep = Flora.replacement(area, n, pos)
+	var m: Node3D = Lib.nature(n) if rep.is_empty() else Lib.prop(rep[0])
+	if not rep.is_empty():
+		s *= rep[1]
 	deco.add_child(m)
 	m.position = pos
 	m.rotation.y = rf(0, TAU) if yaw == -100.0 else yaw
@@ -739,7 +764,7 @@ func disc_floor(center: Vector3, r: float, mat: String, thick: = 1.0):
 	cm.height = thick
 	cm.radial_segments = 64
 	mi.mesh = cm
-	mi.material_override = Lib.world(mat)
+	mi.material_override = Lib.world(ground_name(mat))
 	sb.add_child(mi)
 	nav.add_child(sb)
 	sb.position = center - Vector3(0, thick / 2.0, 0)
@@ -875,7 +900,12 @@ func litter(x0: float, z0: float, x1: float, z1: float, y: float, count: int, ki
 				if i % 4 == 0:
 					prop("rock%d" % (i % 4), p - Vector3(0, 0.1, 0), rf(0, TAU), Vector3.ONE * rf(0.2, 0.5), false, {"stone": "rock_snow"})
 				else:
-					box(p, Vector3(rf(0.4, 1.4), rf(0.08, 0.18), rf(0.4, 1.2)), "snow", Vector3(0, rf(0, TAU), 0), false)
+					# zerfranste Wehe aus mehreren flachen, überlappenden Stücken
+					var yaw = rf(0, TAU)
+					for k in 3:
+						var off = Vector3(cos(yaw), 0, -sin(yaw)) * (k - 1) * rf(0.35, 0.6) + Vector3(rf(-0.2, 0.2), 0, rf(-0.2, 0.2))
+						var drift = plant("v_schnee%d" % (1 + (i + k) % 3), p + off - Vector3(0, 0.015 * k, 0), rf(0.4, 0.85), yaw + rf(-0.5, 0.5))
+						drift.scale *= Vector3(rf(1.0, 1.5), rf(0.2, 0.4), rf(0.6, 0.95))
 
 # Fässer, Kisten usw. entlang der Innenwände eines Rechtecks
 func edge_dress(x0: float, z0: float, x1: float, z1: float, y: float, step: = 4.0, kinds: = ["barrel_large", "crates_stacked", "box_large", "keg", "barrel_small_stack", "box_stacked", "rubble_half"], avoid: = []):
@@ -960,26 +990,43 @@ func statue_pair(n: String, c: Vector3, dx: float):
 	for s in [-1.0, 1.0]:
 		prop(n, c + Vector3(s * dx, 0, 0), -s * PI / 2, Vector3.ONE * 1.3, true)
 
-# Wasserfläche (nur optisch)
-func water(x0: float, z0: float, x1: float, z1: float, y: float, col: = Color(0.04, 0.07, 0.09)):
+# Wasserfläche (nur optisch). col = Tiefenfarbe des Gebiets, flow = Fließrichtung.
+func water(x0: float, z0: float, x1: float, z1: float, y: float, col: = Color(0.04, 0.07, 0.09), flow: = Vector2(0.06, 0.12)) -> MeshInstance3D:
 	var mi = MeshInstance3D.new()
 	var pm = PlaneMesh.new()
 	pm.size = Vector2(x1 - x0, z1 - z0)
+	pm.subdivide_width = clampi(int(pm.size.x / 3.0), 0, 40)
+	pm.subdivide_depth = clampi(int(pm.size.y / 3.0), 0, 60)
 	mi.mesh = pm
-	var m = StandardMaterial3D.new()
-	m.albedo_color = Color(col.r, col.g, col.b, 0.82)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.roughness = 0.06
-	m.metallic = 0.5
-	m.normal_enabled = true
-	m.normal_texture = Lib.tex("ice_nrm.jpg")
-	m.normal_scale = 0.35
-	m.uv1_triplanar = true
-	m.uv1_world_triplanar = true
-	m.uv1_scale = Vector3.ONE * 0.12
+	var m = ShaderMaterial.new()
+	m.shader = load("res://assets/shaders/water.gdshader")
+	m.set_shader_parameter("wave_nrm", Lib.tex("ice_nrm.jpg"))
+	m.set_shader_parameter("noise_tex", Lib.tex("noise.jpg"))
+	m.set_shader_parameter("deep", col)
+	m.set_shader_parameter("shallow", col.lightened(0.16))
+	m.set_shader_parameter("sky", env.fog_light_color.lightened(0.12) if env else Color(0.3, 0.3, 0.35))
+	m.set_shader_parameter("foam", Color(0.62, 0.64, 0.66) if env == null else env.ambient_light_color.lightened(0.25))
+	m.set_shader_parameter("flow", flow)
 	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	deco.add_child(mi)
 	mi.position = Vector3((x0 + x1) / 2.0, y, (z0 + z1) / 2.0)
+	return mi
+
+# Einzelne Pflanze oder Requisite aus world.glb, optional mit Stammkollision
+func plant(n: String, pos: Vector3, s: = 1.0, yaw: = -100.0, collide: = 0.0) -> MeshInstance3D:
+	var mi = Lib.prop(n)
+	deco.add_child(mi)
+	mi.position = pos
+	mi.rotation.y = fposmod(pos.x * 2.7 + pos.z * 1.9, TAU) if yaw == -100.0 else yaw
+	mi.scale = Vector3.ONE * s
+	if collide > 0:
+		cylinder_col(pos, collide, 3.0)
+	return mi
+
+# Bodenbewuchs eines Bioms (Satz aus Flora.SETS) über ein Rechteck verteilen
+func vegetation(set_name: String, x0: float, z0: float, x1: float, z1: float, y: float, count: int, avoid: = [], smin: = 0.75, smax: = 1.25, clump: = 4):
+	Flora.scatter(self, set_name, x0, z0, x1, z1, y, count, avoid, smin, smax, clump)
 
 # ---------------------------------------------------------------- Bossarenen
 
@@ -1060,18 +1107,13 @@ func _high(c: Vector3, size: Vector3, mat: String):
 	nav.remove_child(b)
 	add_child(b)
 
-# Riesiger Baumstamm mit Wurzeln
+# Urwaldriese mit Wurzeln, Moos und Krone (Modell: Radius 1, Höhe 10)
 func trunk(pos: Vector3, r: float, h: float, collide: = false):
-	var mi = MeshInstance3D.new()
-	mi.mesh = _trunk_mesh()
-	mi.material_override = _bark()
+	var mi = Lib.prop("v_wald_stamm%d" % (1 + absi(hash(Vector3i((pos * 3.0).round()))) % 3))
 	deco.add_child(mi)
-	mi.position = pos + Vector3(0, h / 2.0 - 0.3, 0)
-	mi.scale = Vector3(r, h, r)
-	mi.rotation = Vector3(rf(-0.03, 0.03), rf(0, TAU), rf(-0.03, 0.03))
-	for i in 3:
-		var a = i * TAU / 3.0 + rf(-0.5, 0.5)
-		root_(pos + Vector3(0, r * 1.4, 0), pos + Vector3(sin(a), 0, cos(a)) * r * rf(2.2, 3.2) - Vector3(0, 0.2, 0), r * 0.35)
+	mi.position = pos + Vector3(0, -0.2, 0)
+	mi.scale = Vector3(r, h / 10.0, r)
+	mi.rotation.y = rf(0, TAU)
 	if collide:
 		cylinder_col(pos, r * 1.05, 6.0)
 
@@ -1095,7 +1137,7 @@ func root_(a: Vector3, b: Vector3, r: float):
 func _root_piece(a: Vector3, b: Vector3, r: float):
 	var mi = MeshInstance3D.new()
 	mi.mesh = _trunk_mesh()
-	mi.material_override = _bark()
+	mi.material_override = Flora.mat("x_rinde_moos") if area == "wald" else _bark()
 	deco.add_child(mi)
 	var d = b - a
 	var y = d.normalized()
@@ -1444,6 +1486,9 @@ func optimize():
 		n.multimesh = mm
 		n.material_override = key[1]
 		n.cast_shadow = key[3]
+		var tall: float = mesh.get_aabb().size.y
+		if tall < 1.3:
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		deco.add_child(n)
 	# Ferne Lichter und Partikel ausblenden
 	for l in find_children("*", "OmniLight3D", true, false):
@@ -1656,7 +1701,7 @@ func drawbridge(id: String, hinge: Vector3, tip: Vector3, width: float, beyond: 
 		for i in 3:
 			var mi = MeshInstance3D.new()
 			mi.mesh = _trunk_mesh()
-			mi.material_override = _bark()
+			mi.material_override = Flora.mat("x_rinde_moos") if area == "wald" else _bark()
 			tilt.add_child(mi)
 			mi.position = Vector3((i - 1) * width * 0.3, -0.75 if i == 1 else -0.95, len_ / 2.0)
 			mi.rotation.x = PI / 2

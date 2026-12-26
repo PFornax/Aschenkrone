@@ -67,7 +67,7 @@ static func wald(w: World):
 	w.ramp(Vector3(0, -1.5, 61.2), Vector3(0, 0.0, 58.0), 150.0, "gravel")
 	w.water(-75, 59.4, 75, 66.0, -0.55, Color(0.04, 0.12, 0.11))
 	# Waldrand: Felsen und Riesenstämme
-	w.side(true, -10, -75, 75, [], 8.0, "rock_dark", 0.0, 2.0)
+	w.side(true, -10, -75, 75, [[-58.0, -54.0]], 8.0, "rock_dark", 0.0, 2.0)
 	w.side(false, -75, -10, 136, [], 9.0, "rock_dark", 0.0, 2.0)
 	w.side(false, 75, -10, 136, [], 9.0, "rock_dark", 0.0, 2.0)
 	w.side(true, 136, -75, -4.6, [], 9.0, "rock_dark", 0.0, 2.0)
@@ -78,7 +78,8 @@ static func wald(w: World):
 		w.trunk(Vector3(73.4 + w.rf(-0.6, 0.6), 0, -9 + 144 * t), w.rf(0.8, 1.6), w.rf(11, 19))
 		if i % 2 == 0:
 			var x = -73 + 146 * t
-			w.trunk(Vector3(x, 0, -8.6), w.rf(0.7, 1.3), w.rf(10, 17))
+			if x < -61 or x > -51:
+				w.trunk(Vector3(x, 0, -8.6), w.rf(0.7, 1.3), w.rf(10, 17))
 			if abs(x) > 8:
 				w.trunk(Vector3(x, 0, 134.6), w.rf(0.8, 1.4), w.rf(10, 18))
 	for i in 130:
@@ -86,7 +87,10 @@ static func wald(w: World):
 		var p = Vector3(s * w.rf(78, 100), 0, w.rf(-25, 190))
 		_tree(w, p + Vector3(0, w.rf(2, 6), 0), i, w.rf(2.0, 3.2), 0.0)
 	for i in 50:
-		_tree(w, Vector3(w.rf(-70, 70), 3.0, w.rf(-24, -13)), i, w.rf(1.8, 2.8), 0.0)
+		var p = Vector3(w.rf(-70, 70), 3.0, w.rf(-24, -13))
+		if p.x > -70 and p.x < -42:
+			p.x += 34.0   # Platz für die Grotte hinter dem Waldrand
+		_tree(w, p, i, w.rf(1.8, 2.8), 0.0)
 
 	# Start und Rand
 	w.portal(Vector3(0, 0, -7.0), 0.0, "Aschenhort", "hub", "start", [], "crypt_arch")
@@ -181,7 +185,7 @@ static func wald(w: World):
 		w.enemy(e[0], Vector3(e[1], 0.1, e[2]), w.rf(0, TAU))
 
 	# Bäume, Unterwuchs, Nebel
-	var avoid = [Rect2(-8, -10, 16, 20), Rect2(34, 20, 30, 30), Rect2(-58, 86, 24, 28), Rect2(34, 93, 36, 30), Rect2(-8, 112, 16, 24), Rect2(-75, 56, 150, 12), Rect2(-60, 30, 8, 8), Rect2(-41, 121, 6, 6), Rect2(-55, 46, 10, 32), Rect2(-6, 119, 12, 10), Rect2(-5, 50, 12, 24), Rect2(-51, 93, 8, 6), Rect2(57, 113, 7, 7)]
+	var avoid = [Rect2(-8, -10, 16, 20), Rect2(34, 20, 30, 30), Rect2(-58, 86, 24, 28), Rect2(34, 93, 36, 30), Rect2(-8, 112, 16, 24), Rect2(-75, 56, 150, 12), Rect2(-60, 30, 8, 8), Rect2(-41, 121, 6, 6), Rect2(-55, 46, 10, 32), Rect2(-6, 119, 12, 10), Rect2(-5, 50, 12, 24), Rect2(-51, 93, 8, 6), Rect2(57, 113, 7, 7), Rect2(54, 40, 16, 16), Rect2(-44, 66, 12, 10)]
 	for line in [path] + branches:
 		for k in line.size() - 1:
 			var a: Vector3 = line[k]
@@ -262,16 +266,19 @@ static func _rocks(w: World, x0: float, z0: float, x1: float, z1: float, y: floa
 		w.prop("rock%d" % (i % 4), p, w.rf(0, TAU), Vector3.ONE * w.rf(0.35, 0.8), false, {"stone": "rock_snow"})
 
 
-static func _terrace(w: World, x0: float, z0: float, x1: float, z1: float, y: float, gs: Array, gn: Array):
+static func _terrace(w: World, x0: float, z0: float, x1: float, z1: float, y: float, gs: Array, gn: Array, ge: Array = []):
 	w.floor_(x0, z0, x1, z1, y, "cobble_snow", 1.5)
 	w.box(Vector3((x0 + x1) / 2.0, y - 21.5, (z0 + z1) / 2.0), Vector3(x1 - x0 - 0.4, 40, z1 - z0 - 0.4), "rock_snow", Vector3.ZERO, false)
 	w.side(true, z0, x0, x1, gs, 2.2, "rock_snow", y, 1.0)
 	w.side(true, z1, x0, x1, gn, 2.2, "rock_snow", y, 1.0)
 	w.side(false, x0, z0, z1, [], 2.2, "rock_snow", y, 1.0)
-	w.side(false, x1, z0, z1, [], 2.2, "rock_snow", y, 1.0)
+	w.side(false, x1, z0, z1, ge, 2.2, "rock_snow", y, 1.0)
 	# höhere Sperre (nur Kollision), damit niemand über die Brüstung fällt
-	for x in [x0, x1]:
-		w.blocker(Vector3(x, y + 4.0, (z0 + z1) / 2.0), Vector3(1.0, 4.0, z1 - z0))
+	w.blocker(Vector3(x0, y + 4.0, (z0 + z1) / 2.0), Vector3(1.0, 4.0, z1 - z0))
+	var cur = z0
+	for g in ge + [[z1, z1]]:
+		w.blocker(Vector3(x1, y + 4.0, (cur + g[0]) / 2.0), Vector3(1.0, 4.0, g[0] - cur))
+		cur = g[1]
 	_rocks(w, x0, z0, x1, z1, y, int((x1 - x0 + z1 - z0) / 3.0))
 	w.litter(x0 + 1.5, z0 + 1.5, x1 - 1.5, z1 - 1.5, y, int((x1 - x0) * (z1 - z0) / 22.0), "snow")
 	for i in int((x1 - x0) / 7.0):
@@ -359,8 +366,8 @@ static func _gipfel_way(w: World):
 
 
 static func gipfel(w: World):
-	w.environment({"top": Color(0.1, 0.16, 0.34), "hor": Color(0.85, 0.52, 0.36), "amb": Color(0.6, 0.62, 0.8), "amb_e": 0.95,
-		"sun": Color(1.0, 0.72, 0.48), "sun_e": 1.45, "sun_rot": Vector3(-0.3, 2.5, 0), "fog": Color(0.55, 0.42, 0.42), "fog_d": 0.0035, "vol_d": 0.006, "sat": 0.9})
+	w.environment({"top": Color(0.1, 0.16, 0.34), "hor": Color(0.95, 0.6, 0.3), "amb": Color(0.66, 0.62, 0.72), "amb_e": 0.95,
+		"sun": Color(1.0, 0.7, 0.4), "sun_e": 1.6, "sun_rot": Vector3(-0.3, 2.5, 0), "fog": Color(0.62, 0.45, 0.34), "fog_d": 0.0035, "vol_d": 0.006, "sat": 1.05})
 	w.kill_y = -20
 	w.step_sound = "footstep_snow"
 	_clouds(w, Vector3(0, 0, 110))
@@ -405,7 +412,7 @@ static func gipfel(w: World):
 
 	# ---- Kloster
 	_flight(w, 19, 26, 72, 86, 6.0, 12.0)
-	_terrace(w, -46, 86, 46, 140, 12.0, [[19.0, 26.0]], [[-4.0, 4.0]])
+	_terrace(w, -46, 86, 46, 140, 12.0, [[19.0, 26.0]], [[-4.0, 4.0]], [[108.0, 112.0]])
 	w.bonfire("p_kloster", Vector3(16, 12, 92), "Kloster über den Wolken")
 	for h in [[-44, 100, -34, 116, 7.0], [-44, 122, -30, 134, 9.0], [32, 100, 44, 114, 6.5], [30, 122, 44, 136, 8.5]]:
 		w.house(h[0], h[1], h[2], h[3], h[4], 12.0, "brick")
@@ -425,7 +432,7 @@ static func gipfel(w: World):
 			w.hw("bench", Vector3(x, 12, 124 + i * 2.4), 0.0, 1.0, 0.7)
 	w.hw("shrine_candles", Vector3(12, 12, 137), PI, 1.3, 1.0)
 	w.dungeon("table_long_decorated_A", Vector3(-26, 12, 126), PI / 2, 0.7, 1.0)
-	w.edge_dress(-46, 86, 46, 140, 12, 4.5, ["barrel_large", "crates_stacked", "box_stacked", "trunk_medium_A"], [Rect2(16, 84, 14, 8), Rect2(-8, 132, 16, 10)])
+	w.edge_dress(-46, 86, 46, 140, 12, 4.5, ["barrel_large", "crates_stacked", "box_stacked", "trunk_medium_A"], [Rect2(16, 84, 14, 8), Rect2(-8, 132, 16, 10), Rect2(42, 105, 6, 10)])
 	_flags(w, Vector3(-18, 17, 100), Vector3(18, 17, 100))
 	_flags(w, Vector3(-18, 17, 130), Vector3(18, 17, 130))
 	for p in [Vector3(-4, 12, 90), Vector3(-40, 12, 92), Vector3(40, 12, 92), Vector3(-7, 12, 136), Vector3(7, 12, 136)]:

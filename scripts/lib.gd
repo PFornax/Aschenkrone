@@ -31,6 +31,9 @@ static func wmat(name: String, alb: String, nrm: String, scale: float, tint: Col
 	return m
 
 static func world(n: String) -> Material:
+	var g = Flora.ground(n)
+	if g:
+		return g
 	match n:
 		"cobble": return wmat("cobble", "cobble_alb.jpg", "cobble_nrm.jpg", 0.22, Color(0.78, 0.76, 0.74), 0.9, 0.0, 1.2)
 		"cobble_wet": return wmat("cobble_wet", "cobble_alb.jpg", "cobble_nrm.jpg", 0.22, Color(0.45, 0.47, 0.52), 0.35, 0.1, 1.4)
@@ -86,6 +89,8 @@ static func emat(key: String, col: Color, energy: float) -> StandardMaterial3D:
 	return m
 
 static func named(n: String) -> Material:
+	if n.begins_with("x_"):
+		return Flora.mat(n)
 	match n:
 		"steel": return umat("steel", "metal_alb.jpg", "metal_nrm.jpg", Color(0.66, 0.68, 0.72), 0.85, 0.42)
 		"darksteel": return umat("darksteel", "metal_alb.jpg", "metal_nrm.jpg", Color(0.27, 0.27, 0.29), 0.8, 0.45)
@@ -200,7 +205,7 @@ static func _load_props():
 	if not props.is_empty():
 		return
 	# weapons zuletzt: ersetzt die alten Waffen gleichen Namens
-	for f in ["props", "props2", "props3", "weapons"]:
+	for f in ["props", "props2", "props3", "world", "weapons"]:
 		var s = load("res://assets/models/%s.glb" % f).instantiate()
 		for c in s.find_children("*", "MeshInstance3D", true, false):
 			props["breaking_wheel" if String(c.name) == "breaking" else String(c.name)] = c.mesh

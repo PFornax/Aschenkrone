@@ -10,10 +10,12 @@ static func build(area: String) -> World:
 		"mond": _mond(w)
 		"sturm": _sturm(w)
 		"gruft": Areas2.gruft(w)
-		"felder": Areas2.felder(w)
+		"felder": Felder.build(w)
 		"wald": Areas3.wald(w)
 		"gipfel": Areas3.gipfel(w)
 	_notes(w, area)
+	Geheim.add(w)
+	Biome.decorate(w)
 	w.rails()
 	w.optimize()
 	return w
@@ -35,7 +37,7 @@ static func _notes(w: World, area: String):
 
 
 static func _hub(w: World):
-	w.environment({"top": Color(0.06, 0.07, 0.13), "hor": Color(0.5, 0.3, 0.2), "amb": Color(0.5, 0.44, 0.42), "amb_e": 0.9,
+	w.environment({"top": Color(0.06, 0.07, 0.13), "hor": Color(0.66, 0.42, 0.24), "amb": Color(0.54, 0.47, 0.42), "amb_e": 0.95, "sat": 1.05,
 		"sun": Color(1.0, 0.68, 0.45), "sun_e": 1.25, "sun_rot": Vector3(-0.42, 2.3, 0), "fog": Color(0.26, 0.18, 0.15), "fog_d": 0.004, "vol_d": 0.008})
 	w.kill_y = -20
 	# Boden: Platz und Viertel, Aussparungen für See (Südwest) und Gruftabstieg (Südost)
@@ -456,8 +458,8 @@ static func _lost(w: World, id: String, pos: Vector3, yaw: float, outfit: Array,
 
 
 static func _vorstadt(w: World):
-	w.environment({"top": Color(0.09, 0.08, 0.1), "hor": Color(0.55, 0.32, 0.17), "amb": Color(0.46, 0.4, 0.37), "amb_e": 0.85, 
-		"sun": Color(1.0, 0.62, 0.36), "sun_e": 1.25, "sun_rot": Vector3(-0.42, 0.9, 0), "fog": Color(0.34, 0.22, 0.15), "fog_d": 0.01})
+	w.environment({"top": Color(0.09, 0.08, 0.1), "hor": Color(0.46, 0.34, 0.26), "amb": Color(0.48, 0.43, 0.41), "amb_e": 0.9, "sat": 0.85, 
+		"sun": Color(1.0, 0.62, 0.36), "sun_e": 1.25, "sun_rot": Vector3(-0.42, 0.9, 0), "fog": Color(0.29, 0.23, 0.19), "fog_d": 0.011})
 	w.kill_y = -18
 
 	w.floor_(-7, -8, 7, 8, 0, "cobble", 1.5)
@@ -636,7 +638,7 @@ static func _vorstadt(w: World):
 	for i in 14:
 		var s = -1.0 if i % 2 == 0 else 1.0
 		w.prop("spire_big" if i % 3 == 0 else "spire_small", Vector3(s * w.rf(105, 145), w.rf(-32, -22), w.rf(-10, 185)), w.rf(0, TAU), Vector3.ONE * w.rf(1.4, 2.4))
-	w.make_weather("ember")
+	w.make_weather("asche")
 
 
 # Hauptweg: Zugbrücke (Winde am Nordufer, erreichbar über die Dächer) und Glockentor (Winde im Marktviertel)
@@ -739,7 +741,7 @@ static func _vorstadt_east(w: World):
 	w.floor_(61, 20, 67, 106, -0.35, "gravel", 1.2)
 	w.water(61, 20.5, 67, 105.5, -0.08)
 	w.side(false, 44, 20, 106, [[95.0, 101.0]], 5.5, "brick_dark")
-	w.side(false, 84, 20, 106, [], 6.0, "brick_dark")
+	w.side(false, 84, 20, 106, [[58.0, 62.0]], 6.0, "brick_dark")
 	w.side(true, 20, 44, 84, [], 6.0, "brick_dark")
 	w.side(true, 106, 44, 84, [], 6.0, "brick_dark")
 	for z in [44.0, 78.0]:
@@ -997,7 +999,7 @@ static func _mond_gardens(w: World):
 	w.floor_(13, 43, 18, 46, 0.0, "cobble_snow", 1.0)
 	for x in [12.6, 18.4]:
 		w.wall(Vector2(x, 43), Vector2(x, 46), 0, 3.0, "brick_blue", 0.6)
-	w.district(8, 4, 34, 43, {"n": [[13.0, 18.0]]}, 4.5, "brick_blue", "cobble_snow", 0.0, "rock_snow")
+	w.district(8, 4, 34, 43, {"n": [[13.0, 18.0]], "e": [[23.0, 27.0]]}, 4.5, "brick_blue", "cobble_snow", 0.0, "rock_snow")
 	for z in [10.0, 18.0, 26.0, 34.0]:
 		for x in [13.0, 29.0]:
 			w.prop("pillar_broken" if int(z + x) % 5 == 0 else "pillar", Vector3(x, 0, z), 0.0, Vector3(0.8, 0.8, 0.8), true)
@@ -1018,7 +1020,7 @@ static func _mond_gardens(w: World):
 	w.npc("tobias", Vector3(30, 0, 38), PI + 0.5)
 
 	# ---- Frostlabyrinth (Nordwest)
-	w.district(-60, 82, -24, 122, {"e": [[98.0, 118.0]]}, 4.5, "brick_blue", "snow", 0.0, "rock_snow")
+	w.district(-60, 82, -24, 122, {"e": [[98.0, 118.0]], "w": [[93.0, 97.0]]}, 4.5, "brick_blue", "snow", 0.0, "rock_snow")
 	w.floor_(-28, 104, -24, 110, 0.02, "cobble_snow", 0.5)
 	for k in [[-52, 90, -40, 90], [-34, 90, -24, 90], [-44, 98, -32, 98], [-52, 98, -52, 114], [-44, 106, -44, 122], [-36, 106, -36, 114], [-44, 106, -30, 106], [-60, 106, -56, 106]]:
 		w.wall(Vector2(k[0], k[1]), Vector2(k[2], k[3]), 0, 3.0, "brick_blue", 0.7)
@@ -1055,7 +1057,7 @@ static func _mond_gardens(w: World):
 
 
 static func _sturm(w: World):
-	w.environment({"top": Color(0.04, 0.05, 0.08), "hor": Color(0.24, 0.26, 0.32), "amb": Color(0.38, 0.4, 0.5), "amb_e": 0.9, 
+	w.environment({"top": Color(0.04, 0.05, 0.08), "hor": Color(0.27, 0.31, 0.38), "amb": Color(0.42, 0.47, 0.56), "amb_e": 1.25, "sat": 1.0, 
 		"sun": Color(0.75, 0.8, 0.95), "sun_e": 0.85, "sun_rot": Vector3(-0.8, 0.5, 0), "fog": Color(0.2, 0.22, 0.29), "fog_d": 0.012, "exposure": 1.1})
 	w.kill_y = -16
 	w.floor_(-7, -8, 7, 8, 0, "cobble_wet", 1.5)
@@ -1228,7 +1230,7 @@ static func _sturm_wings(w: World):
 	w.floor_(-12, -4, -7, 2, 0.0, "rock", 1.2)
 	w.balustrade(Vector3(-12, 0, -4), Vector3(-7, 0, -4))
 	w.balustrade(Vector3(-12, 0, 2), Vector3(-7, 0, 2))
-	w.district(-48, -8, -12, 40, {"e": [[-4.0, 2.0]]}, 5.0, "brick_dark", "cobble_wet", 0.0, "rock_dark")
+	w.district(-48, -8, -12, 40, {"e": [[-4.0, 2.0]], "w": [[30.0, 34.0]]}, 5.0, "brick_dark", "cobble_wet", 0.0, "rock_dark")
 	w.house(-48, 14, -39, 26, 6.0, 0, "brick_dark")
 	w.ruin(Vector3(-22, 0, 28), 11, 9)
 	w.prop("wreck_siege", Vector3(-30, 0, 8), 0.8, Vector3.ONE, true)
@@ -1236,7 +1238,7 @@ static func _sturm_wings(w: World):
 	w.prop("cart_burnt", Vector3(-19, 0, 12), 1.0, Vector3.ONE, true)
 	for p in [Vector3(-16, 0, -5), Vector3(-44, 0, -4), Vector3(-44, 0, 36), Vector3(-16, 0, 36), Vector3(-30, 0, 20)]:
 		w.brazier(p)
-	w.edge_dress(-48, -8, -12, 40, 0, 4.0, ["barrel_large", "crates_stacked", "box_large", "keg", "rubble_half"], [Rect2(-18, -6, 8, 10)])
+	w.edge_dress(-48, -8, -12, 40, 0, 4.0, ["barrel_large", "crates_stacked", "box_large", "keg", "rubble_half"], [Rect2(-18, -6, 8, 10), Rect2(-49, 28.5, 6, 7)])
 	w.litter(-47, -7, -13, 39, 0, 130, "stone")
 	w.litter(-47, -7, -13, 39, 0, 30, "wood")
 	for i in 8:
@@ -1251,7 +1253,7 @@ static func _sturm_wings(w: World):
 	w.floor_(-24, 62, -18, 68, 6.0, "cobble_wet", 1.0)
 	w.balustrade(Vector3(-24, 6, 62), Vector3(-18, 6, 62))
 	w.balustrade(Vector3(-24, 6, 68), Vector3(-18, 6, 68))
-	w.district(-70, 44, -24, 110, {"e": [[62.0, 68.0]]}, 6.0, "brick_dark", "cobble_wet", 6.0, "rock_dark")
+	w.district(-70, 44, -24, 110, {"e": [[62.0, 68.0]], "w": [[70.5, 74.5]]}, 6.0, "brick_dark", "cobble_wet", 6.0, "rock_dark")
 	# Waffenkammer und Schlafsaal
 	w.side(true, 66, -70, -50, [[-61.0, -57.0]], 4.5, "brick_dark", 6.0, 0.7)
 	w.side(false, -50, 44, 66, [[53.0, 57.0]], 4.5, "brick_dark", 6.0, 0.7)
