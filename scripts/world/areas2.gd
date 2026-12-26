@@ -270,7 +270,7 @@ static func _gruft_wings(w: World):
 	_candles(w, Vector3(20, 0, -6.5))
 	_bones(w, 12, -8, 34, 20, 26)
 	_corridor_x(w, 34, 38, 2)
-	_room(w, 38, -5, 52, 13, {"w": [[2, 6]]})
+	_room(w, 38, -5, 52, 13, {"w": [[2, 6]], "n": [[43, 47]]})
 	for i in 4:
 		w.prop("child_bed", Vector3(40.5 + i * 3.0, 0, 11), 0.0, Vector3.ONE, true)
 	w.dungeon("shelf_large", Vector3(51.2, 1.2, 0), -PI / 2, 0.65)
@@ -302,7 +302,7 @@ static func _gruft_wings(w: World):
 	# ---- Schädelhalle (Nordost)
 	_corridor_z(w, 68, 74, 38)
 	_corridor_x(w, 22, 28, 88)
-	_room(w, 28, 74, 58, 110, {"w": [[88, 92]], "s": [[38, 42]]})
+	_room(w, 28, 74, 58, 110, {"w": [[88, 92]], "s": [[38, 42]], "e": [[86, 90]]})
 	w.prop("altar_blood", Vector3(46, 0, 92), PI / 2, Vector3.ONE * 1.3, true)
 	_candles(w, Vector3(46, 1.8, 92), 2.0)
 	for i in 10:

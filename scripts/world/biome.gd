@@ -138,7 +138,7 @@ static func _sturm(w: World):
 	w.vegetation("sturm", -47, -7, -13, 39, 0.0, 90, [], 0.6, 1.0)
 	w.vegetation("sturm", -69, 45, -25, 109, 6.0, 110, [], 0.6, 1.0)
 	w.vegetation("sturm", -3, 8, 10, 27, 0.0, 30, [Rect2(-1.5, 6, 3, 18)])
-	_plants(w, [["v_sturm_kiefer1", -45, -5, 1.0], ["v_sturm_kiefer3", -46, 31, 0.9], ["v_sturm_kiefer2", -15, 38, 1.0], ["v_sturm_kiefer1", -34, 37, 0.8], ["v_sturm_latsche1", -14, 8, 1.0], ["v_sturm_latsche1", -42, 6, 1.3]], 0.3)
+	_plants(w, [["v_sturm_kiefer1", -45, -5, 1.0], ["v_sturm_kiefer3", -45, 9, 0.9], ["v_sturm_kiefer2", -15, 38, 1.0], ["v_sturm_kiefer1", -34, 37, 0.8], ["v_sturm_latsche1", -14, 8, 1.0], ["v_sturm_latsche1", -42, 6, 1.3]], 0.3)
 	_plants(w, [["v_sturm_kiefer3", -67, 68, 1.0], ["v_sturm_kiefer2", -28, 106, 1.1], ["v_sturm_kiefer1", -66, 93, 0.9], ["v_sturm_latsche1", -28, 46, 1.2], ["v_sturm_kiefer2", 21, 53, 1.0], ["v_sturm_latsche1", -15, 77, 1.1]], 0.3, 6.0)
 	_plants(w, [["v_sturm_kiefer1", 55, 99, 1.0], ["v_sturm_kiefer2", 89, 66, 1.1], ["v_sturm_kiefer3", 89, 104, 0.9], ["v_sturm_latsche1", 55, 66, 1.4], ["v_sturm_latsche1", 80, 54.5, 1.0]], 0.3, 12.0)
 	# Krüppelkiefern auf den Felsvorsprüngen draußen
@@ -151,7 +151,7 @@ static func _sturm(w: World):
 # ---------------------------------------------------------------- Flüsterwald: Moos, Farn, leuchtende Pilze
 
 static func _wald(w: World):
-	var avoid = [Rect2(-75, 56.5, 150, 11), Rect2(34, 20, 30, 30), Rect2(-54, 92, 16, 18), Rect2(-6, -9, 12, 12)]
+	var avoid = [Rect2(-75, 56.5, 150, 11), Rect2(34, 20, 30, 30), Rect2(-54, 92, 16, 18), Rect2(-6, -9, 12, 12), Rect2(59, 45, 6, 6), Rect2(-40, 68, 4, 4)]
 	for line in [[[0, -4], [-2, 16], [6, 34], [0, 55]], [[0, 70], [-10, 82], [-6, 100], [2, 112], [0, 134]], [[6, 34], [24, 34], [40, 38]], [[-10, 82], [-30, 88], [-44, 98]], [[2, 112], [24, 108], [46, 108]], [[-2, 16], [-28, 22], [-50, 34]]]:
 		for k in line.size() - 1:
 			var a = Vector2(line[k][0], line[k][1])

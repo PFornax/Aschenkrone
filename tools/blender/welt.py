@@ -482,7 +482,7 @@ def mauer(m, a, b, h_fn, t, mat="x_mauer", seg=0.55, R=None):
         h = h_fn(u)
         if h <= 0.05:
             continue
-        m.box(a + d * (u * L) + v(0, h / 2 - 0.05, 0), (L / n + 0.01, h, t), mat, M, 0.45)
+        m.box(a + d * (u * L) + v(0, h / 2 - 0.05, 0), (L / n + 0.01, h, t), mat, M, 0.45, lie=True)
         if R is not None and R.random() < 0.6:
             m.box(a + d * (u * L) + v(0, h - 0.02, 0), (L / n * R.uniform(0.5, 0.9), R.uniform(0.08, 0.2), t * 0.9), mat, M, 0.45)
 
@@ -623,7 +623,7 @@ def muehle():
             M = euler(0, a, 0)
             t = 0.42
             out = R.uniform(-0.025, 0.035)
-            m.box(around(a) * (r - t / 2 + out) + v(0, y, 0), (w * R.uniform(0.94, 1.02), MH / rows * 1.02, t), "x_stein" if j < 2 else "x_putz" if (R.random() < 0.62 and j > 4) else "x_mauer", M, 0.35, col=(0, R.uniform(0.75, 1.08), 0))
+            m.box(around(a) * (r - t / 2 + out) + v(0, y, 0), (w * R.uniform(0.94, 1.02), MH / rows * 1.02, t), "x_stein" if j < 2 else "x_putz" if (R.random() < 0.62 and j > 4) else "x_mauer", M, 0.35, col=(0, R.uniform(0.75, 1.08), 0), lie=True)
     # Innenwand (glatt, Blick nach innen)
     def inner(u, t):
         a = DOOR_A + door_half + u * (TAU - 2 * door_half)

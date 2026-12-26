@@ -126,7 +126,7 @@ class Netz:
                     f = (m, a, b) if s > 0 else (m, b, a)
                     self.face(f, [(0.5, 0.5), (0.4, 0.4), (0.6, 0.4)], mat)
 
-    def box(self, c, size, mat, R=None, uv=0.5, col=(0, 1, 0), taper=1.0):
+    def box(self, c, size, mat, R=None, uv=0.5, col=(0, 1, 0), taper=1.0, lie=False):
         """Quader mit passend skalierten UVs. taper verjüngt die Oberseite."""
         c = np.asarray(c, float)
         h = np.asarray(size, float) / 2
@@ -145,7 +145,10 @@ class Netz:
                     ids.append(self.vert(c + R @ p, R @ n, col))
                     # Maserung entlang der längsten Kante
                     la, lb = p[a], p[b]
-                    if h[b] >= h[a]:
+                    if lie:
+                        # Mauerwerk: Schichten immer waagerecht
+                        uvs.append((lb * uv + o, la * uv + o) if a == 1 else (la * uv + o, lb * uv + o))
+                    elif h[b] >= h[a]:
                         uvs.append((lb * uv + o, la * uv + o))
                     else:
                         uvs.append((la * uv + o, lb * uv + o))
