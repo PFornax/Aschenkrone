@@ -18,6 +18,9 @@ Soundeffekte (bearbeitet: tiefer gestimmt, gefiltert, mit Hall):
   CC0 aus github.com/zuujis-cc0: "150 combat sound effects" (u. a. Kenney, lentikula "Basic Spell Impacts"),
     "Monster Snarls", "Big Scary Troll Sounds", "Hungry Ghoul" (OpenGameArt)
   Einige Umgebungs- und Nebengeräusche: npm-Paket "game-sound-effects"
+  Treffer-Sounds impactFlesh_000/001: qubodup, "Meat Slime Hit Layer 2" und "Meat Slime Hit Layer 3"
+    (freesound.org/s/877026, freesound.org/s/877027, CC0), tiefer gestimmt, Hoehen gefiltert und
+    gemixt mit tiefem Wucht-Anteil aus impactPunch_medium/impactPunch_heavy
 
 Musik (aus der als CC0 bezeichneten Sammlung github.com/zuujis-cc0, ursprünglich OpenGameArt.org):
   Titel / Ende / Aldric Phase 2: "Fantasy Choir" (3 Stücke)

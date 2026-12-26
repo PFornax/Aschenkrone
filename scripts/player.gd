@@ -486,7 +486,8 @@ func _deflect(from, poise_dmg: float, info: Dictionary, dir: Vector3):
 	push = - dir * min(5.0, 1.5 + poise_dmg * 0.04)
 	stamina = min(max_stamina, stamina + 10.0)
 	iframes = 0.07
-	cam.shake(0.22)
+	HitFx.screenshake(0.32, -dir)
+	HitFx.impact_sparks(G.main.fx_root, spot, -dir, Color(1.0, 0.9, 0.5), 30, 7.0, true)
 
 	rig.restart("Sword_Block", 0.0, 1.4)
 	rig.ap.seek(0.09, true)
@@ -807,9 +808,9 @@ func on_attack_fx(a: Dictionary):
 		var e = a.victim
 		if is_instance_valid(e) and not e.dead:
 			e.receive_critical(self, a.cdmg)
-			A.at("impactPunch_heavy_000", e.global_position, 4, 0.8)
+			A.at(A.rnd("impactFlesh", 2), e.global_position, 3, 0.9, 0.06)
+			A.at("impactPunch_heavy_000", e.global_position, 2, 0.8)
 			A.at("impactMetal_heavy_001", e.global_position, 0, 0.7)
-			cam.shake(0.35)
 	elif a.has("wave"):
 		Fx.shockwave(G.main.fx_root, global_position + forward() * 1.2, a.wave, a.wave_dmg, self, a.get("wave_col", Color(1.0, 0.7, 0.3)), 14.0, {"el": a.get("el", ""), "elp": a.get("elp", 0.0)})
 		A.at("impactMining_000", global_position, 4, 0.6)
@@ -1033,10 +1034,22 @@ func receive_hit(from, dmg: float, poise_dmg: float, parryable: bool, info: = {}
 		return
 	damage_raw(dmg * (1.0 - G.defense()))
 	Fx.blood(G.main.fx_root, global_position + Vector3(0, 1.1, 0), - dir)
-	A.at(A.rnd("impactPunch_heavy", 2), global_position, 2)
+	A.at(A.rnd("impactFlesh", 2), global_position, 2, 0.92, 0.06)
+	A.at(A.rnd("impactPunch_heavy", 2), global_position, 1)
 	A.at(A.rnd1("hurt", 3), global_position, -2)
 	A.at(A.rnd("impactPlate_medium", 1), global_position, -6, 0.8)
-	cam.shake(clamp(dmg / 400.0, 0.12, 0.5))
+	# Gerichtete Funken und weicher Kamera-Stoss
+	var hit_dir = Vector3.ZERO
+	if from and is_instance_valid(from):
+		hit_dir = global_position - from.global_position
+		hit_dir.y = 0
+		if hit_dir.length() > 0.05:
+			hit_dir = hit_dir.normalized()
+		else:
+			hit_dir = - forward()
+	var hp = global_position + Vector3(0, 1.1, 0)
+	HitFx.impact_sparks(G.main.fx_root, hp, hit_dir, Color(1.0, 0.78, 0.42), 16, 5.0)
+	HitFx.screenshake(clamp(dmg / 400.0, 0.1, 0.42), hit_dir)
 	G.main.hud.hurt()
 	if info.get("frost", false):
 		slow = 2.5
@@ -1048,28 +1061,18 @@ func receive_hit(from, dmg: float, poise_dmg: float, parryable: bool, info: = {}
 	poise -= poise_dmg
 	poise_timer = 4.0
 	push = - dir * min(9.0, poise_dmg * 0.11)
-	var anim_hit: = false
 	if poise_dmg >= 55.0 and poise <= 0:
 		poise = max_poise
 		set_state("down")
 		rig.restart("Hit_Knockback", 0.05, 0.6)
-		anim_hit = true
 		iframes = 0.9
 	elif poise <= 0:
 		poise = max_poise
 		set_state("hit")
 		rig.restart("Hit_Chest", 0.04, 0.8)
-		anim_hit = true
 	elif G.ARMORS[G.S.armor].poise < 30 or state in ["drink", "cast", "idle", "move", "block", "knife"]:
 		set_state("hit")
 		rig.restart("Hit_Chest", 0.04, 0.9)
-		anim_hit = true
-	# Freeze mitten in der Trefferanimation: Pose der Animation anspringen und dort kurz halten
-	if anim_hit:
-		rig.ap.seek(0.1, true)
-		if G.main and not G.main.busy and not G.main.cine.running and not G.main.menus.open:
-			var heavy_hit: bool = info.get("unblockable", false) or poise_dmg >= 55.0 or dmg >= 45.0
-			G.main.hitstop(0.085 if heavy_hit else 0.05)
 	iframes = max(iframes, 0.25)
 
 func damage_raw(v: float):

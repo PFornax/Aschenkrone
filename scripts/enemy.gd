@@ -702,6 +702,7 @@ func break_posture():
 	A.at("impactGlass_heavy_000", global_position, -4, 0.8)
 	Fx.burst(G.main.fx_root, global_position + Vector3(0, height * 0.6, 0), Color(1.0, 0.2, 0.05), 50, 5.0, 0.07, 0.6)
 	G.main.hud.subtitle("Haltung gebrochen!", 1.2)
+	HitFx.screenshake(0.6, -forward())
 
 
 func tick_poise(delta: float):
@@ -717,6 +718,19 @@ func receive_critical(from, dmg: float):
 	if not dead:
 		set_state("crit")
 		rig.restart(d.get("hit_an", "Hit_Knockback"), 0.05, 0.6)
+	var hit_dir = Vector3.ZERO
+	if from and is_instance_valid(from):
+		hit_dir = global_position - from.global_position
+		hit_dir.y = 0
+		if hit_dir.length() > 0.05:
+			hit_dir = hit_dir.normalized()
+		else:
+			hit_dir = - forward()
+	HitFx.screenshake(0.7, hit_dir)
+	HitFx.impact_sparks(G.main.fx_root, global_position + Vector3(0, height * 0.6, 0), hit_dir, Color(1.0, 0.4, 0.05), 40, 9.0, true)
+	# Auch der toedliche Krit bekommt den Abschluss-Effekt
+	if dead:
+		HitFx.finisher(G.main.fx_root, global_position + Vector3(0, height * 0.6, 0), hit_dir, Color(1.0, 0.5, 0.15))
 
 func receive_hit(from, dmg: float, poise_dmg: float, _parryable: bool, info: = {}):
 	if dead:
@@ -732,8 +746,9 @@ func receive_hit(from, dmg: float, poise_dmg: float, _parryable: bool, info: = {
 		G.main.hud.effect(self, "Widerstand", Color(0.62, 0.65, 0.7))
 	if state == "fuse":
 		_apply_damage(dmg, from)
-		if not dead:
-			_hit_react(from, dmg, poise_dmg, info)
+		# Auch der toedliche Treffer bekommt die volle Trefferwirkung
+		_hit_react(from, dmg, poise_dmg, info, dead)
+		_impact_sound(dead)
 		return
 	var front = from != null and is_instance_valid(from) and forward().dot((from.global_position - global_position).normalized()) > 0.2
 	if state == "guard" and front:
@@ -761,10 +776,12 @@ func receive_hit(from, dmg: float, poise_dmg: float, _parryable: bool, info: = {
 				guard_t = randf_range(0.8, 1.5)
 			return
 	_apply_damage(dmg, from)
-	if dead:
+	var killed = dead
+	# Auch der toedliche Treffer bekommt die volle Trefferwirkung
+	_hit_react(from, dmg, poise_dmg, info, killed)
+	_impact_sound(killed)
+	if killed:
 		return
-	_hit_react(from, dmg, poise_dmg, info)
-	A.at(A.rnd("impactPunch_medium", 2), global_position, 3)
 	if state in ["parried", "crit"]:
 		return
 	poise -= poise_dmg * (1.25 if last_eff > 1.12 else (0.8 if last_eff < 0.8 else 1.0))
@@ -786,9 +803,24 @@ func receive_hit(from, dmg: float, poise_dmg: float, _parryable: bool, info: = {
 		set_state("evade")
 		rig.restart("Jog_Bwd", 0.05, 2.0)
 
-# Sichtbare Trefferwirkung: Funken, kraeftige Blutfontaine, leichter Rueckstoss, Zurueckzucken.
-func _hit_react(from, dmg: float, poise_dmg: float, info: = {}):
-	if dead or rig == null:
+# Treffersound: fleischiger Schnitt plus Wucht-Anteil (Stein- und Geistergegner nur Wucht).
+# killed = toedlicher Treffer: tieferer, schwererer Abschluss-Sound.
+func _impact_sound(killed: bool = false):
+	if not d.get("ghost", false) and d.get("body", "") != "stone_dark":
+		A.at(A.rnd("impactFlesh", 2), global_position, 1, 0.85 if killed else 1.0, 0.06)
+		A.at(A.rnd("impactPunch_medium", 2), global_position, -2, 1.0)
+		if killed:
+			A.at(A.rnd("impactPunch_heavy", 2), global_position, 2, 0.7, 0.04)
+			A.at("impactSoft_heavy_000", global_position, 1, 0.8, 0.04)
+	else:
+		A.at(A.rnd("impactPunch_medium", 2), global_position, 3)
+		if killed:
+			A.at(A.rnd("impactPunch_heavy", 2), global_position, 3, 0.7, 0.04)
+
+# Sichtbare Trefferwirkung: gerichtete Funken, Blut, Rueckstoss, Zurueckzucken.
+# killed = toedlicher Treffer: volle Wirkung plus Abschluss-Effekt, ohne die Todesanimation zu stoeren.
+func _hit_react(from, dmg: float, poise_dmg: float, info: = {}, killed: bool = false):
+	if rig == null or (dead and not killed):
 		return
 	var dir = Vector3.ZERO
 	if from and is_instance_valid(from):
@@ -800,20 +832,34 @@ func _hit_react(from, dmg: float, poise_dmg: float, info: = {}):
 			dir = - forward()
 	var boss: bool = is_in_group("boss")
 	var k: float = 0.3 if boss else 1.0
-	# Rueckstoss wegschieben
-	if dir != Vector3.ZERO:
+	# Rueckstoss wegschieben (nicht mehr noetig, wenn der Gegner faellt)
+	if not killed and dir != Vector3.ZERO:
 		push += dir * clampf(2.4 + dmg * 0.045, 2.4, 6.5) * k
-	# Funkenschlag am Einschlagpunkt
 	var hit_pos = global_position + Vector3(0, height * 0.62, 0) - dir * radius * 0.8
-	Fx.burst(G.main.fx_root, hit_pos, Color(1.0, 0.76, 0.42), 16, 4.5, 0.05, 0.32, true, -3.5)
 	var heavy: bool = poise_dmg >= 35.0 or info.get("kind", "") == "heavy" or dmg >= 55.0
+	# HitFx-Paket: Funken, Impact-Blitz, Lichtimpuls, gerichteter Kamera-Stoss
+	HitFx.hit_package(self, hit_pos, dir, dmg, poise_dmg, from, info)
+	# Toedlicher Treffer: eigener Abschluss-Effekt, damit man den letzten Schlag spuert
+	if killed:
+		var fin_col = Color(1.0, 0.82, 0.5)
+		if d.get("body", "") == "stone_dark":
+			fin_col = Color(0.78, 0.72, 0.62)
+		elif d.get("ghost", false):
+			fin_col = Color(0.65, 0.85, 1.0)
+		HitFx.finisher(G.main.fx_root, hit_pos, dir, fin_col)
 	# Zusaetzlicher Blutschwall in Schlagrichtung (Stein- und Geistergegner bluten nicht)
 	if not d.get("ghost", false) and d.get("body", "") != "stone_dark":
-		Fx.blood_burst(G.main.fx_root, hit_pos, dir if dir != Vector3.ZERO else forward(), 26 if heavy else 18, 1.15 if heavy else 0.9)
+		var bdir = dir if dir != Vector3.ZERO else forward()
+		if killed:
+			Fx.blood_burst(G.main.fx_root, hit_pos, bdir, 38, 1.4)
+		else:
+			Fx.blood_burst(G.main.fx_root, hit_pos, bdir, 26 if heavy else 18, 1.15 if heavy else 0.9)
+	if killed:
+		return
 	if not boss and rig is Rig and state in ["chase", "strafe", "idle", "return"]:
 		flinch_until = Time.get_ticks_msec() + int(clampf(0.17 + dmg * 0.004, 0.17, 0.34) * 1000.0)
 		rig.restart(d.get("hit_an", "Hit_Chest"), 0.05, 1.8)
-		# Schon die Trefferpose zeigen, damit der Freeze in der Animation liegt
+		# Schon die Trefferpose zeigen, damit der Treffer sofort sichtbar wird
 		rig.ap.seek(0.09, true)
 	# Kurzes Zurueckkippen des Oberkoerpers
 	if hit_tilt_tw and hit_tilt_tw.is_valid():
