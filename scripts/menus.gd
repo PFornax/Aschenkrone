@@ -740,6 +740,23 @@ func _detail(box: VBoxContainer, tab: String, id: String):
 			var f = func(x): return str(x) if x is int else "%.2f" % x
 			for cell in [_label(g, r[0], 18), _label(g, f.call(r[1]), 18, Color(0.7, 0.7, 0.7)), _label(g, f.call(r[2]), 18, col), _label(g, "▲" if diff > 0.001 else ("▼" if diff < -0.001 else ""), 16, col)]:
 				cell.autowrap_mode = TextServer.AUTOWRAP_OFF
+	if tab == "weapon":
+		var grades: = []
+		for st in [["str", "Stärke"], ["dex", "Geschick"], ["int", "Weisheit"]]:
+			if it.get(st[0], 0.0) > 0.0:
+				grades.append("%s %s" % [st[1], G.scaling_grade(it[st[0]])])
+		_label(box, "Skalierung: " + "  ·  ".join(grades), 17, Color(0.85, 0.8, 0.6))
+		_label(box, "Schaden: " + Dmg.label(it), 17, Color(0.85, 0.8, 0.6))
+		var art: = Arts.of(id)
+		if not art.is_empty():
+			_label(box, "Waffenkunst [T]: %s  (%d Mana)\n%s" % [art.name, art.mp, art.desc], 17, Color(0.7, 0.85, 1.0))
+	elif tab == "armor":
+		var parts: = []
+		for k in it.get("res", {}):
+			var v: int = int(round((1.0 - it.res[k]) * 100.0))
+			parts.append("%s %s%d %%" % [Dmg.name_of(k), "+" if v > 0 else "", v])
+		if not parts.is_empty():
+			_label(box, "Schutz je Art: " + ", ".join(parts), 16, Color(0.85, 0.8, 0.6))
 	var hint: = ""
 	if tab == "item":
 		hint = "Anzahl: %d\nKlick legt den Gegenstand auf die Schnelltaste [V]. [B] wechselt." % Items.count(id)
@@ -924,7 +941,7 @@ func pause():
 	show_list("Pause", entries, func(): close(), "Spielzeit %d:%02d · Tode: %d" % [int(G.S.time) / 60, int(G.S.time) % 60, G.S.deaths], 0.5, true, 0.55, 420)
 
 func controls(back: Callable, p: = false):
-	var lines = ["WASD / Pfeile  –  Bewegen", "Maus  –  Kamera", "Shift  –  Sprinten", "Leertaste  –  Ausweichrolle (ohne Richtung: Rückschritt)", "Leertaste im Sprint  –  kurzer Sprung nach vorn", "Linke Maustaste  –  leichter Angriff (Kombo)", "Rechte Maustaste  –  PARIEREN im Moment des Treffers, halten = Blocken", "Parieren füllt die Haltung des Gegners. Voll: Linksklick = Todesstoß", "Q / Daumentaste  –  schwerer Angriff (halten lädt)", "Mittlere Maustaste / Tab  –  Anvisieren", "Mausrad  –  Ziel wechseln", "R  –  Flasche trinken      G  –  Flasche wechseln", "F  –  Waffenkunst / Zauber", "X  –  Wurfmesser      E  –  Benutzen / Sprechen", "V  –  Gegenstand benutzen      B  –  Gegenstand wechseln", "I  –  Inventar      J  –  Aufgaben"]
+	var lines = ["WASD / Pfeile  –  Bewegen", "Maus  –  Kamera", "Shift  –  Sprinten", "Leertaste  –  Ausweichrolle (ohne Richtung: Rückschritt)", "Leertaste im Sprint  –  kurzer Sprung nach vorn", "Linke Maustaste  –  leichter Angriff (Kombo)", "Rechte Maustaste  –  PARIEREN im Moment des Treffers, halten = Blocken", "Parieren füllt die Haltung des Gegners. Voll: Linksklick = Todesstoß", "Q / Daumentaste  –  schwerer Angriff (halten lädt)", "Mittlere Maustaste / Tab  –  Anvisieren", "Mausrad  –  Ziel wechseln", "R  –  Flasche trinken      G  –  Flasche wechseln", "F  –  Zauber / Klassenfertigkeit      T  –  Waffenkunst", "X  –  Wurfmesser      E  –  Benutzen / Sprechen", "V  –  Gegenstand benutzen      B  –  Gegenstand wechseln", "I  –  Inventar      J  –  Aufgaben"]
 	_begin(0.55, p)
 	back_cb = back
 	var v = _panel(0.5, 620)

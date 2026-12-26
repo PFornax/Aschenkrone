@@ -16,13 +16,13 @@ var buffs: = {"atk": 0.0, "def": 0.0, "stam": 0.0, "heal": 0.0}
 
 
 const CLASSES: = {
-	"ritter": {"name": "Ritter", "res": {"schnitt": 0.85, "stich": 0.9, "blitz": 1.15}, "desc": "Ausgewogen. Langschwert, Drachenschild und Kettenrüstung. Mittlere Rolle.", 
+	"ritter": {"name": "Ritter", "desc": "Ausgewogen. Langschwert, Drachenschild und Kettenrüstung. Mittlere Rolle.", 
 		"level": 9, "stats": {"vig": 14, "mind": 9, "end": 12, "str": 13, "dex": 12, "int": 7}, 
 		"weapon": "longsword", "shield": "kite", "armor": "ritter", "spell": "klingensturm", "flask_hp": 4, "runes": 0}, 
 	"dieb": {"name": "Assassine", "desc": "Leicht und schnell. Säbel und Buckler mit weitem Parierfenster. Schnellste Ausweichrolle.", 
 		"level": 8, "stats": {"vig": 11, "mind": 11, "end": 13, "str": 9, "dex": 16, "int": 9}, 
 		"weapon": "sabre", "shield": "buckler", "armor": "leder", "spell": "schattenschritt", "flask_hp": 4, "runes": 0}, 
-	"koloss": {"name": "Koloss", "res": {"schnitt": 0.85, "stich": 0.85, "wucht": 0.88, "frost": 1.1, "blitz": 1.2}, "desc": "Schwer gepanzert. Großschwert, viel Leben und Standfestigkeit, träge Rolle.", 
+	"koloss": {"name": "Koloss", "desc": "Schwer gepanzert. Großschwert, viel Leben und Standfestigkeit, träge Rolle.", 
 		"level": 10, "stats": {"vig": 17, "mind": 8, "end": 15, "str": 18, "dex": 8, "int": 7}, 
 		"weapon": "greatsword", "shield": "tower", "armor": "koloss", "spell": "erdstoss", "flask_hp": 4, "runes": 0}, 
 	"hexer": {"name": "Aschenhexer", "desc": "Zerbrechlich, aber mit starken Feuerzaubern und viel Mana. Leichte Robe.", 
@@ -51,7 +51,28 @@ const WEAPONS: = {
 	"needle": {"name": "Klagenadel", "mesh": "w_needle", "dmg": 42, "weight": 2.0, "spd": 1.45, "reach": 2.0, "poise": 9, "str": 0.1, "dex": 1.4, "int": 0.6, "moves": "sword", "crit": 1.55, "dt": "stich", "desc": "Winzig. Nach einem Parry tödlich."}, 
 	"bellstaff": {"name": "Glockenstab", "mesh": "w_bellstaff", "dmg": 66, "weight": 8.0, "spd": 0.9, "reach": 2.8, "poise": 42, "str": 0.9, "dex": 0.2, "int": 1.1, "moves": "sword", "dt": "wucht", "el": "seele", "elp": 0.35, "desc": "Jeder Treffer läutet. Bricht Haltungen."}, 
 	"ashbrand": {"name": "Aschenbrand", "mesh": "w_ashbrand", "dmg": 104, "weight": 13.0, "spd": 0.83, "reach": 2.9, "poise": 44, "str": 1.3, "dex": 0.6, "int": 0.6, "moves": "great", "dt": "schnitt", "el": "feuer", "elp": 0.4, "desc": "Die Klinge glimmt noch."}, 
-	"katana": {"name": "Rens Nachtklinge", "mesh": "w_katana", "dmg": 68, "weight": 4.5, "spd": 1.28, "reach": 2.5, "poise": 17, "str": 0.3, "dex": 1.8, "moves": "sword", "crit": 1.3, "dt": "schnitt", "el": "blitz", "elp": 0.3, "desc": "Sie wurde nie im Zorn gezogen. Fast nie."}, 
+	"katana": {"name": "Rens Nachtklinge", "mesh": "w_katana", "dmg": 68, "weight": 4.5, "spd": 1.28, "reach": 2.5, "poise": 17, "str": 0.3, "dex": 1.8, "moves": "sword", "crit": 1.3, "dt": "schnitt", "el": "blitz", "elp": 0.3, "desc": "Sie wurde nie im Zorn gezogen. Fast nie."},
+	"gravesword": {"name": "Grabklinge", "mesh": "w_gravesword", "dmg": 78, "weight": 8.0, "spd": 0.96, "reach": 2.5, "poise": 28, "str": 1.2, "dex": 0.6, "moves": "sword", "dt": "schnitt", "el": "seele", "elp": 0.2, "desc": "Aus der Hand eines Grabritters. Die Bronze hat nie gerostet."}, 
+	"bonemaul": {"name": "Beinschmetterer", "mesh": "w_bonemaul", "dmg": 128, "weight": 19.0, "spd": 0.68, "reach": 2.8, "poise": 64, "str": 1.9, "dex": 0.0, "moves": "great", "dt": "wucht", "desc": "Knochen, mit Eisen zu einem Hammer gebunden."}, 
+	"moonsickle": {"name": "Mondsichel", "mesh": "w_moonsickle", "dmg": 50, "weight": 2.5, "spd": 1.4, "reach": 2.0, "poise": 11, "str": 0.2, "dex": 1.5, "int": 0.6, "moves": "sword", "dt": "schnitt", "el": "frost", "elp": 0.3, "crit": 1.3, "desc": "Kalt wie die Nacht, in der sie geschmiedet wurde."}, 
+	"starstaff": {"name": "Sternenstab", "mesh": "w_starstaff", "dmg": 48, "weight": 4.5, "spd": 1.0, "reach": 2.6, "poise": 15, "str": 0.1, "dex": 0.4, "int": 1.7, "moves": "sword", "dt": "wucht", "el": "seele", "elp": 0.6, "desc": "Ringe aus Messing kreisen um einen Stein, der nachts summt."}, 
+	"sunblade": {"name": "Feldsonne", "mesh": "w_sunblade", "dmg": 80, "weight": 7.0, "spd": 1.0, "reach": 2.5, "poise": 26, "str": 1.1, "dex": 0.9, "moves": "sword", "dt": "schnitt", "el": "feuer", "elp": 0.3, "desc": "Die Klinge eines Ritters, der die Felder nicht verließ."}, 
+	"lanternstaff": {"name": "Erntelaterne", "mesh": "w_lanternstaff", "dmg": 58, "weight": 6.0, "spd": 0.96, "reach": 2.7, "poise": 22, "str": 0.5, "dex": 0.2, "int": 1.5, "moves": "sword", "dt": "wucht", "el": "feuer", "elp": 0.55, "desc": "Die Laterne brennt seit dem letzten Erntetag."}, 
+	"stormspear": {"name": "Sturmspieß", "mesh": "w_stormspear", "dmg": 82, "weight": 9.0, "spd": 0.98, "reach": 3.2, "poise": 26, "str": 1.0, "dex": 1.1, "moves": "sword", "dt": "stich", "el": "blitz", "elp": 0.3, "desc": "Die Flügel fangen den Wind der Feste."}, 
+	"featherblade": {"name": "Federklinge", "mesh": "w_featherblade", "dmg": 58, "weight": 3.0, "spd": 1.36, "reach": 2.2, "poise": 13, "str": 0.2, "dex": 1.7, "moves": "sword", "dt": "schnitt", "el": "blitz", "elp": 0.25, "crit": 1.3, "desc": "So leicht, dass sie im Sturm singt."}, 
+	"thunderhammer": {"name": "Gewitterhammer", "mesh": "w_thunderhammer", "dmg": 132, "weight": 18.0, "spd": 0.7, "reach": 2.8, "poise": 66, "str": 1.7, "dex": 0.0, "int": 0.5, "moves": "great", "dt": "wucht", "el": "blitz", "elp": 0.35, "desc": "Kupferspulen speichern, was der Himmel abgibt."}, 
+	"stormscepter": {"name": "Wetterzepter", "mesh": "w_stormscepter", "dmg": 54, "weight": 4.0, "spd": 1.02, "reach": 2.4, "poise": 16, "str": 0.2, "dex": 0.4, "int": 1.8, "moves": "sword", "dt": "wucht", "el": "blitz", "elp": 0.6, "desc": "Zwischen den Zinken knistert die Luft."}, 
+	"rootsword": {"name": "Wurzelschwert", "mesh": "w_rootsword", "dmg": 86, "weight": 9.0, "spd": 0.94, "reach": 2.7, "poise": 30, "str": 1.3, "dex": 0.7, "moves": "sword", "dt": "schnitt", "el": "seele", "elp": 0.2, "desc": "Der Wald hat die Klinge zurückgeholt und behalten."}, 
+	"treeclub": {"name": "Hainkeule", "mesh": "w_treeclub", "dmg": 140, "weight": 21.0, "spd": 0.66, "reach": 2.9, "poise": 70, "str": 2.0, "dex": 0.0, "moves": "great", "dt": "wucht", "desc": "Eine ganze Wurzel, mit Eisen beschlagen."}, 
+	"antlerstaff": {"name": "Geweihstab", "mesh": "w_antlerstaff", "dmg": 60, "weight": 6.0, "spd": 0.95, "reach": 2.8, "poise": 22, "str": 0.4, "dex": 0.6, "int": 1.5, "moves": "sword", "dt": "wucht", "el": "seele", "elp": 0.5, "desc": "Das Geweih wächst noch immer ein wenig."}, 
+	"sunlance": {"name": "Sonnenlanze", "mesh": "w_sunlance", "dmg": 96, "weight": 11.0, "spd": 0.9, "reach": 3.5, "poise": 30, "str": 1.2, "dex": 1.0, "moves": "sword", "dt": "stich", "el": "feuer", "elp": 0.35, "desc": "Die Lanze der Sternwache, golden und lang."}, 
+	"sundagger": {"name": "Strahlendolch", "mesh": "w_sundagger", "dmg": 56, "weight": 2.0, "spd": 1.46, "reach": 2.0, "poise": 10, "str": 0.1, "dex": 1.7, "int": 0.5, "moves": "sword", "dt": "stich", "el": "feuer", "elp": 0.25, "crit": 1.55, "desc": "Ein Stilett mit Strahlen als Parierstange."}, 
+	"sunmaul": {"name": "Scheibe des Mittags", "mesh": "w_sunmaul", "dmg": 146, "weight": 22.0, "spd": 0.66, "reach": 2.8, "poise": 72, "str": 1.8, "dex": 0.0, "int": 0.6, "moves": "great", "dt": "wucht", "el": "feuer", "elp": 0.3, "desc": "Eine Sonnenscheibe am Schaft. Sie ist noch warm."}, 
+	"sunstaff": {"name": "Strahlenkranz", "mesh": "w_sunstaff", "dmg": 62, "weight": 5.0, "spd": 1.0, "reach": 2.7, "poise": 18, "str": 0.2, "dex": 0.4, "int": 1.9, "moves": "sword", "dt": "wucht", "el": "feuer", "elp": 0.65, "desc": "Ein Heiligenschein, der nicht erlischt."}, 
+	"riftblade": {"name": "Rissklinge", "mesh": "w_riftblade", "dmg": 104, "weight": 8.0, "spd": 1.02, "reach": 2.6, "poise": 32, "str": 1.3, "dex": 1.1, "moves": "sword", "dt": "schnitt", "el": "blitz", "elp": 0.4, "crit": 1.1, "desc": "Dunkles Glas, durch das Gewitter läuft."}, 
+	"riftkatana": {"name": "Donnerschnitt", "mesh": "w_riftkatana", "dmg": 88, "weight": 5.0, "spd": 1.3, "reach": 2.5, "poise": 20, "str": 0.4, "dex": 1.9, "moves": "sword", "dt": "schnitt", "el": "blitz", "elp": 0.4, "crit": 1.35, "desc": "Rens Sturm, in eine Klinge gefasst."}, 
+	"riftaxe": {"name": "Sturmbrecher", "mesh": "w_riftaxe", "dmg": 160, "weight": 20.0, "spd": 0.7, "reach": 2.9, "poise": 74, "str": 2.1, "dex": 0.0, "moves": "great", "dt": "schnitt", "el": "blitz", "elp": 0.35, "desc": "Sie spaltet Wolken, sagen die, die oben waren."}, 
+	"riftstaff": {"name": "Sturmherz", "mesh": "w_riftstaff", "dmg": 66, "weight": 5.0, "spd": 1.02, "reach": 2.7, "poise": 20, "str": 0.2, "dex": 0.4, "int": 2.1, "moves": "sword", "dt": "wucht", "el": "blitz", "elp": 0.7, "desc": "Im Inneren schlägt etwas."}, 
 }
 const SHIELDS: = {
 	"none": {"name": "Ohne Schild", "mesh": "", "weight": 0.0, "block": 0.4, "parry": 0.18}, 
@@ -68,8 +89,8 @@ func deflect_window(shield: String) -> float:
 const ARMORS: = {
 	"leder": {"name": "Schattenleder", "weight": 7.0, "def": 0.1, "poise": 14, "res": {"feuer": 0.95, "frost": 0.95, "blitz": 0.9, "stich": 1.05}, "desc": "Leichtes Leder und Kapuze."}, 
 	"robe": {"name": "Aschenrobe", "weight": 5.0, "def": 0.07, "poise": 8, "mp_regen": 0.6, "res": {"feuer": 0.82, "frost": 0.82, "blitz": 0.85, "seele": 0.75, "schnitt": 1.1, "wucht": 1.1}, "desc": "Robe der Hexer. Mana kehrt langsam zurück."}, 
-	"ritter": {"name": "Ritterrüstung", "weight": 19.0, "def": 0.22, "poise": 34, "desc": "Stahlharnisch und Visierhelm."}, 
-	"koloss": {"name": "Kolossplatte", "weight": 31.0, "def": 0.34, "poise": 62, "desc": "Geschwärzter Stahl, fast undurchdringlich."}, 
+	"ritter": {"name": "Ritterrüstung", "weight": 19.0, "def": 0.22, "poise": 34, "res": {"schnitt": 0.85, "stich": 0.9, "blitz": 1.15}, "desc": "Stahlharnisch und Visierhelm."}, 
+	"koloss": {"name": "Kolossplatte", "weight": 31.0, "def": 0.34, "poise": 62, "res": {"schnitt": 0.85, "stich": 0.85, "wucht": 0.88, "frost": 1.1, "blitz": 1.2}, "desc": "Geschwärzter Stahl, fast undurchdringlich."}, 
 	"gawen": {"name": "Sonnenritter-Harnisch", "weight": 23.0, "def": 0.27, "poise": 46, "price": 6000, "res": {"feuer": 0.75, "seele": 0.9, "frost": 1.1}, "desc": "Gawens alte Paraderüstung."}, 
 }
 const RINGS: = {
@@ -262,7 +283,8 @@ func _ready():
 	_key("block", [KEY_C, KEY_CTRL])
 	_key("skill", [KEY_F])
 	_key("use", [KEY_R])
-	_key("swap", [KEY_G, KEY_T])
+	_key("swap", [KEY_G])
+	_key("art", [KEY_T])
 	_key("knife", [KEY_X])
 	_key("interact", [KEY_E])
 	_key("menu", [KEY_ESCAPE])
@@ -286,6 +308,7 @@ func _ready():
 	_pad("interact", JOY_BUTTON_A)
 	_pad("use", JOY_BUTTON_X)
 	_pad("swap", JOY_BUTTON_DPAD_DOWN)
+	_pad("art", JOY_BUTTON_DPAD_LEFT)
 	_pad("light", JOY_BUTTON_RIGHT_SHOULDER)
 	_pad("block", JOY_BUTTON_LEFT_SHOULDER)
 	_pad("lock", JOY_BUTTON_RIGHT_STICK)

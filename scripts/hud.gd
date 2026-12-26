@@ -322,6 +322,9 @@ func _draw_hud():
 	var sh = G.SHIELDS[S.shield]
 	_slot(base + Vector2(-70, -6), 62, icon(sh.mesh, {}, "", 0.0) if sh.mesh != "" else null)
 	_slot(base + Vector2(70, -6), 62, icon(G.WEAPONS[S.weapon].mesh, {"steel": Lib.emat("icon_steel", Color(0.62, 0.66, 0.74), 0.35)}))
+	var art: = Arts.of(S.weapon)
+	if not art.is_empty():
+		_text(base + Vector2(70, -46), "[T] %s  %d" % [art.name, art.mp], 13, Color(0.8, 0.78, 0.7) if p.mp >= art.mp else Color(0.55, 0.45, 0.45), HORIZONTAL_ALIGNMENT_CENTER, 220)
 	var wl = int(S.weapons.get(S.weapon, 0))
 	if wl > 0:
 		_text(base + Vector2(94, -28), "+%d" % wl, 15, Color(0.95, 0.85, 0.5), HORIZONTAL_ALIGNMENT_RIGHT, 40)
@@ -373,7 +376,7 @@ func _draw_hud():
 			_text(Vector2(s.x / 2, y + 44), banner_sub, 22, Color(0.85, 0.82, 0.75, a), HORIZONTAL_ALIGNMENT_CENTER)
 	_draw_hint(s)
 	if help_t > 0:
-		var lines = ["WASD Bewegen · Shift Sprinten", "Linke Maus Schlag · Q schwerer Schlag (halten = laden)", "Rechte Maus PARIEREN (halten = Blocken)", "Leertaste Ausweichrolle · im Sprint: Sprung", "Mittlere Maus / Tab Anvisieren · Mausrad wechseln", "R Flasche · G Flasche wechseln", "F Waffenkunst/Zauber · X Wurfmesser · E Sprechen", "V Gegenstand · B wechseln · I Inventar · J Aufgaben"]
+		var lines = ["WASD Bewegen · Shift Sprinten", "Linke Maus Schlag · Q schwerer Schlag (halten = laden)", "Rechte Maus PARIEREN (halten = Blocken)", "Leertaste Ausweichrolle · im Sprint: Sprung", "Mittlere Maus / Tab Anvisieren · Mausrad wechseln", "R Flasche · G Flasche wechseln", "F Zauber · T Waffenkunst · X Wurfmesser · E Sprechen", "V Gegenstand · B wechseln · I Inventar · J Aufgaben"]
 		var a = clamp(help_t, 0.0, 1.0)
 		c.draw_rect(Rect2(s.x - 500, 30, 470, 215), Color(0, 0, 0, 0.55 * a))
 		for i in lines.size():

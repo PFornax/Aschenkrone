@@ -114,7 +114,7 @@ func current_target():
 func _unhandled_input(e):
 	if not control or dead:
 		return
-	for a in ["evade", "light", "heavy", "skill", "use", "knife", "item"]:
+	for a in ["evade", "light", "heavy", "skill", "art", "use", "knife", "item"]:
 		if e.is_action_pressed(a):
 			buffer = a
 			buffer_t = 0.4
@@ -242,6 +242,9 @@ func _physics_process(delta):
 			_drink(delta)
 		"cast":
 			_cast(delta)
+		"art":
+			if st > 0.8:
+				set_state("idle")
 		"knife":
 			if st > 0.35 and not drink_done:
 				drink_done = true
@@ -350,7 +353,7 @@ func use_stam(v: float):
 	stam_delay = 0.75
 
 func _locomotion(delta):
-	if _try_actions(["evade", "light", "heavy", "skill", "use", "knife", "item"]):
+	if _try_actions(["evade", "light", "heavy", "skill", "art", "use", "knife", "item"]):
 		return
 	if control and Input.is_action_pressed("block") and is_on_floor():
 		set_state("block")
@@ -458,7 +461,7 @@ func _block(delta):
 	if not control or ( not Input.is_action_pressed("block") and deflect_age > 0.28):
 		set_state("idle")
 		return
-	if _try_actions(["evade", "light", "heavy", "skill", "use", "item"]):
+	if _try_actions(["evade", "light", "heavy", "skill", "art", "use", "item"]):
 		return
 	var dir = input_dir()
 	var tg = current_target()
@@ -532,6 +535,10 @@ func _try_actions(list: Array) -> bool:
 			if not _start_skill():
 				buffer = ""
 				return false
+		"art":
+			if not Arts.perform(self):
+				buffer = ""
+				return false
 		"use":
 			_start_drink()
 		"item":
@@ -599,7 +606,7 @@ func _evade(delta):
 				_swing("roll")
 				buffer = ""
 				return
-		if f > 0.88 and _try_actions(["evade", "heavy", "use", "skill"]):
+		if f > 0.88 and _try_actions(["evade", "heavy", "use", "skill", "art"]):
 			return
 	if f >= 1.0:
 		set_state("idle")
@@ -769,7 +776,7 @@ func _attack(delta):
 			if _try_actions(["evade"]):
 				return
 		if aphase == 3 and rec_t > 0.3:
-			if _try_actions(["light", "heavy", "use", "skill", "item"]):
+			if _try_actions(["light", "heavy", "use", "skill", "art", "item"]):
 				return
 			if input_dir() != Vector3.ZERO and rec_t > 0.42:
 				done = true
