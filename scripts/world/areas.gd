@@ -14,6 +14,7 @@ static func build(area: String) -> World:
 		"wald": Areas3.wald(w)
 		"gipfel": Areas3.gipfel(w)
 	_notes(w, area)
+	_weapon_chests(w, area)
 	Geheim.add(w)
 	Biome.decorate(w)
 	w.rails()
@@ -29,6 +30,21 @@ const NOTE_SPOTS: = {
 	"mond": [["m1", "m_pforte"], ["m2", "m_dom"]],
 	"sturm": [["s1", "s_thron"], ["s2", "s_wall"]],
 }
+
+# Waffentruhen: je Gebiet eine Waffe fuer jede Klasse, in Sichtweite eines Glutmals
+const WEAPON_CHESTS: = {
+	"vorstadt": [["cleaver", Vector3(-5.2, 0.00, -4.9), 0.19], ["needle", Vector3(-8.6, 0.00, 92.0), -0.07]],
+	"mond": [["moonsickle", Vector3(2.1, 0.00, 5.7), 2.81], ["starstaff", Vector3(-11.9, 0.00, 113.7), 2.81], ["scythe", Vector3(-16.0, 0.00, 107.6), 1.50]],
+	"gruft": [["gravesword", Vector3(1.6, 0.00, 6.7), 2.81], ["bonemaul", Vector3(-1.2, 0.00, 136.0), -0.59]],
+	"felder": [["sunblade", Vector3(2.6, 0.00, 6.7), 2.81], ["lanternstaff", Vector3(-10.5, 2.50, 89.9), 2.29]],
+	"sturm": [["stormspear", Vector3(-9.7, 0.00, -0.9), 1.24], ["featherblade", Vector3(36.1, 12.00, 101.5), 0.72], ["thunderhammer", Vector3(-16.9, 12.00, 105.7), 2.81], ["stormscepter", Vector3(-17.6, 12.00, 94.6), 0.46]],
+	"wald": [["rootsword", Vector3(3.1, 0.00, 7.7), 2.81], ["censer", Vector3(0.5, 0.00, 5.9), 2.29], ["treeclub", Vector3(-52.0, 0.06, 100.6), 1.50], ["antlerstaff", Vector3(-45.6, 0.06, 95.0), -0.07]],
+	"gipfel": [["sunlance", Vector3(3.1, 0.00, 7.7), 2.81], ["sundagger", Vector3(0.5, 0.00, 5.9), 2.29], ["sunmaul", Vector3(14.1, 12.00, 97.7), 2.81], ["sunstaff", Vector3(11.5, 12.00, 95.9), 2.29]],
+}
+
+static func _weapon_chests(w: World, area: String):
+	for e in WEAPON_CHESTS.get(area, []):
+		w.chest("waffe_" + e[0], e[1], e[2], "weapon", e[0], G.WEAPONS[e[0]].name)
 
 static func _notes(w: World, area: String):
 	for e in NOTE_SPOTS.get(area, []):
