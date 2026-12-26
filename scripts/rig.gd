@@ -63,6 +63,14 @@ func outfit(list: Array, override: = {}, body_mat: Material = null):
 	if body_mat:
 		body.material_override = body_mat
 
+# Sitz der Waffe in der rechten Faust. Die Klinge ist um die Faustmitte leicht nach vorn
+# geneigt, damit Parierstangen nicht in Handschuh und Unterarm schneiden.
+const GRIP_TILT: = 0.21
+
+static func grip_transform(scl: = 1.0) -> Transform3D:
+	var b = Basis(Vector3(0, 1, 0), Vector3(0, 0, 1), Vector3(1, 0, 0)) * Basis(Vector3(0, 0, 1), -GRIP_TILT)
+	return Transform3D(b.scaled(Vector3.ONE * scl), Vector3(-0.025, 0.085, 0.0))
+
 func set_weapon(mesh: String, override: = {}, scl: = 1.0):
 	if weapon:
 		weapon.queue_free()
@@ -74,7 +82,7 @@ func set_weapon(mesh: String, override: = {}, scl: = 1.0):
 	var mi = Lib.prop(mesh, override)
 	weapon.add_child(mi)
 
-	weapon.transform = Transform3D(Basis(Vector3(0, 1, 0), Vector3(0, 0, 1), Vector3(1, 0, 0)).scaled(Vector3.ONE * scl), Vector3(-0.025, 0.085, 0.0))
+	weapon.transform = grip_transform(scl)
 	var bb = mi.get_aabb()
 	blade_len = bb.position.y + bb.size.y
 

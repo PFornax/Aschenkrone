@@ -37,7 +37,7 @@ static func weapon(rig: Rig, n: String, scl: = 1.0, override: = {}):
 	rig.hand_r.add_child(rig.weapon)
 	var mi = mesh(n, override)
 	rig.weapon.add_child(mi)
-	rig.weapon.transform = Transform3D(Basis(Vector3(0, 1, 0), Vector3(0, 0, 1), Vector3(1, 0, 0)).scaled(Vector3.ONE * scl), Vector3(-0.025, 0.085, 0.0))
+	rig.weapon.transform = Rig.grip_transform(scl)
 	var bb = mi.get_aabb()
 	rig.blade_len = bb.position.y + bb.size.y
 

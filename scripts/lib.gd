@@ -117,7 +117,66 @@ static func named(n: String) -> Material:
 			return mats["uice"]
 		"stone", "stone_dark", "roof": return world(n)
 		"snow": return world("snow")
+		# Waffen (assets/models/weapons.glb)
+		"silver": return umat("silver", "metal_alb.jpg", "", Color(0.86, 0.89, 0.95), 0.95, 0.24)
+		"edge": return umat("edge", "", "", Color(0.82, 0.84, 0.88), 0.95, 0.2)
+		"copper": return umat("copper", "metal_alb.jpg", "metal_nrm.jpg", Color(0.9, 0.46, 0.26), 0.9, 0.38)
+		"bronze_edge": return umat("bronze_edge", "metal_alb.jpg", "", Color(0.95, 0.7, 0.42), 0.9, 0.3)
+		"verdigris": return umat("verdigris", "metal_alb.jpg", "metal_nrm.jpg", Color(0.19, 0.27, 0.22), 0.6, 0.65)
+		"sunsteel": return umat("sunsteel", "metal_alb.jpg", "", Color(1.0, 0.86, 0.55), 0.9, 0.26)
+		"scorch": return umat("scorch", "metal_alb.jpg", "metal_nrm.jpg", Color(0.3, 0.2, 0.16), 0.7, 0.55)
+		"char": return umat("char", "rock_alb.jpg", "rock_nrm.jpg", Color(0.1, 0.085, 0.08), 0.45, 0.6, 2.0)
+		"ash_edge": return umat("ash_edge", "metal_alb.jpg", "metal_nrm.jpg", Color(0.34, 0.3, 0.28), 0.8, 0.4)
+		"voidsteel": return umat("voidsteel", "", "", Color(0.055, 0.065, 0.12), 0.75, 0.1)
+		"rift_edge": return umat("rift_edge", "", "", Color(0.3, 0.42, 0.66), 0.85, 0.08)
+		"ebony": return umat("ebony", "wood_alb.jpg", "wood_nrm.jpg", Color(0.2, 0.14, 0.11), 0.05, 0.5)
+		"ivory": return umat("ivory", "wood_alb.jpg", "wood_nrm.jpg", Color(0.92, 0.86, 0.72), 0.0, 0.45)
+		"bark": return umat("bark", "wood_alb.jpg", "wood_nrm.jpg", Color(0.3, 0.22, 0.15), 0.0, 0.9, 2.0)
+		"leaf": return umat("leaf", "cloth_alb.jpg", "", Color(0.22, 0.32, 0.1), 0.0, 0.8)
+		"straw": return umat("straw", "cloth_alb.jpg", "", Color(0.75, 0.57, 0.26), 0.0, 0.85)
+		"antler": return umat("antler", "leather_alb.jpg", "leather_nrm.jpg", Color(0.72, 0.62, 0.47), 0.0, 0.6, 2.0)
+		"frost": return _glowmat("frost", Color(0.62, 0.86, 1.0), Color(0.12, 0.36, 0.75), 0.8, 0.2, 0.07)
+		"frost_glow": return emat("frost_glow", Color(0.55, 0.85, 1.0), 1.8)
+		"blood": return _glowmat("blood", Color(0.35, 0.01, 0.02), Color(0.5, 0.0, 0.02), 0.5, 0.2, 0.12)
+		"ember_dim": return _glowmat("ember_dim", Color(0.5, 0.13, 0.03), Color(1.0, 0.3, 0.03), 0.9, 0.0, 0.4)
+		"soul": return emat("soul", Color(0.45, 1.0, 0.72), 1.7)
+		"moonglow": return emat("moonglow", Color(0.55, 0.68, 1.0), 1.6)
+		"starlight": return emat("starlight", Color(0.72, 0.66, 1.0), 1.9)
+		"sunglow": return emat("sunglow", Color(1.0, 0.74, 0.28), 1.8)
+		"lanternglow": return emat("lanternglow", Color(1.0, 0.6, 0.2), 2.2)
+		"storm": return emat("storm", Color(0.4, 0.75, 1.0), 2.4)
+		"crystal_storm": return _glowmat("crystal_storm", Color(0.35, 0.6, 0.95), Color(0.15, 0.45, 1.0), 1.3, 0.3, 0.06)
+		"rift": return emat("rift", Color(0.68, 0.84, 1.0), 3.2)
+		"rift_dim": return emat("rift_dim", Color(0.3, 0.45, 0.9), 0.8)
+		# Corvin (assets/models/corvin.glb)
+		"cv_gold": return umat("cv_gold", "metal_alb.jpg", "metal_nrm.jpg", Color(0.86, 0.6, 0.27), 0.9, 0.38)
+		"cv_gold_dark": return umat("cv_gold_dark", "metal_alb.jpg", "metal_nrm.jpg", Color(0.46, 0.31, 0.14), 0.85, 0.45)
+		"cv_mask": return umat("cv_mask", "", "", Color(0.92, 0.7, 0.36), 0.85, 0.3)
+		"cv_char": return umat("cv_char", "rock_alb.jpg", "rock_nrm.jpg", Color(0.12, 0.105, 0.1), 0.55, 0.5, 2.0)
+		"cv_skin": return umat("cv_skin", "leather_alb.jpg", "leather_nrm.jpg", Color(0.11, 0.065, 0.05), 0.0, 0.75, 2.0)
+		"cv_bone": return umat("cv_bone", "leather_alb.jpg", "leather_nrm.jpg", Color(0.55, 0.45, 0.34), 0.0, 0.65, 2.0)
+		"cv_cloth": return umat("cv_cloth", "cloth_alb.jpg", "cloth_nrm.jpg", Color(0.1, 0.075, 0.068), 0.0, 0.95, 2.0)
+		"cv_cloth_red": return umat("cv_cloth_red", "cloth_alb.jpg", "cloth_nrm.jpg", Color(0.2, 0.04, 0.025), 0.0, 0.95, 2.0)
+		"cv_glow": return emat("cv_glow", Color(1.0, 0.4, 0.06), 2.6)
 	return null
+
+static func _glowmat(key: String, col: Color, glow: Color, energy: float, metal: float, rough: float) -> StandardMaterial3D:
+	var m = umat(key, "", "", col, metal, rough)
+	m.emission_enabled = true
+	m.emission = glow
+	m.emission_energy_multiplier = energy
+	return m
+
+# Variante eines Materials, die die eingebackene Verschattung (Scheitelfarben) nutzt.
+static func _vc(m: Material) -> Material:
+	if not (m is StandardMaterial3D) or m.vertex_color_use_as_albedo:
+		return m
+	var key = "vc_%d" % m.get_instance_id()
+	if not mats.has(key):
+		var d: StandardMaterial3D = m.duplicate()
+		d.vertex_color_use_as_albedo = true
+		mats[key] = d
+	return mats[key]
 
 static func skin_materials(mi: MeshInstance3D, override: = {}):
 	var me = mi.mesh
@@ -132,13 +191,16 @@ static func skin_materials(mi: MeshInstance3D, override: = {}):
 		else:
 			r = named(n)
 		if r:
+			if me is ArrayMesh and me.surface_get_format(i) & Mesh.ARRAY_FORMAT_COLOR:
+				r = _vc(r)
 			mi.set_surface_override_material(i, r)
 
 
 static func _load_props():
 	if not props.is_empty():
 		return
-	for f in ["props", "props2", "props3"]:
+	# weapons zuletzt: ersetzt die alten Waffen gleichen Namens
+	for f in ["props", "props2", "props3", "weapons"]:
 		var s = load("res://assets/models/%s.glb" % f).instantiate()
 		for c in s.find_children("*", "MeshInstance3D", true, false):
 			props["breaking_wheel" if String(c.name) == "breaking" else String(c.name)] = c.mesh
@@ -172,7 +234,7 @@ static func nature(n: String) -> Node3D:
 static func _load_armor():
 	if not armor.is_empty():
 		return
-	for f in ["armory", "armory2"]:
+	for f in ["armory", "armory2", "corvin"]:
 		var s = load("res://assets/models/%s.glb" % f).instantiate()
 		for c in s.find_children("*", "MeshInstance3D", true, false):
 			armor[String(c.name)] = {"mesh": c.mesh, "skin": c.skin}
