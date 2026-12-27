@@ -1,16 +1,19 @@
-// Mauerziegel mit Höhenkarte (tools/wandhoehe.py). Die Textur liegt fest in der Welt, je Achse eine Lage.
+// Verwitterte Mauerziegel mit Höhenkarte (tools/mauerziegel.py). Die Textur liegt fest in der Welt, je Achse eine Lage.
 // Auf der Hauptlage wird der Blickstrahl durch die Höhenkarte verfolgt (Parallax Occlusion),
-// dadurch stehen die Ziegel vor den Fugen. Ohne Relief sieht die Wand aus wie mit Standardmaterial.
+// dadurch stehen die Ziegel vor den Fugen. Moos und große Schmutzflecken richten sich nach der Weltposition, damit die Kachel nicht auffällt.
 shader_type spatial;
 render_mode cull_back;
 
 uniform sampler2D a_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D a_nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D a_orh : filter_linear_mipmap, repeat_enable; // Verschattung, Rauheit, Höhe
+uniform sampler2D a_orh : filter_linear_mipmap, repeat_enable; // Verschattung, Rauheit, Höhe, Halt für Moos
+uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 uniform vec4 a_tint : source_color = vec4(1.0);
 uniform float a_scale = 0.28;
 uniform float roughness = 0.92;
-uniform float depth = 0.03; // Meter zwischen Fuge und Ziegel bei a_scale 0.28
+uniform float depth = 0.055; // Meter zwischen Höhe 0 und 1 bei a_scale 0.28
+uniform float moos = 1.0;
+uniform float schmutz = 1.0;
 
 global uniform float gfx_relief; // Schritte des Blickstrahls, 0 = aus
 
@@ -74,20 +77,34 @@ void fragment() {
 
 	vec3 a = vec3(0.0);
 	vec3 nw = vec3(0.0);
-	vec3 orh = vec3(0.0);
+	vec4 orh = vec4(0.0);
 	for (int k = 0; k < 3; k++) {
 		if (w[k] > 0.01) {
 			vec2 u = k == haupt ? uv : lage(wp, k) * a_scale;
 			vec2 ux = k == haupt ? gx : dFdx(lage(wp, k)) * a_scale;
 			vec2 uy = k == haupt ? gy : dFdy(lage(wp, k)) * a_scale;
 			a += textureGrad(a_tex, u, ux, uy).rgb * w[k];
-			orh += textureGrad(a_orh, u, ux, uy).rgb * w[k];
+			orh += textureGrad(a_orh, u, ux, uy) * w[k];
 			nw += normale(textureGrad(a_nrm, u, ux, uy).rg, k, s) * w[k];
 		}
 	}
-	ALBEDO = a * a_tint.rgb;
-	AO = mix(1.0, orh.r, nah);
+	// Schmutz: große, senkrecht verlaufene Schatten
+	vec2 fl = lage(wp, haupt);
+	vec2 zug = haupt == 1 ? vec2(1.0) : vec2(1.0, 0.35);
+	float n1 = texture(noise_tex, fl * zug * 0.09 + vec2(0.37, 0.61)).r;
+	float n2 = texture(noise_tex, fl * zug * 0.31 + vec2(0.13, 0.29)).r;
+	float dreck = smoothstep(0.42, 0.72, n1 * 0.65 + n2 * 0.35) * schmutz;
+	ALBEDO = a * a_tint.rgb * mix(vec3(1.0), vec3(0.45, 0.42, 0.36), dreck);
+	// Moos: kleine Flecken, zuerst in Fugen und auf Vorsprüngen
+	float m1 = texture(noise_tex, fl * 0.27 + vec2(0.71, 0.13)).r;
+	float m2 = texture(noise_tex, fl * 1.3 + vec2(0.53, 0.07)).r;
+	float ort = smoothstep(0.47, 0.66, m1 * 0.6 + m2 * 0.4) * moos;
+	float mo = smoothstep(0.66, 0.84, ort * 0.72 + orh.a * 0.55) * step(0.01, ort);
+	vec3 gruen = mix(vec3(0.026, 0.038, 0.011), vec3(0.074, 0.101, 0.028), clamp(m2 * 0.7 + dot(a, vec3(0.6)), 0.0, 1.0));
+	ALBEDO = mix(ALBEDO, gruen * mix(vec3(1.0), a_tint.rgb * 1.2, 0.3), mo * 0.88);
+	nw = mix(nw, g, mo * 0.35);
+	AO = mix(1.0, orh.r, max(nah, 0.35));
 	AO_LIGHT_AFFECT = 0.5;
-	ROUGHNESS = clamp(roughness * mix(1.0, orh.g * 1.1, nah), 0.05, 1.0);
+	ROUGHNESS = clamp(max(roughness * orh.g * 1.1, mo), 0.05, 1.0);
 	NORMAL = normalize((VIEW_MATRIX * vec4(nw + g * 0.001, 0.0)).xyz);
 }
