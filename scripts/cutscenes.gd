@@ -2,6 +2,7 @@ class_name Cutscenes
 # Alle Zwischensequenzen als Listen von Einstellungen für Cinematic.play().
 
 static var stages: Array = []
+static var cut_snd: Array = []
 
 static func _st(look: String) -> Stage:
 	var s = Stage.new(look, Vector3(stages.size() * 260.0, -600.0, 0.0))
@@ -29,6 +30,11 @@ static func clear():
 		if is_instance_valid(s):
 			s.queue_free()
 	stages = []
+	for q in cut_snd:
+		if is_instance_valid(q):
+			q.stop()
+			q.queue_free()
+	cut_snd = []
 
 # ---------------------------------------------------------------- Hilfen
 
@@ -433,6 +439,130 @@ static func intro() -> Array:
 			"call": _snd("bell-2", 0, 0.45)}),
 	]
 
+# ---------------------------------------------------------------- Der Schattendrache
+
+const DragonRigScript = preload("res://scripts/dragon_rig.gd")
+
+# Blitz an eine Weltposition (x/z) mit Donner, Bildschirmblitz und leichtem Wackeln.
+static func _zapfx(pos: Vector3, h: = 28.0, shake: = 0.03) -> Callable:
+	return func():
+		var spot = Vector3(pos.x, 0.0, pos.z)
+		Fx.bolt(G.main.fx_root, spot + Vector3(randf_range(-3, 3), h, randf_range(-3, 3)), spot, Color(0.7, 0.82, 1.0))
+		if G.main.cine.running:
+			G.main.cine.flash(Color(0.75, 0.85, 1.0), 0.05, 0.09, 0.4, 0.36)
+			G.main.cine.shots[G.main.cine.i]["hand"] = shake
+		_snd("thunder-1", 2, 0.6).call()
+
+static func _donner(shake: = 0.0) -> Callable:
+	return func():
+		if G.main.cine.running:
+			G.main.cine.flash(Color(0.75, 0.85, 1.0), 0.05, 0.09, 0.4, 0.32)
+			if shake > 0.0:
+				G.main.cine.shots[G.main.cine.i]["hand"] = shake
+		_snd("thunder-1", 2, 0.6).call()
+
+static func _clight(pos: Vector3, col: Color, e: float, rng: float) -> void:
+	var l = OmniLight3D.new()
+	l.light_color = col
+	l.light_energy = e
+	l.omni_range = rng
+	G.main.world.add_child(l)
+	l.global_position = pos
+	keys.append(l)
+
+static func _atem(rig) -> Callable:
+	return func():
+		if not is_instance_valid(rig):
+			return
+		var p: Vector3 = rig.body_point("head") + Vector3(0, -0.4, -1.2)
+		Fx.burst(G.main.fx_root, p, Color(0.42, 0.32, 0.95, 0.9), 70, 11.0, 0.2, 0.95, true, -1.0)
+		Fx.burst(G.main.fx_root, p, Color(0.09, 0.07, 0.17, 0.85), 40, 6.0, 0.5, 1.6, false, 0.3)
+		_snd("magic-5", 0, 0.8).call()
+
+# Die ganze Flugsequenz des Drachen (Clip Schattendrache_Phase2) spielt direkt in der Arena
+# der Schattenkluft: der Drache selbst ist der Boss, die Kulisse ist die echte Landschaft.
+static func _intro_drache(b) -> Array:
+	var rig = b.rig
+	var Z0: Vector3 = b.global_position
+	# kaltes Licht auf den Drachen
+	_clight(Z0 + Vector3(10, 14, -8), Color(0.78, 0.84, 1.0), 3.2, 75.0)
+	_clight(Z0 + Vector3(-11, 12, 3), Color(0.6, 0.72, 1.0), 2.2, 60.0)
+	_clight(Z0 + Vector3(0, 24, 4), Color(0.72, 0.8, 1.0), 2.6, 85.0)
+	_clight(Z0 + Vector3(2, 7, -16), Color(0.7, 0.78, 1.0), 1.2, 45.0)
+	var snd = AudioStreamPlayer.new()
+	G.main.add_child(snd)
+	snd.stream = load("res://assets/drache/Schattendrache_Ton.wav")
+	snd.volume_db = linear_to_db(clampf(G.cfg.get("sfx", 0.85), 0.001, 1.0)) - 2.0
+	cut_snd.append(snd)
+	var at = func(x: float, y: float, z: float) -> Callable:
+		return func(): return rig.body_point("body") + Vector3(x, y, z)
+	var cam = func(x: float, y: float, z: float) -> Callable:
+		return func():
+			var p: Vector3 = rig.body_point("body") + Vector3(x, y, z)
+			p.y = max(p.y, 0.9)
+			return p
+	var list = []
+	# 0.0 - 3.6: Ankunft, der Drache lauert
+	list.append({"a": Z0 + Vector3(12.5, 2.4, -5.0), "b": Z0 + Vector3(6.5, 2.8, -4.0), "la": at.call(0, 1.2, 0), "lb": at.call(0, 1.4, 0), "t": 3.6, "fov": 54, "fov2": 50, "in": 0.8,
+		"call": func():
+			rig.play("Schattendrache_Phase2", 0.0, 1.0)
+			snd.play(),
+		"cues": [[1.4, _zapfx(Z0 + Vector3(-14, 0, 9), 30.0)], [2.5, _zapfx(Z0 + Vector3(18, 0, 11), 30.0)]]})
+	# 3.6 - 6.0: Aufladen, Blitze sammeln sich
+	list.append({"a": cam.call(3.0, 0.2, -8.5), "b": cam.call(2.0, 0.6, -6.5), "la": at.call(0, 0.6, 0), "lb": at.call(0, 0.8, 0), "t": 2.4, "fov": 44, "fov2": 38,
+		"cues": [[0.25, _zapfx(Z0 + Vector3(-12, 0, 7), 26.0)], [1.35, _zapfx(Z0 + Vector3(12, 0, 5), 26.0)], [2.0, func():
+			Fx.burst(G.main.fx_root, rig.body_point("body") + Vector3(0, 0.4, 0), Color(0.6, 0.75, 1.0), 70, 6.0, 0.1, 0.9, true, 0.0)]]})
+	# 6.0 - 8.7: Die Flügel erwachen
+	list.append({"a": cam.call(12.0, 1.6, -4.0), "b": cam.call(9.5, 2.6, -6.0), "la": at.call(0, 0.8, 0), "lb": at.call(0, 0.6, 0), "t": 2.7, "fov": 46,
+		"cues": [[0.4, _zapfx(Z0 + Vector3(-10, 0, 6), 28.0)], [1.9, _zapfx(Z0 + Vector3(14, 0, -1), 28.0)]]})
+	# 8.7 - 12.5: Abheben
+	list.append({"a": Z0 + Vector3(5.0, 1.1, -6.5), "b": Z0 + Vector3(7.5, 1.8, -8.5), "la": at.call(0, 0.4, 0), "lb": at.call(0, 0.6, 0), "t": 3.833, "fov": 50, "fov2": 58, "hand": 0.02,
+		"cues": [[0.3, _zapfx(Z0 + Vector3(-8, 0, -4), 32.0)], [1.7, _donner(0.04)], [2.6, _zapfx(Z0 + Vector3(10, 0, 2), 32.0)]]})
+	# 12.5 - 15.33: Flug über der Arena
+	list.append({"a": cam.call(10.0, 5.0, 12.0), "b": cam.call(7.0, 3.5, 9.0), "la": at.call(0, 0.5, 0), "lb": at.call(0, 0.3, 0), "t": 2.833, "fov": 58,
+		"cues": [[0.3, _donner(0.02)], [1.4, _zapfx(Z0 + Vector3(-16, 0, -6), 40.0)], [2.1, _donner(0.03)]]})
+	# 15.33 - 16.83: Vorbeiflug
+	list.append({"a": Z0 + Vector3(-1.5, 1.5, 8.5), "b": Z0 + Vector3(1.0, 1.9, 10.0), "la": at.call(0, 0.5, 0), "lb": at.call(0, 0.5, 0), "t": 1.5, "fov": 54, "fov2": 62, "hand": 0.035})
+	# 16.83 - 20.33: Steigflug
+	list.append({"a": cam.call(9.0, -5.0, 11.0), "b": cam.call(7.0, -4.0, 9.5), "la": at.call(0, 0.6, 0), "lb": at.call(0, 0.4, 0), "t": 3.5, "fov": 52,
+		"cues": [[0.5, _donner(0.02)], [1.5, _zapfx(Z0 + Vector3(-6, 0, 3), 38.0)], [2.5, _donner(0.03)]]})
+	# 20.33 - 24.77: Sturzflug und Einschlag
+	list.append({"a": Z0 + Vector3(3.5, 1.3, -8.5), "b": Z0 + Vector3(6.5, 1.8, -10.0), "la": at.call(0, 0.5, 0), "lb": at.call(0, 0.4, 0), "t": 4.442, "fov": 50, "fov2": 62, "hand": 0.02,
+		"cues": [[1.5, _donner(0.05)], [1.76, func():
+			var hit: Vector3 = Z0 + Vector3(1.5, 0.3, -3.0)
+			Fx.burst(G.main.fx_root, hit, Color(0.8, 0.83, 0.9, 0.85), 90, 9.0, 0.22, 1.4, false, -6.0)
+			Fx.burst(G.main.fx_root, hit + Vector3(0, 0.4, 0), Color(0.55, 0.7, 1.0), 60, 12.0, 0.1, 0.8, true, -2.0)
+			_snd("impactSoft_heavy_001", 4, 0.5).call()
+			_snd("thunder-1", 3, 0.7).call()
+			if G.main.cine.running:
+				G.main.cine.flash(Color(0.8, 0.88, 1.0), 0.04, 0.08, 0.45, 0.4)
+				G.main.cine.shots[G.main.cine.i]["hand"] = 0.07], [2.2, func():
+			if G.main.cine.running:
+				G.main.cine.shots[G.main.cine.i]["hand"] = 0.02]]})
+	# 24.77 - 27.1: Schattenatem
+	list.append({"a": cam.call(-8.0, 0.6, -6.5), "b": cam.call(-6.0, 1.0, -8.0), "la": at.call(0, 0.5, 0), "lb": at.call(0, 0.4, 0), "t": 2.334, "fov": 42, "fov2": 46,
+		"cues": [[0.15, _atem(rig)], [0.65, _atem(rig)], [1.15, _atem(rig)]]})
+	# 27.1 - 30.77: Schattenklaue
+	list.append({"a": cam.call(7.0, 0.4, -11.5), "b": cam.call(5.0, 0.8, -9.5), "la": at.call(0, 0.4, 0), "lb": at.call(0, 0.3, 0), "t": 3.667, "fov": 44,
+		"cues": [[0.35, _snd("roar-3", 2, 1.1)], [0.45, _donner(0.03)], [0.5, func():
+			var p: Vector3 = rig.body_point("head") + Vector3(1.5, -0.4, -4.0)
+			Fx.burst(G.main.fx_root, p, Color(0.75, 0.8, 1.0), 50, 9.0, 0.1, 0.7, true, -2.0)
+			for i in 3:
+				Fx.bolt(G.main.fx_root, p + Vector3(randf_range(-5, 5), 9.0, -randf_range(1, 6)), p + Vector3(randf_range(-3, 3), 0.0, -randf_range(1, 6)), Color(0.7, 0.82, 1.0))]]})
+	# 30.77 - 33.83: Das Finale, Name und Titel
+	list.append({"a": cam.call(-3.0, 2.2, -22.0), "b": cam.call(0.0, 2.4, -13.0), "la": at.call(0, 1.2, 0), "lb": at.call(0, 1.5, 0), "t": 3.057, "fov": 44, "fov2": 54,
+		"text": "Der Schattendrache", "sub": "Wächter der Schattenkluft",
+		"cues": [[0.2, func():
+			_snd("roar-5", 4, 0.55).call()
+			if G.main.cine.running:
+				G.main.cine.flash(Color(0.8, 0.88, 1.0), 0.05, 0.1, 0.5, 0.4)
+				G.main.cine.shots[G.main.cine.i]["hand"] = 0.05
+			Fx.bolt(G.main.fx_root, Z0 + Vector3(14.0, 34.0, -13.0), Z0 + Vector3(10.0, 0.0, -9.0), Color(0.72, 0.84, 1.0))], [0.5, func():
+			if G.main.cine.running:
+				G.main.cine.shots[G.main.cine.i]["hand"] = 0.015], [1.3, _zapfx(Z0 + Vector3(-16, 0, -5), 34.0)]]})
+	return list
+
+
 # ---------------------------------------------------------------- Bosse: Auftritt
 
 static func boss_short(b) -> Array:
@@ -453,6 +583,7 @@ static func boss_intro(b) -> Array:
 		"klinge": return _intro_klinge(b)
 		"zwillinge": return _intro_zwillinge(b)
 		"wendel": return _intro_wendel(b)
+		"drache": return _intro_drache(b)
 	return boss_short(b)
 
 static func _walk_in(b, line: Array) -> Dictionary:
@@ -1132,6 +1263,16 @@ static func boss_death(b) -> Array:
 		out.append(r.s.sh(Vector3(-2.2, 1.6, 2.2), Vector3(-1.5, 1.4, 1.5), Vector3(0, 0.9, 0), Vector3(0, 0.9, 0), 4.5, {"in": 0.8, "fov": 40, "out": 1.0,
 			"say": [["Elsbeth", "Fünf Zacken. Und ein Kind, das noch immer Luft holt."]]}))
 		return out
+	if b.id == "drache":
+		# Der Drache bäumt sich auf, dann löst er sich in Asche und Blitzen auf.
+		var d1 = _bs(b, [0.7, 1.5, 0.55], [0.4, 1.2, 0.45], 0.3, 0.2, 4.6, {"fov": 46, "cues": [[0.5, _snd("roar-5", 3, 0.45)], [1.4, _shake(0.04)], [2.6, _shake(0.02)]]})
+		var d2 = _bs(b, [-0.6, 1.1, 0.35], [-0.3, 0.95, 0.75], 0.15, 0.55, 4.8, {"fov": 42, "call": func():
+			A.play("thunder-1", 2, 0.5)
+			for i in 6:
+				Fx.burst(G.main.fx_root, b.global_position + Vector3(randf_range(-2.5, 2.5), 0.5 + i * 0.7, randf_range(-2.5, 2.5)), Color(0.55, 0.7, 1.0), 90, 3.5, 0.16, 2.2, true, 0.4)
+				Fx.burst(G.main.fx_root, b.global_position + Vector3(randf_range(-2.5, 2.5), 0.4 + i * 0.6, randf_range(-2.5, 2.5)), Color(0.62, 0.64, 0.72, 0.9), 80, 2.2, 0.5, 2.6, false, -0.6),
+			"cues": [[0.3, _shake(0.05)]]})
+		return [d1, d2]
 	var side: bool = _info(b).side or b.id in ["klinge", "zwillinge"]
 	out.append(_bs(b, [-0.2, 1.4, 0.6], [0.0, 2.4, 1.2], 0.2, 0.8, 5.0, {"say": last, "call": func():
 		A.play("bell-2", 0, 0.5)

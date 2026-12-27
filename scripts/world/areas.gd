@@ -11,6 +11,7 @@ static func build(area: String) -> World:
 		"sturm": _sturm(w)
 		"gruft": Areas2.gruft(w)
 		"felder": Felder.build(w)
+		"kluft": Areas5.kluft(w)
 		"wald": Areas3.wald(w)
 		"gipfel": Areas3.gipfel(w)
 		"riss": Areas4.riss(w)
@@ -23,8 +24,8 @@ static func build(area: String) -> World:
 	w.optimize()
 	return w
 
-const NAMES: = {"friedhof": "Das Gräberfeld der Wache", "hub": "Der Aschenhort", "vorstadt": "Die Gefallene Vorstadt", "mond": "Der Mondscheingarten", "sturm": "Die Sturmfeste", "gruft": "Die Weinende Gruft", "felder": "Die Hundert-Tage-Felder", "wald": "Der Flüsterwald", "gipfel": "Der Sonnensteig", "riss": "Das Land hinter dem Gewitter"}
-const MUSIC: = {"friedhof": "area1", "hub": "hub", "vorstadt": "area1", "mond": "area2", "sturm": "area3", "gruft": "area4", "felder": "area5", "wald": "area6", "gipfel": "area7", "riss": "area3"}
+const NAMES: = {"friedhof": "Das Gräberfeld der Wache", "hub": "Der Aschenhort", "vorstadt": "Die Gefallene Vorstadt", "mond": "Der Mondscheingarten", "sturm": "Die Sturmfeste", "gruft": "Die Weinende Gruft", "felder": "Die Hundert-Tage-Felder", "wald": "Der Flüsterwald", "gipfel": "Der Sonnensteig", "kluft": "Die Schattenkluft", "riss": "Das Land hinter dem Gewitter"}
+const MUSIC: = {"friedhof": "area1", "hub": "hub", "vorstadt": "area1", "mond": "area2", "sturm": "area3", "gruft": "area4", "felder": "area5", "kluft": "area3", "wald": "area6", "gipfel": "area7", "riss": "area3"}
 
 # Lesbare Fundstücke in den alten Gebieten, jeweils neben einem Glutmal
 const NOTE_SPOTS: = {
@@ -296,6 +297,15 @@ static func _hub(w: World):
 	w.deco_box(Vector3(-46.4, 13.0, 14), Vector3(1.6, 0.5, 5.4), "wood")
 	w.portal(Vector3(-46.6, 6, 14), PI / 2, "Die Sturmfeste", "sturm", "s_start", (["boss_frost"] if G.flag("boss_koenig") else ["boss_prinz"]) + ["way_sturm"], "")
 	w.lantern(Vector3(-43, 6, 17), Color(0.7, 0.8, 1.0), 1.6)
+	# Schattenkluft: kalte Pforte in der Südmauer, westlich des Vorstadt-Tores
+	w.portal(Vector3(-16.5, 0, -37.0), 0.0, "Die Schattenkluft", "kluft", "k_start", ["boss_prinz"], "crypt_arch")
+	for s in [-1.0, 1.0]:
+		w.prop("pillar_tall", Vector3(-16.5 + s * 3.4, 0, -36.2), 0.0, Vector3(0.85, 0.8, 0.85), true)
+		w.brazier(Vector3(-16.5 + s * 2.7, 0, -34.4), Color(0.6, 0.75, 1.0))
+		w.hw("skull_candle", Vector3(-16.5 + s * 3.4, 0, -34.2), s * 0.3, 1.2)
+	w.prop("skull_pile", Vector3(-20.2, 0, -36.2), 0.4, Vector3.ONE * 0.9)
+	w.prop("rubble_pile", Vector3(-13.0, 0, -36.4), 1.2, Vector3.ONE * 0.8)
+	w.glow(Vector3(-16.5, 3.0, -35.4), Color(0.5, 0.68, 1.0), 1.8, 11.0)
 	# Flüsterwald: Pfad unter toten Bäumen (Nordost)
 	w.floor_(30, 40, 46, 53, 0.02, "ground", 0.2)
 	w.portal(Vector3(37, 0, 51), PI, "Der Flüsterwald", "wald", "w_start", ["boss_glocke", "way_wald"], "")

@@ -12,6 +12,7 @@ const BONFIRES: = {
 	"s_fuss": ["sturm", "Fuß der Sturmfeste"], "s_wall": ["sturm", "Wehrgang im Regen"], "s_thron": ["sturm", "Vorhof des Throns"], 
 	"w_rand": ["wald", "Waldrand"], "w_schrein": ["wald", "Selenes Schrein"], "w_klinge": ["wald", "Lichtung der stillen Klinge"], 
 	"p_fuss": ["gipfel", "Fuß des Sonnensteigs"], "p_kloster": ["gipfel", "Kloster über den Wolken"], "p_zwillinge": ["gipfel", "Gipfel der Sternwächter"], 
+	"k_tor": ["kluft", "Tor der Schattenkluft"], "k_halle": ["kluft", "Die Schattenfeste"], "k_drache": ["kluft", "Drachenhort"], 
 }
 
 var world: World = null

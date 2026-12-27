@@ -26,6 +26,7 @@ const LOOKS: = {
 	"forest": {"bg": Color(0.13, 0.2, 0.2), "amb": Color(0.45, 0.6, 0.55), "e": 1.0, "fog": 0.018, "vol": 0.018, "sat": 0.6},
 	"star": {"bg": Color(0.012, 0.008, 0.032), "amb": Color(0.4, 0.34, 0.58), "e": 0.55, "fog": 0.006, "vol": 0.008, "sat": 0.85},
 	"dawn": {"bg": Color(0.6, 0.4, 0.27), "amb": Color(0.6, 0.5, 0.45), "e": 0.6, "fog": 0.012, "vol": 0.015, "sat": 0.85},
+	"schatten": {"bg": Color(0.4, 0.44, 0.52), "amb": Color(0.6, 0.66, 0.8), "e": 1.0, "fog": 0.0075, "vol": 0.014, "sat": 0.5},
 }
 
 func _init(look: String, pos: Vector3):

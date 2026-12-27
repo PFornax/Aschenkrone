@@ -2,6 +2,7 @@ class_name Enemy
 extends Actor
 
 const BMod = preload("res://scripts/bosses/bmodels.gd")
+const DragonRigScript = preload("res://scripts/dragon_rig.gd")
 
 
 var type: = ""
@@ -161,6 +162,12 @@ func _ready():
 		rig.ap.seek(rig.length("Death01"), true)
 
 func _build_visual():
+	if d.get("dragon", false):
+		rig = DragonRigScript.new()
+		add_child(rig)
+		rig.scale = Vector3.ONE * scl
+		rig.set_model_offset(d.get("model_offset", Vector3(0, 0, 11)))
+		return
 	if d.get("dog", false):
 		rig = DogRig.new()
 		add_child(rig)
