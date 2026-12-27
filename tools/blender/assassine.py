@@ -710,7 +710,9 @@ def ueberwurf():
 
 def rumpfauf(t, w):
     z = RZ[0] + (RZ[1] - RZ[0]) * t
-    return 0.012 + 0.020 * (1 - glatt(0.82, 0.98, z)) + 0.004 * np.sin(w * 4) * (1 - glatt(0.84, 0.97, z))
+    # Unter dem Umhang liegt das Wams an den Schulterblättern dünner, sonst drückt es beim Beugen durch
+    flach = 0.011 * glatt(1.20, 1.29, z) * glatt(0.55, 0.30, vorn(w))
+    return 0.012 + 0.020 * (1 - glatt(0.82, 0.98, z)) + 0.004 * np.sin(w * 4) * (1 - glatt(0.84, 0.97, z)) - flach
 
 
 def wams():

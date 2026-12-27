@@ -19,12 +19,17 @@ const KAPSELN: = {
 	"stoff_schoss": [["thigh_l", "calf_l", 0.105], ["thigh_r", "calf_r", 0.105], ["calf_l", "foot_l", 0.080], ["calf_r", "foot_r", 0.080]],
 }
 # Wie stark der Stoff in seine Grundform zurückwill (oben, unten): Leder der Schöße steht etwas ab
-const FORM: = {"stoff_umhang": [0.03, 0.0], "stoff_schoss": [0.16, 0.012]}
-# Knochen je Gitterzeile (die letzte gilt für alle weiteren): So folgt der Umhang der Krümmung des
-# Rückens, statt gerade von den Schulterblättern abzustehen.
+const FORM: = {"stoff_umhang": [0.0, 0.0], "stoff_schoss": [0.16, 0.012]}
+# Knochen je Gitterzeile (die letzte gilt für alle weiteren), an denen Form und Rumpf ausgerichtet sind
 const FORMKNOCHEN: = {"stoff_umhang": ["spine_03", "spine_03", "spine_02", "spine_01", "pelvis"], "stoff_schoss": ["pelvis"]}
-# Die Zeilen unter dem Halt liegen auf dem Rücken auf: so weit dürfen sie näher an den Körper als in Ruhe
-const RUECKENLUFT: = [-0.010, 0.004, 0.008]
+# Querschnitt des Rumpfs samt Wams und Taschen. Der Umhang fällt frei von den Schultern, der Rumpf
+# hält ihn nur dort auf, wo er wirklich im Weg ist.
+const RUMPF_BREITE: = [0.180, 0.180, 0.180, 0.190, 0.235, 0.250]    # zur Seite, in gleichen Höhenschritten
+const RUMPF_TIEFE: = [0.180, 0.170, 0.135, 0.125, 0.148, 0.160]     # nach hinten
+const RUMPF_UNTEN: = 0.86
+const RUMPF_SCHRITT: = 0.1
+const RUMPF_ZEILEN: = 4       # so viele Zeilen unter dem Halt können den Rumpf berühren
+const SEITE: = 0.03           # weiter nach vorn rutscht der Umhang seitlich nicht am Rumpf vorbei
 
 class Tuch:
 	var name: = ""
@@ -220,19 +225,27 @@ func _takt(delta: float):
 					p[i] += weg
 					alt[i] += weg * 0.7 + (p[i] - alt[i]) * 0.12     # Reibung
 		if t.name == "stoff_umhang":
-			# Die oberen Zeilen liegen auf dem Rücken auf und drücken nicht durch das Wams
-			for i in range(s, s * (RUECKENLUFT.size() + 1)):
+			for i in range(s, s * (RUMPF_ZEILEN + 1)):
 				var mz: = m[i / s]
-				var vorn: = mz.basis.z.normalized()
-				var d: = (p[i] - mz * t.ruhe[i]).dot(vorn) - (RUECKENLUFT[i / s - 1] as float) * gr
-				if d > 0.0:
-					p[i] -= vorn * d
-					alt[i] -= vorn * d
-			# Darunter hängt er frei, schlägt aber nicht am Becken vorbei nach vorn
+				var v: = mz.affine_inverse() * p[i]      # im Ruheraum des Rumpfs
+				var h: = clampf((v.y - RUMPF_UNTEN) / RUMPF_SCHRITT, 0.0, RUMPF_TIEFE.size() - 1.001)
+				var tiefe: = lerpf(RUMPF_TIEFE[int(h)], RUMPF_TIEFE[int(h) + 1], h - int(h))
+				var breite: = lerpf(RUMPF_BREITE[int(h)], RUMPF_BREITE[int(h) + 1], h - int(h))
+				var w: = v
+				w.z = minf(w.z, SEITE)
+				var q: = pow(pow(absf(w.x) / breite, 4.0) + pow(absf(w.z) / tiefe, 4.0), 0.25)
+				if q < 1.0 and q > 0.01:
+					w.x /= q
+					w.z /= q
+				if w != v:
+					var schieb: = mz * w - p[i]
+					p[i] += schieb
+					alt[i] += schieb * 0.8
+			# Weiter unten schlägt er nicht am Becken vorbei nach vorn
 			var weg: = m[t.zeilen - 1].basis.z
 			weg.y = 0.0
 			weg = weg.normalized()
-			for i in range(s * (RUECKENLUFT.size() + 1), n):
+			for i in range(s * (RUMPF_ZEILEN), n):
 				var d: float = (p[i] - (ort["pelvis"] as Vector3)).dot(weg) - 0.05 * gr
 				if d > 0.0:
 					p[i] -= weg * d
