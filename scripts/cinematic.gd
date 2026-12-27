@@ -217,7 +217,7 @@ func _update():
 	# Tiefenunschärfe: dezent, Schärfe liegt auf dem Blickziel.
 	var k: float = s.get("dof", 1.0)
 	var fd: float = _pt(s.focus).distance_to(pos) if s.has("focus") else pos.distance_to(look)
-	attr.dof_blur_far_enabled = k > 0.0 and int(G.cfg.quality) >= 1
+	attr.dof_blur_far_enabled = k > 0.0 and Gfx.v("g_dof") >= 1
 	attr.dof_blur_near_enabled = attr.dof_blur_far_enabled and fd > 1.2
 	attr.dof_blur_amount = BLUR * k
 	attr.dof_blur_far_distance = fd * 1.35 + 1.2

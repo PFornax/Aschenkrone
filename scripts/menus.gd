@@ -1004,6 +1004,8 @@ func _slider(parent: Node, key: String, text: String, lo: float, hi: float, step
 		G.cfg[key] = snapped(x, step)
 		val.text = fmt.call(x)
 		A.update_volume()
+		if key == "brightness":
+			G.main.apply_quality()
 		G.save_cfg())
 	if key == "sfx":
 		sl.drag_ended.connect( func(_c): A.play("click_001", -4))
@@ -1011,6 +1013,10 @@ func _slider(parent: Node, key: String, text: String, lo: float, hi: float, step
 
 # Auswahl mit Pfeilen: Klick auf die Mitte oder die Pfeile blättert.
 func _selector(parent: Node, key: String, text: String, shown: String, step: Callable, back: Callable, p: bool):
+	_cycle(parent, key, text, shown, step, func(): settings(back, p))
+
+# Wie _selector, baut danach aber die angegebene Seite neu auf und bleibt an der Stelle
+func _cycle(parent: Node, key: String, text: String, shown: String, step: Callable, redraw: Callable):
 	var h = _row(parent, text)
 	for d in [-1, 0, 1]:
 		var b = Button.new()
@@ -1025,17 +1031,25 @@ func _selector(parent: Node, key: String, text: String, shown: String, step: Cal
 			step.call(dir)
 			G.save_cfg()
 			var focus: String = String(b.name)
-			settings(back, p)
+			var pos: = 0
+			var old = h.get_parent()
+			while old and not old is ScrollContainer:
+				old = old.get_parent()
+			if old:
+				pos = old.scroll_vertical
+			redraw.call()
+			# Erst nach dem Aufbau stimmen die Maße, dann Fokus und Position setzen
+			await get_tree().process_frame
 			var again = root.find_child(focus, true, false)
 			if again:
-				again.grab_focus.call_deferred())
+				again.grab_focus()
+			for sc in root.find_children("*", "ScrollContainer", true, false):
+				sc.scroll_vertical = pos)
 		h.add_child(b)
 
-func settings(back: Callable, p: = false):
-	var cfg = G.cfg
+# Scrollbare Einstellungsseite: liefert [Außenfeld, Liste]
+func _settings_page(title: String, p: bool) -> Array:
 	_begin(0.7, p)
-	screen = "settings"
-	back_cb = back
 	var t: Theme = root.theme
 	var groove = _box(Color(0.1, 0.085, 0.06, 1.0), Color(0.4, 0.33, 0.2), 1, 4)
 	var filled = _box(Color(0.62, 0.45, 0.17, 1.0), Color(0.85, 0.68, 0.36), 1, 4)
@@ -1045,7 +1059,7 @@ func settings(back: Callable, p: = false):
 	t.set_icon("grabber", "HSlider", _grabber(Color(0.82, 0.66, 0.34)))
 	t.set_icon("grabber_highlight", "HSlider", _grabber(Color(1.0, 0.86, 0.52)))
 	var v = _panel(0.5, 780)
-	_label(v, "Einstellungen", 32, Color(0.95, 0.85, 0.55), true)
+	_label(v, title, 32, Color(0.95, 0.85, 0.55), true)
 	var list = _scroll(v, min(620.0, get_viewport().get_visible_rect().size.y - 200.0))
 	list.add_theme_constant_override("separation", 7)
 	var margin = MarginContainer.new()
@@ -1055,6 +1069,53 @@ func settings(back: Callable, p: = false):
 	sc.remove_child(list)
 	sc.add_child(margin)
 	margin.add_child(list)
+	return [v, list]
+
+# Voreinstellung: eine Wahl setzt alle Einzelwerte
+func _preset_selector(list: Node, redraw: Callable):
+	var id: String = G.cfg.get("preset", "hoch")
+	_cycle(list, "preset", "Grafik-Voreinstellung", Gfx.NAMES.get(id, id), func(d):
+		var i: int = Gfx.ORDER.find(G.cfg.get("preset", "hoch"))
+		if i < 0:
+			i = 2 if d < 0 else 1
+		Gfx.set_preset(Gfx.ORDER[posmod(i + d, Gfx.ORDER.size())])
+		G.main.apply_quality(), redraw)
+
+# Erweiterte Grafikeinstellungen: jeder Effekt einzeln
+func graphics(back: Callable, p: = false):
+	var zurueck: = func():
+		settings(back, p)
+		var b = root.find_child("gfx_more", true, false)
+		if b:
+			b.grab_focus.call_deferred()
+	var page: = _settings_page("Erweiterte Grafik", p)
+	var v: VBoxContainer = page[0]
+	var list: VBoxContainer = page[1]
+	screen = "graphics"
+	back_cb = zurueck
+	var redraw: = func(): graphics(back, p)
+	_preset_selector(list, redraw)
+	for group in Gfx.OPTIONS:
+		_section(list, group[0])
+		for o in group[1]:
+			var key: String = o[0]
+			var steps: Array = o[2]
+			_cycle(list, key, o[1], steps[clampi(Gfx.v(key), 0, steps.size() - 1)], func(d):
+				Gfx.step_option(key, steps.size(), d)
+				G.main.apply_quality(), redraw)
+	_label(list, "* wirkt erst, wenn ein Gebiet neu geladen wird. Cinematisch ist für starke Grafikkarten gedacht.", 14, Color(0.6, 0.57, 0.5))
+	_back_button(v, zurueck)
+	var f = root.find_child("preset0", true, false)
+	if f:
+		f.grab_focus.call_deferred()
+
+func settings(back: Callable, p: = false):
+	var cfg = G.cfg
+	var page: = _settings_page("Einstellungen", p)
+	var v: VBoxContainer = page[0]
+	var list: VBoxContainer = page[1]
+	screen = "settings"
+	back_cb = back
 
 	_section(list, "Ton")
 	var percent = func(x): return "%d %%" % roundi(x * 100)
@@ -1076,9 +1137,15 @@ func settings(back: Callable, p: = false):
 	_selector(list, "res", "Auflösung", "Nativ (%d × %d)" % [native.x, native.y] if cur == "native" else cur.replace("x", " × "), func(d):
 		cfg.res = options[posmod(options.find(cur) + d, options.size())]
 		G.main.apply_quality(), back, p)
-	_selector(list, "quality", "Grafikqualität", ["Niedrig", "Mittel", "Hoch"][int(cfg.quality)], func(d):
-		cfg.quality = posmod(int(cfg.quality) + d, 3)
-		G.main.apply_quality(), back, p)
+	_preset_selector(list, func(): settings(back, p))
+	var mehr = Button.new()
+	mehr.name = "gfx_more"
+	mehr.text = "Erweiterte Grafikeinstellungen  ›"
+	mehr.custom_minimum_size = Vector2(0, 36)
+	mehr.pressed.connect(func():
+		A.play("click_001", -8)
+		graphics(back, p))
+	list.add_child(mehr)
 	_slider(list, "brightness", "Helligkeit", 0.7, 1.6, 0.05, percent)
 	_label(list, "Vollbild: Die Auflösung bestimmt die Schärfe der Spielwelt. Manche Effekte gelten erst im nächsten Gebiet.", 14, Color(0.6, 0.57, 0.5))
 

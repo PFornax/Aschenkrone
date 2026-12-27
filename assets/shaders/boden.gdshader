@@ -15,6 +15,9 @@ uniform float cover = 0.45;
 uniform float soft = 0.12;
 uniform float roughness = 0.92;
 uniform float nstr = 1.0;
+uniform float wet = 0.0;
+
+global uniform float gfx_wet;
 
 varying vec3 wp;
 varying vec3 wn;
@@ -39,4 +42,14 @@ void fragment() {
 	NORMAL_MAP = texture(a_nrm, wp.xz * a_scale).rgb;
 	NORMAL_MAP_DEPTH = nstr * (1.0 - m * 0.6);
 	ROUGHNESS = roughness;
+	// Nässe: dunkler, glänzender Stein, in Mulden stehende Pfützen
+	float nass = wet * gfx_wet * smoothstep(0.6, 0.95, wn.y);
+	if (nass > 0.0) {
+		float low = 1.0 - dot(a, vec3(0.33));
+		float pool = smoothstep(0.56, 0.68, texture(noise_tex, wp.xz * 0.063 + vec2(0.19, 0.83)).r + (low - 0.75) * 0.25);
+		ALBEDO *= mix(1.0, mix(0.82, 0.5, pool), nass);
+		ROUGHNESS = mix(roughness, mix(0.28, 0.04, pool), nass);
+		NORMAL_MAP = mix(NORMAL_MAP, vec3(0.5, 0.5, 1.0), pool * nass);
+		SPECULAR = mix(0.5, 0.62, nass);
+	}
 }

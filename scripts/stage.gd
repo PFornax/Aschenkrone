@@ -51,15 +51,13 @@ func _init(look: String, pos: Vector3):
 	env.adjustment_contrast = 1.12
 	env.adjustment_brightness = float(G.cfg.brightness)
 	env.adjustment_saturation = l.sat
-	if int(G.cfg.quality) >= 1:
-		env.volumetric_fog_enabled = true
-		env.volumetric_fog_density = l.vol
-		env.volumetric_fog_albedo = Color(0.85, 0.83, 0.8)
-		env.volumetric_fog_emission = l.bg
-		env.volumetric_fog_emission_energy = 0.12
-		env.volumetric_fog_length = 48.0
-	if int(G.cfg.quality) >= 2:
-		env.ssao_enabled = true
+	env.volumetric_fog_density = l.vol
+	env.volumetric_fog_albedo = Color(0.85, 0.83, 0.8)
+	env.volumetric_fog_emission = l.bg
+	env.volumetric_fog_emission_energy = 0.12
+	env.volumetric_fog_length = 48.0
+	Gfx.apply_env(env)
+	env.sdfgi_enabled = false # Kulissen liegen weit unter der Welt
 
 func p(x: float, y: float, z: float) -> Vector3:
 	return position + Vector3(x, y, z)
@@ -368,7 +366,7 @@ func spot(pos: Vector3, target: Vector3, col: Color, e: float, ang: = 30.0, r: =
 	l.light_energy = e
 	l.spot_angle = ang
 	l.spot_range = r
-	l.shadow_enabled = true
+	l.shadow_enabled = Gfx.v("g_shadows") > 0
 	l.light_volumetric_fog_energy = 2.0
 	add_child(l)
 	l.transform = Transform3D(Basis.looking_at(target - pos, Vector3.UP if abs((target - pos).normalized().y) < 0.98 else Vector3.RIGHT), pos)
