@@ -45,6 +45,7 @@ Zusätzliche Musik (CC0, opengameart.org)
 - "A Lonely and Mournful Tune": Some Weirdo
 Neue Modelle (armory2.glb, props2.glb): für dieses Spiel prozedural in Blender erstellt.
 Neue Modelle (props3.glb: Katana und Kulissenteile): für dieses Spiel prozedural in Blender erstellt.
+Glutmal (assets/models/glutmal): für dieses Spiel prozedural in Blender erstellt (tools/blender/glutmal.py).
 
 Kampf- und Gebietsmusik (CC0, opengameart.org, über github.com/zuujis-cc0; in Lautstärke angeglichen)
   Vharok: "Evil3 - Apocalypse" aus "JRPG Pack 3 Evil" (Juhani Junkala / SubspaceAudio); Phase 2: "Final Stand" 4.1 (Centurion_of_war)
