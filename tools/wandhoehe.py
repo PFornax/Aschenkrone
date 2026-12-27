@@ -36,6 +36,9 @@ h = np.fft.ifft2(hf).real
 h -= weich(h, 25)       # große Wellen sind Rechenfehler, die Mauer ist eben
 u, o = np.percentile(h, [1.0, 97.0])
 h = np.clip((h - u) / (o - u), 0.0, 1.0)
+# Ziegel oben flacher, Kanten steiler: sonst wirken die Steine aus der Nähe weich
+t = np.clip((h - 0.12) / 0.6, 0.0, 1.0)
+h = 0.75 * t * t * (3.0 - 2.0 * t) + 0.25 * h
 
 ao = np.ones_like(h)
 for px, k in ((2, 0.5), (5, 0.7), (10, 0.6)):

@@ -51,7 +51,8 @@ void fragment() {
 	ray /= dist;
 	float auf = -dot(ray, g);
 	float nah = gfx_relief > 0.5 ? 1.0 - smoothstep(FERN * 0.5, FERN, dist) : 0.0;
-	float tiefe = depth * 0.28 / a_scale * nah;
+	// steht die Kamera direkt an der Wand, wird das Relief flacher, sonst verzerrt es
+	float tiefe = depth * 0.28 / a_scale * nah * smoothstep(-0.3, 1.2, dist);
 	if (auf > 0.02 && tiefe > 0.0005) {
 		// Weg entlang der Fläche bis zum Fugengrund; flache Blicke begrenzen, sonst verschmiert das Bild
 		vec2 weg = lage(ray + g * auf, haupt) / max(auf, 0.22) * tiefe * a_scale;
