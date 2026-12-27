@@ -19,8 +19,12 @@ const KAPSELN: = {
 	"stoff_schoss": [["thigh_l", "calf_l", 0.105], ["thigh_r", "calf_r", 0.105], ["calf_l", "foot_l", 0.080], ["calf_r", "foot_r", 0.080]],
 }
 # Wie stark der Stoff in seine Grundform zurückwill (oben, unten): Leder der Schöße steht etwas ab
-const FORM: = {"stoff_umhang": [0.05, 0.0], "stoff_schoss": [0.16, 0.012]}
-const FORMKNOCHEN: = {"stoff_umhang": "spine_03", "stoff_schoss": "pelvis"}
+const FORM: = {"stoff_umhang": [0.03, 0.0], "stoff_schoss": [0.16, 0.012]}
+# Knochen je Gitterzeile (die letzte gilt für alle weiteren): So folgt der Umhang der Krümmung des
+# Rückens, statt gerade von den Schulterblättern abzustehen.
+const FORMKNOCHEN: = {"stoff_umhang": ["spine_03", "spine_03", "spine_02", "spine_01", "pelvis"], "stoff_schoss": ["pelvis"]}
+# Die Zeilen unter dem Halt liegen auf dem Rücken auf: so weit dürfen sie näher an den Körper als in Ruhe
+const RUECKENLUFT: = [-0.010, 0.004, 0.008]
 
 class Tuch:
 	var name: = ""
@@ -37,8 +41,8 @@ class Tuch:
 	var haerte: PackedFloat32Array
 	var hang: PackedFloat32Array          # größter Abstand zum Haltepunkt der Spalte
 	var halt: Array = []                  # je Spalte: [[Knochen, Gewicht, Ort im Knochen], ...]
-	var formknochen: = -1
-	var form_inv: Transform3D
+	var formknochen: Array[int] = []      # je Zeile
+	var form_inv: Array[Transform3D] = []
 
 var skel: Skeleton3D
 var tuecher: Array[Tuch] = []
@@ -97,8 +101,11 @@ func _tuch(n: String, d: Dictionary, mesh: Mesh) -> Tuch:
 			var bi: = skel.find_bone(b)
 			liste.append([bi, float(d.halt[k][b]), skel.get_bone_global_rest(bi).affine_inverse() * t.ruhe[k]])
 		t.halt.append(liste)
-	t.formknochen = skel.find_bone(FORMKNOCHEN[n])
-	t.form_inv = skel.get_bone_global_rest(t.formknochen).affine_inverse()
+	var fk: Array = FORMKNOCHEN[n]
+	for z in t.zeilen:
+		var bi: = skel.find_bone(fk[mini(z, fk.size() - 1)])
+		t.formknochen.append(bi)
+		t.form_inv.append(skel.get_bone_global_rest(bi).affine_inverse())
 	t.mat = Lib.stoffmaterial().duplicate()
 	t.mat.set_shader_parameter("spalten", t.spalten)
 	t.mat.set_shader_parameter("zeilen", t.zeilen)
@@ -121,9 +128,9 @@ func _kante(t: Tuch, i: int, j: int, h: float):
 func neu():
 	var g: = skel.global_transform
 	for t in tuecher:
-		var m: = g * skel.get_bone_global_pose(t.formknochen) * t.form_inv
 		for i in t.p.size():
-			t.p[i] = m * t.ruhe[i]
+			var z: = i / t.spalten
+			t.p[i] = g * skel.get_bone_global_pose(t.formknochen[z]) * t.form_inv[z] * t.ruhe[i]
 			t.alt[i] = t.p[i]
 	letzte = g
 	bereit = true
@@ -166,7 +173,9 @@ func _takt(delta: float):
 			p[k] = g * h
 			alt[k] = p[k]
 		# Schwung, Schwere, Wind und der Wunsch nach der Grundform
-		var m: = g * skel.get_bone_global_pose(t.formknochen) * t.form_inv
+		var m: Array[Transform3D] = []
+		for z in t.zeilen:
+			m.append(g * skel.get_bone_global_pose(t.formknochen[z]) * t.form_inv[z])
 		var f0: float = FORM[t.name][0]
 		var f1: float = FORM[t.name][1]
 		for i in range(s, n):
@@ -175,7 +184,7 @@ func _takt(delta: float):
 			var boee: = sin(zeit * 3.1 + i % s * 1.3 + z * 2.0) * 0.5 + 0.6
 			var neu_: = hier + (p[i] - alt[i]) * DAEMPFUNG + zug + luft * (boee * z * delta * delta)
 			alt[i] = hier
-			p[i] = neu_.lerp(m * t.ruhe[i], lerpf(f0, f1, sqrt(z)))
+			p[i] = neu_.lerp(m[i / s] * t.ruhe[i], lerpf(f0, f1, sqrt(z)))
 		# Abstände
 		var a: = t.a
 		var b: = t.b
@@ -210,21 +219,24 @@ func _takt(delta: float):
 					var weg: = v * ((rad - q) / q)
 					p[i] += weg
 					alt[i] += weg * 0.7 + (p[i] - alt[i]) * 0.12     # Reibung
-		# Der Umhang bleibt hinter dem Rücken und schlägt nicht über die Brust
 		if t.name == "stoff_umhang":
-			var vorn: = m.basis.z.normalized()
-			var brust: Vector3 = ort["spine_03"]
-			for i in range(s, n):
-				var d: = (p[i] - brust).dot(vorn) - (0.03 * (i / s) - 0.05) * gr
-				if d > 0.0:
-					p[i] -= vorn * d
-					alt[i] -= vorn * d
 			# Die oberen Zeilen liegen auf dem Rücken auf und drücken nicht durch das Wams
-			for i in range(s, s * 3):
-				var d: = (p[i] - m * t.ruhe[i]).dot(vorn)
+			for i in range(s, s * (RUECKENLUFT.size() + 1)):
+				var mz: = m[i / s]
+				var vorn: = mz.basis.z.normalized()
+				var d: = (p[i] - mz * t.ruhe[i]).dot(vorn) - (RUECKENLUFT[i / s - 1] as float) * gr
 				if d > 0.0:
 					p[i] -= vorn * d
 					alt[i] -= vorn * d
+			# Darunter hängt er frei, schlägt aber nicht am Becken vorbei nach vorn
+			var weg: = m[t.zeilen - 1].basis.z
+			weg.y = 0.0
+			weg = weg.normalized()
+			for i in range(s * (RUECKENLUFT.size() + 1), n):
+				var d: float = (p[i] - (ort["pelvis"] as Vector3)).dot(weg) - 0.05 * gr
+				if d > 0.0:
+					p[i] -= weg * d
+					alt[i] -= weg * d
 		for i in range(s, n):
 			# Stoff dehnt sich nicht: höchstens seine Länge vom Haltepunkt entfernt
 			var v: = p[i] - p[i % s]
