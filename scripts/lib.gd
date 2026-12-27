@@ -48,6 +48,21 @@ static func pflaster(name: String, scale: float, tint: Color, rough: float, nstr
 	mats[name] = m
 	return m
 
+# Mauerziegel mit Relief aus der Höhenkarte
+static func mauer(name: String, scale: float, tint: Color, rough: = 0.92) -> ShaderMaterial:
+	if mats.has(name):
+		return mats[name]
+	var m = ShaderMaterial.new()
+	m.shader = load("res://assets/shaders/mauer.gdshader")
+	m.set_shader_parameter("a_tex", tex("brick_alb.jpg"))
+	m.set_shader_parameter("a_nrm", tex("brick_nrm.jpg"))
+	m.set_shader_parameter("a_orh", tex("brick_orh.png"))
+	m.set_shader_parameter("a_scale", scale)
+	m.set_shader_parameter("a_tint", tint)
+	m.set_shader_parameter("roughness", rough)
+	mats[name] = m
+	return m
+
 static func world(n: String) -> Material:
 	var g = Flora.ground(n)
 	if g:
@@ -56,9 +71,9 @@ static func world(n: String) -> Material:
 		"cobble": return pflaster("cobble", 0.2, Color(0.78, 0.76, 0.74), 0.9, 1.0)
 		"cobble_wet": return pflaster("cobble_wet", 0.2, Color(0.45, 0.47, 0.52), 0.35, 1.0)
 		"cobble_snow": return pflaster("cobble_snow", 0.2, Color(0.72, 0.8, 1.0), 0.6, 1.0)
-		"brick": return wmat("brick", "brick_alb.jpg", "brick_nrm.jpg", 0.28, Color(0.82, 0.78, 0.72))
-		"brick_dark": return wmat("brick_dark", "brick_alb.jpg", "brick_nrm.jpg", 0.24, Color(0.45, 0.44, 0.45))
-		"brick_blue": return wmat("brick_blue", "brick_alb.jpg", "brick_nrm.jpg", 0.26, Color(0.48, 0.54, 0.7))
+		"brick": return mauer("brick", 0.28, Color(0.82, 0.78, 0.72))
+		"brick_dark": return mauer("brick_dark", 0.24, Color(0.45, 0.44, 0.45))
+		"brick_blue": return mauer("brick_blue", 0.26, Color(0.48, 0.54, 0.7))
 		"rock": return wmat("rock", "rock_alb.jpg", "rock_nrm.jpg", 0.16, Color(0.62, 0.6, 0.57), 0.95, 0.0, 1.3)
 		"rock_dark": return wmat("rock_dark", "rock_alb.jpg", "rock_nrm.jpg", 0.12, Color(0.34, 0.35, 0.38), 0.9, 0.0, 1.3)
 		"rock_snow": return wmat("rock_snow", "rock_alb.jpg", "rock_nrm.jpg", 0.14, Color(0.55, 0.63, 0.8), 0.85)
@@ -68,7 +83,7 @@ static func world(n: String) -> Material:
 		"snow": return wmat("snow", "snow_alb.jpg", "snow_nrm.jpg", 0.14, Color(0.78, 0.83, 0.95), 0.6, 0.0, 0.7)
 		"ice": return wmat("ice", "ice_alb.jpg", "ice_nrm.jpg", 0.055, Color(0.34, 0.47, 0.66), 0.14, 0.3, 0.22)
 		"stone": return wmat("stone", "rock_alb.jpg", "rock_nrm.jpg", 0.45, Color(0.66, 0.63, 0.58), 0.9)
-		"stone_dark": return wmat("stone_dark", "brick_alb.jpg", "brick_nrm.jpg", 0.35, Color(0.42, 0.42, 0.45), 0.9)
+		"stone_dark": return mauer("stone_dark", 0.35, Color(0.42, 0.42, 0.45), 0.9)
 		"roof": return wmat("roof", "brick_alb.jpg", "brick_nrm.jpg", 0.7, Color(0.16, 0.19, 0.27), 0.65, 0.15)
 		"iron": return wmat("iron", "metal_alb.jpg", "metal_nrm.jpg", 1.0, Color(0.14, 0.13, 0.12), 0.5, 0.7)
 		"ash_floor": return pflaster("ash_floor", 0.1, Color(0.68, 0.71, 0.78), 0.95, 1.2)
@@ -142,7 +157,8 @@ static func named(n: String) -> Material:
 				m.emission = Color(0.12, 0.35, 0.7)
 				m.emission_energy_multiplier = 0.9
 			return mats["uice"]
-		"stone", "stone_dark", "roof": return world(n)
+		"stone", "roof": return world(n)
+		"stone_dark": return wmat("stone_dark_figur", "brick_alb.jpg", "brick_nrm.jpg", 0.35, Color(0.42, 0.42, 0.45), 0.9)
 		"snow": return world("snow")
 		# Waffen (assets/models/weapons.glb)
 		"silver": return umat("silver", "metal_alb.jpg", "", Color(0.86, 0.89, 0.95), 0.95, 0.24)

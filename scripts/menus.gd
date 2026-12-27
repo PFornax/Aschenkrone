@@ -1138,6 +1138,10 @@ func settings(back: Callable, p: = false):
 		cfg.res = options[posmod(options.find(cur) + d, options.size())]
 		G.main.apply_quality(), back, p)
 	_preset_selector(list, func(): settings(back, p))
+	# Aus und An; wie fein sie gerechnet werden, steht in den erweiterten Einstellungen
+	_selector(list, "relief", "Heightmaps (3D-Relief)", "An" if Gfx.v("g_relief") > 0 else "Aus", func(_d):
+		Gfx.toggle_relief()
+		G.main.apply_quality(), back, p)
 	var mehr = Button.new()
 	mehr.name = "gfx_more"
 	mehr.text = "Erweiterte Grafikeinstellungen  ›"

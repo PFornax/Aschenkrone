@@ -46,6 +46,7 @@ Zusätzliche Musik (CC0, opengameart.org)
 Neue Modelle (armory2.glb, props2.glb): für dieses Spiel prozedural in Blender erstellt.
 Neue Modelle (props3.glb: Katana und Kulissenteile): für dieses Spiel prozedural in Blender erstellt.
 Bodenziegel (assets/tex/cobble_*): für dieses Spiel prozedural in Blender erstellt (tools/blender/bodenziegel.py).
+Höhenkarte der Mauerziegel (assets/tex/brick_orh.png): aus der vorhandenen Normalenkarte berechnet (tools/wandhoehe.py).
 Glutmal (assets/models/glutmal): für dieses Spiel prozedural in Blender erstellt (tools/blender/glutmal.py).
 
 Kampf- und Gebietsmusik (CC0, opengameart.org, über github.com/zuujis-cc0; in Lautstärke angeglichen)

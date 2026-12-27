@@ -28,7 +28,7 @@ const OPTIONS: = [
 		["g_sky", "Himmel", ["Farbverlauf", "Wolken", "Feine Wolken"]],
 		["g_plants", "Pflanzendichte  *", ["Niedrig", "Normal", "Dicht"]],
 		["g_plantfx", "Lebendige Pflanzen", ["Aus", "An"]],
-		["g_relief", "Bodenrelief (Ziegel)", ["Aus", "Niedrig", "Hoch", "Sehr hoch"]],
+		["g_relief", "Heightmaps (Boden und Wände)", ["Aus", "Niedrig", "Hoch", "Sehr hoch"]],
 		["g_wet", "Nasser Boden und Pfützen", ["Aus", "An"]],
 		["g_motes", "Schwebeteilchen und Bodennebel", ["Aus", "An"]],
 	]],
@@ -59,6 +59,13 @@ static func step_option(key: String, n: int, d: int):
 	for id in ORDER:
 		if PRESETS[id].keys().all(func(k): return v(k) == PRESETS[id][k]):
 			G.cfg.preset = id
+
+# Heightmaps aus, oder an in der zuletzt gewählten Stufe
+static func toggle_relief():
+	var stufe: = v("g_relief")
+	if stufe > 0:
+		G.cfg["relief_stufe"] = stufe
+	step_option("g_relief", 4, -stufe if stufe > 0 else clampi(int(G.cfg.get("relief_stufe", 2)), 1, 3))
 
 # Alte Spielstände kennen nur "quality" 0..2
 static func migrate(had_preset: bool):
