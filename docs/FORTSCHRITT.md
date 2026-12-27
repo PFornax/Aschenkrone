@@ -71,7 +71,9 @@ Offen: Die Schlagfolgen gibt es weiterhin nur als "Schwert" und "Groß"; Lanzen 
 
 ## Stand Paket D (Welt)
 
-Direkte Durchgänge: Vorstadt nach Gruft und Flüsterwald, Gruft nach Mondgarten, Mondgarten zum Hort und zum Sonnensteig, Felder zur Sturmfeste. Die Hort-Portale öffnen sich erst, wenn man das Gebiet zu Fuß erreicht hat (alte Spielstände: ein entfachtes Glutmal genügt). Zurück geht es über den Wegweiser am Startportal.
+Übergänge (Runde 2): Alle Teleport-Tore sind durch begehbare Gänge ersetzt (`scripts/world/links.gd`). Mitten im Gang wird das Nachbargebiet ohne Ladebild geladen (kurzer Ruckler möglich). Wege: Hort und Vorstadt, Vorstadt nach Gruft und Flüsterwald, Gruft nach Mondgarten, Mondgarten zum Hort und zum Sonnensteig, Hort und Felder, Felder zur Sturmfeste, Hort zur Schattenkluft, Flüsterwald zum Riss. Ein Gitter schließt den Weg, bis der zugehörige Boss besiegt ist. Die Reise zwischen Glutmalen bleibt.
+
+Waffentruhen liegen an versteckten Plätzen (`scripts/world/verstecke.gd`). Feuerstellen von Angriffen erlöschen nach wenigen Sekunden, der weiße Ankündigungsring ist entfernt.
 
 ## Stand Paket E (Zugänge und Endgame)
 

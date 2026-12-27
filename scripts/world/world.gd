@@ -307,7 +307,7 @@ func prop(n: String, pos: Vector3, yaw: = 0.0, scale: = Vector3.ONE, collide: = 
 
 		override = override.merged({"glass": Lib.emat("far_glass", Color(0.75, 0.36, 0.1), 0.55)})
 	for k in override.keys():
-		if override[k] is String and String(override[k]).begins_with("rock"):
+		if override[k] is String and (String(override[k]).begins_with("rock") or String(override[k]) in ["obsidian", "ash_rock", "ash_floor", "ash_dark"]):
 			override = override.merged({k: Lib.world(override[k])}, true)
 	var mi = Lib.prop(n, override)
 	deco.add_child(mi)
@@ -1602,7 +1602,7 @@ func optimize():
 # Ein Hindernis (id) ist offen, wenn sein Flag gesetzt ist, der Gebietsboss schon besiegt
 # wurde oder ein Glutmal dahinter bereits brennt (alte Spielstände sperren nie ein).
 
-const AREA_BOSS: = {"vorstadt": "glocke", "gruft": "mutter", "mond": "frost", "felder": "prinz", "sturm": "koenig", "wald": "klinge", "gipfel": "zwillinge", "friedhof": "wendel"}
+const AREA_BOSS: = {"vorstadt": "glocke", "gruft": "mutter", "mond": "frost", "felder": "prinz", "kluft": "drache", "sturm": "koenig", "wald": "klinge", "gipfel": "zwillinge", "friedhof": "wendel"}
 
 func is_open(id: String, beyond: = []) -> bool:
 	if open_ids.get(id, false) or G.flag("m_" + id):

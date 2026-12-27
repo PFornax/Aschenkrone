@@ -11,6 +11,7 @@ static func build(area: String) -> World:
 		"sturm": _sturm(w)
 		"gruft": Areas2.gruft(w)
 		"felder": Felder.build(w)
+		"kluft": Areas5.kluft(w)
 		"wald": Areas3.wald(w)
 		"gipfel": Areas3.gipfel(w)
 		"riss": Areas4.riss(w)
@@ -23,8 +24,8 @@ static func build(area: String) -> World:
 	w.optimize()
 	return w
 
-const NAMES: = {"friedhof": "Das Gräberfeld der Wache", "hub": "Der Aschenhort", "vorstadt": "Die Gefallene Vorstadt", "mond": "Der Mondscheingarten", "sturm": "Die Sturmfeste", "gruft": "Die Weinende Gruft", "felder": "Die Hundert-Tage-Felder", "wald": "Der Flüsterwald", "gipfel": "Der Sonnensteig", "riss": "Das Land hinter dem Gewitter"}
-const MUSIC: = {"friedhof": "area1", "hub": "hub", "vorstadt": "area1", "mond": "area2", "sturm": "area3", "gruft": "area4", "felder": "area5", "wald": "area6", "gipfel": "area7", "riss": "area3"}
+const NAMES: = {"friedhof": "Das Gräberfeld der Wache", "hub": "Der Aschenhort", "vorstadt": "Die Gefallene Vorstadt", "mond": "Der Mondscheingarten", "sturm": "Die Sturmfeste", "gruft": "Die Weinende Gruft", "felder": "Die Hundert-Tage-Felder", "wald": "Der Flüsterwald", "gipfel": "Der Sonnensteig", "kluft": "Die Schattenkluft", "riss": "Das Land hinter dem Gewitter"}
+const MUSIC: = {"friedhof": "area1", "hub": "hub", "vorstadt": "area1", "mond": "area2", "sturm": "area3", "gruft": "area4", "felder": "area5", "kluft": "area3", "wald": "area6", "gipfel": "area7", "riss": "area3"}
 
 # Lesbare Fundstücke in den alten Gebieten, jeweils neben einem Glutmal
 const NOTE_SPOTS: = {
@@ -276,6 +277,14 @@ static func _hub(w: World):
 		w.deco_box(Vector3(-46.2, 16.0, z), Vector3(0.08, 7.0, 0.08), "iron")
 	w.deco_box(Vector3(-46.4, 13.0, 14), Vector3(1.6, 0.5, 5.4), "wood")
 	w.lantern(Vector3(-43, 6, 17), Color(0.7, 0.8, 1.0), 1.6)
+	# Schattenkluft: am Fuß der alten Grufttreppe
+	for s in [-1.0, 1.0]:
+		w.prop("pillar_tall", Vector3(-16.5 + s * 3.4, 0, -36.2), 0.0, Vector3(0.85, 0.8, 0.85), true)
+		w.brazier(Vector3(-16.5 + s * 2.7, 0, -34.4), Color(0.6, 0.75, 1.0))
+		w.hw("skull_candle", Vector3(-16.5 + s * 3.4, 0, -34.2), s * 0.3, 1.2)
+	w.prop("skull_pile", Vector3(-20.2, 0, -36.2), 0.4, Vector3.ONE * 0.9)
+	w.prop("rubble_pile", Vector3(-13.0, 0, -36.4), 1.2, Vector3.ONE * 0.8)
+	w.glow(Vector3(-16.5, 3.0, -35.4), Color(0.5, 0.68, 1.0), 1.8, 11.0)
 	# Flüsterwald: Pfad unter toten Bäumen (Nordost)
 	w.floor_(30, 40, 46, 53, 0.02, "ground", 0.2)
 	for s in [-1.0, 1.0]:
@@ -306,7 +315,7 @@ static func _hub(w: World):
 	w.glow(Vector3(-34, 8.5, 50), Color(1.0, 0.82, 0.5), 2.0, 10.0)
 
 	# Die alten Tore führen nirgends mehr hin: Wegsteine nennen den Weg zu Fuß
-	w.tablet(Vector3(36, 0, -23.5), 0.0, "Eingestürzte Grufttreppe", ["Der Abstieg ist verschüttet.", "In die Weinende Gruft führt der Weg durch die Vorstadt: hinter dem Glockenhof."])
+	w.tablet(Vector3(32.6, 0, -23.5), 0.0, "Alte Grufttreppe", ["Der Weg in die Gruft ist eingestürzt. Er führt jetzt durch die Vorstadt, hinter dem Glockenhof.", "Unten hat sich eine kalte Spalte aufgetan: die Schattenkluft."])
 	w.tablet(Vector3(-28.5, 0, 17.5), -PI / 2, "Stillgelegter Aufzug", ["Die Winde ist gerissen.", "Zur Sturmfeste gelangt man über die Hundert-Tage-Felder, hinter dem Thron aus Asche."])
 	w.tablet(Vector3(34.0, 0, 39.0), PI, "Zugewachsener Pfad", ["Der Wald hat den Pfad verschlungen.", "Ein anderer führt vom Marktviertel der Vorstadt nach Westen in den Flüsterwald."])
 	w.tablet(Vector3(-30.5, 0, 31.0), PI, "Verwehter Pilgerpfad", ["Oben ist der Steig abgebrochen.", "Die Pilger gehen heute durch den Sternengarten des Mondscheingartens."])

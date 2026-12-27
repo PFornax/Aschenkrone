@@ -12,6 +12,7 @@ const KITS: = {
 	"geist": preload("res://scripts/bosses/geist.gd"),
 	"zwillinge": preload("res://scripts/bosses/zwillinge.gd"),
 	"wendel": preload("res://scripts/bosses/wendel.gd"),
+	"drache": preload("res://scripts/bosses/drache.gd"),
 }
 # Diese Bosse enden mit einem Todesstoss (main.boss_finisher)
 const FINISHERS: = ["koenig", "klinge", "frost"]
@@ -66,12 +67,13 @@ static func info(bid: String) -> Dictionary:
 		"geist": ["Rens Blitzgeist", "Was das Gewitter behalten hat", "Rens Blitzgeist, die tausend Schatten", "boss6b", "boss3b", 30000, Color(0.6, 0.8, 1.0), "thunder-1", "thunder-1", "", "", 6, "", true],
 		"wendel": ["Wendel, der Letzte der Torwache", "Er wartet noch auf den Befehl zum Öffnen", "Wendel, der Letzte der Torwache", "mini", "mini", 1500, Color(0.95, 0.7, 0.4), "roar-4", "bell-1", "", "", 1, "", false],
 		"zwillinge": ["Kaspar und Melchior, die Sternwächter", "Die mit den verbrannten Augen", "Der letzte Sternwächter", "boss7", "boss7b", 20000, Color(0.6, 0.65, 1.0), "roar-3", "bell-1", "p_zwillinge", "Gipfel der Sternwächter", 4, "", true],
+		"drache": ["Der Schattendrache", "Wächter der Schattenkluft", "Der Schattendrache", "boss4", "boss4", 20000, Color(0.55, 0.7, 1.0), "roar-5", "thunder-1", "k_drache", "Drachenhort", 4, "", true],
 	}
 	if not t.has(bid):
 		return {}
 	var v = t[bid]
 	var r = {"name": v[0], "title": v[1], "p2name": v[2], "music": v[3], "music2": v[4], "runes": v[5], "col": v[6], "roar": v[7], "card_sfx": v[8], "bonfire": v[9], "bonfire_title": v[10], "glut": v[11], "weapon": v[12], "side": v[13], "flag": "boss_" + bid, "phases": 2, "finisher": FINISHERS.has(bid)}
-	if bid == "wendel":
+	if bid == "wendel" or bid == "drache":
 		r.phases = 1
 	if bid == "koenig":
 		r.phases = 3

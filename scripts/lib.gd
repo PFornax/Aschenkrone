@@ -53,6 +53,10 @@ static func world(n: String) -> Material:
 		"stone_dark": return wmat("stone_dark", "brick_alb.jpg", "brick_nrm.jpg", 0.35, Color(0.42, 0.42, 0.45), 0.9)
 		"roof": return wmat("roof", "brick_alb.jpg", "brick_nrm.jpg", 0.7, Color(0.16, 0.19, 0.27), 0.65, 0.15)
 		"iron": return wmat("iron", "metal_alb.jpg", "metal_nrm.jpg", 1.0, Color(0.14, 0.13, 0.12), 0.5, 0.7)
+		"ash_floor": return wmat("ash_floor", "cobble_alb.jpg", "cobble_nrm.jpg", 0.1, Color(0.68, 0.71, 0.78), 0.95, 0.0, 1.5)
+		"ash_rock": return wmat("ash_rock", "rock_alb.jpg", "rock_nrm.jpg", 0.1, Color(0.58, 0.62, 0.72), 0.95, 0.0, 1.4)
+		"obsidian": return wmat("obsidian", "rock_alb.jpg", "rock_nrm.jpg", 0.22, Color(0.07, 0.07, 0.1), 0.35, 0.2, 1.6)
+		"ash_dark": return wmat("ash_dark", "cobble_alb.jpg", "cobble_nrm.jpg", 0.14, Color(0.22, 0.23, 0.28), 0.95, 0.0, 1.5)
 	return wmat("fallback", "noise.jpg", "", 0.3, Color(0.5, 0.5, 0.5))
 
 

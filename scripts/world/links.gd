@@ -20,6 +20,7 @@ const PAIRS: = [
 	[["felder", Vector3(0, 0, 186.6), 0.0, "boss_prinz"], ["sturm", Vector3(0, 0, -7.0), PI, ""]],
 	[["vorstadt", Vector3(-51.6, 0, 90), -PI / 2, "boss_glocke"], ["wald", Vector3(0, 0, -6.5), PI, ""]],
 	[["mond", Vector3(53, 5, 146.8), 0.0, "boss_frost"], ["gipfel", Vector3(0, 0, -7.0), PI, ""]],
+	[["hub", Vector3(36, -4, -35.2), PI, "boss_prinz"], ["kluft", Vector3(0, 0, -7.0), PI, ""]],
 	[["wald", Vector3(0, 0, 176.6), 0.0, "rift_open"], ["riss", Vector3(0, 0, -7.0), PI, ""]],
 ]
 
