@@ -106,7 +106,10 @@ static func _tunnel(w: World, m: Vector3, yaw: float):
 	_box(w, m, yaw, Vector3(0, H + 0.55, 0.2), Vector3(8.8, 1.3, 1.4), "stone_dark")
 	# punktsymmetrisch beleuchtet, damit beide Seiten gleich aussehen
 	for p in [Vector3(-2.5, 3.4, 9.0), Vector3(16.5, 3.4, 17.0), Vector3(1.5, 3.4, 15.5), Vector3(12.5, 3.4, 10.5)]:
-		w.torch(world_pos(m, yaw, p), Color(1.0, 0.55, 0.2), 0.55)
+		w.torch(world_pos(m, yaw, p), Color(1.0, 0.55, 0.2), 1.1)
+	# weiches Licht über den Knicken, damit die Mitte nicht schwarz wird
+	for p in [Vector3(0, 4.6, 13.0), Vector3(7.0, 4.6, 13.0), Vector3(14.0, 4.6, 13.0)]:
+		w.glow(world_pos(m, yaw, p), Color(1.0, 0.68, 0.42), 0.75, 9.0)
 
 static func _gate(w: World, m: Vector3, yaw: float) -> Node3D:
 	var g: = StaticBody3D.new()

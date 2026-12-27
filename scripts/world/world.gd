@@ -705,8 +705,8 @@ func _physics_process(_delta):
 	# tief im Gang spiegelt nichts mehr den Himmel des Gebiets
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED if deep else Environment.REFLECTION_SOURCE_BG
 
-const DARK: = {"ambient_light_color": Color(0.42, 0.38, 0.36), "ambient_light_energy": 1.7, "fog_light_color": Color(0.05, 0.045, 0.045), "fog_density": 0.012,
-	"tonemap_exposure": 1.25, "adjustment_saturation": 0.6, "glow_intensity": 0.6, "volumetric_fog_density": 0.012, "volumetric_fog_albedo": Color(0.3, 0.3, 0.3), "volumetric_fog_emission": Color(0.05, 0.045, 0.045)}
+const DARK: = {"ambient_light_color": Color(0.6, 0.52, 0.45), "ambient_light_energy": 2.5, "fog_light_color": Color(0.05, 0.045, 0.045), "fog_density": 0.012,
+	"tonemap_exposure": 1.3, "adjustment_saturation": 0.6, "glow_intensity": 0.6, "volumetric_fog_density": 0.012, "volumetric_fog_albedo": Color(0.3, 0.3, 0.3), "volumetric_fog_emission": Color(0.05, 0.045, 0.045)}
 
 func _tunnel_mood(f: float):
 	if f <= 0.0 and tunnel_env.is_empty():
