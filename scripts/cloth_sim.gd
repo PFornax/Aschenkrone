@@ -14,7 +14,7 @@ const ALLE_KNOCHEN: = ["pelvis", "spine_02", "spine_03", "neck_01", "upperarm_l"
 	"thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "foot_r"]
 # [Knochen A, Knochen B, Radius]
 const KAPSELN: = {
-	"stoff_umhang": [["pelvis", "spine_03", 0.165], ["thigh_l", "calf_l", 0.150], ["thigh_r", "calf_r", 0.150], ["calf_l", "foot_l", 0.105], ["calf_r", "foot_r", 0.105],
+	"stoff_umhang": [["pelvis", "spine_03", 0.130], ["thigh_l", "calf_l", 0.150], ["thigh_r", "calf_r", 0.150], ["calf_l", "foot_l", 0.105], ["calf_r", "foot_r", 0.105],
 		["upperarm_l", "lowerarm_l", 0.075], ["upperarm_r", "lowerarm_r", 0.075]],
 	"stoff_schoss": [["thigh_l", "calf_l", 0.105], ["thigh_r", "calf_r", 0.105], ["calf_l", "foot_l", 0.080], ["calf_r", "foot_r", 0.080]],
 }
@@ -216,6 +216,12 @@ func _takt(delta: float):
 			var brust: Vector3 = ort["spine_03"]
 			for i in range(s, n):
 				var d: = (p[i] - brust).dot(vorn) - (0.03 * (i / s) - 0.05) * gr
+				if d > 0.0:
+					p[i] -= vorn * d
+					alt[i] -= vorn * d
+			# Die oberen Zeilen liegen auf dem Rücken auf und drücken nicht durch das Wams
+			for i in range(s, s * 3):
+				var d: = (p[i] - m * t.ruhe[i]).dot(vorn)
 				if d > 0.0:
 					p[i] -= vorn * d
 					alt[i] -= vorn * d

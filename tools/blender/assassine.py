@@ -528,7 +528,7 @@ def kopf():
         haut = bild_lesen("assassine_haut.jpg")
         c = abtasten(haut, lo[0] + F.x, lo[1] + F.y)
         g = c.mean(-1, keepdims=True)
-        F.farbe = ((c * 0.6 + g * 0.4) * np.array([0.40, 0.35, 0.325])).astype(np.float32)
+        F.farbe = ((c * 0.6 + g * 0.4) * np.array([0.27, 0.225, 0.205])).astype(np.float32)
         # Ruß um die Augen (Augen liegen im Texturfeld symmetrisch zur Mitte)
         F.h = 0.0011 * (gauss1(gauss1(g[..., 0], 1, 0, False), 1, 1, False) - g[..., 0].mean()) * 3
         n = fbm(F.p, 90.0, 4, 3)
@@ -569,8 +569,8 @@ def maske():
     def auf(t, w):
         z = 1.46 + 0.22 * t
         v = vorn(w)
-        wulst = 0.034 * (1 - glatt(1.50, 1.575, z)) + 0.0075
-        return wulst + 0.013 * np.exp(-((w - math.pi) / 0.42) ** 2) * glatt(1.60, 1.645, z) + 0.006 * np.sin(w * 3 + z * 90) * (1 - glatt(1.52, 1.58, z)) + 0.004 * (1 - v)
+        wulst = 0.034 * (1 - glatt(1.50, 1.575, z)) * glatt(0.25, 0.65, v) + 0.0075      # im Nacken flach, sonst drückt es durch
+        return wulst + 0.013 * np.exp(-((w - math.pi) / 0.42) ** 2) * glatt(1.60, 1.645, z) + 0.006 * np.sin(w * 3 + z * 90) * (1 - glatt(1.52, 1.58, z)) 
     ts = tz(zs, 1.46, 1.68)
 
     def flaeche(t, w, a):     # Oberkante fällt zu den Seiten hin ab
@@ -588,12 +588,13 @@ def maske():
             dunkel(F, np.exp(-np.abs(d - 0.0) * 260) * (d < 0.001), 0.6)
         falten(F, 0.0032, (13, 13, 46), 21)
         schmutz(F, 0.25 - F.q * 0.5, (0.06, 0.05, 0.042), 3)
+        F.farbe = misch(F.farbe, np.asarray(UMHANG), 1 - glatt(0.15, 0.27, np.minimum(F.u, 1 - F.u)))    # hinten wie die Kapuze
     rohr("maske", H, ts, 14, auf, 0.215, malen, "kopf", umkehren=drehsinn(S, ts), dichte=1.1)
 
 
 def haube():
     S = FORM["haube"]
-    zs = np.array([1.462, 1.52, 1.58, 1.64, 1.69, 1.727, 1.757, 1.781, 1.806, 1.830, 1.843])
+    zs = np.array([1.440, 1.52, 1.58, 1.64, 1.69, 1.727, 1.757, 1.781, 1.806, 1.830, 1.843])
     luecke = reihe([1.40, 1.46, 1.53, 1.585, 1.64, 1.69, 1.725, 1.752, 1.775, 1.795, 1.9], [1.0, 0.90, 0.80, 0.82, 0.84, 0.80, 0.68, 0.48, 0.24, 0.0, 0.0])
     nu = 14
     U1 = np.linspace(-1, 1, nu + 1)
@@ -605,7 +606,7 @@ def haube():
         w = TAU + u * (math.pi - g) * (1 - 0.04 * tief)
         rand = glatt(0.55, 1.0, np.abs(u))
         oben = glatt(1.64, 1.76, z) * (1 - glatt(1.79, 1.85, z))
-        a = 0.019 + 0.034 * (1 - glatt(1.46, 1.58, z)) + rand * (0.012 + 0.044 * oben) + 0.022 * (1 - np.abs(u)) * glatt(1.62, 1.74, z) * (1 - glatt(1.78, 1.86, z))
+        a = 0.019 + (0.026 + 0.010 * glatt(0.55, 0.1, np.abs(u))) * (1 - glatt(1.46, 1.58, z)) + rand * (0.012 + 0.044 * oben) + 0.022 * (1 - np.abs(u)) * glatt(1.62, 1.74, z) * (1 - glatt(1.78, 1.86, z))
         a = a + 0.005 * np.sin(u * 9 + z * 40) * (1 - glatt(1.60, 1.75, z))
         a = a - 0.030 * tief
         return S(tz(z, 1.48, 1.875), w, a)
@@ -615,7 +616,7 @@ def haube():
     # Spitze schließen
     for i in range(len(zs)):          # Zipfel sinkt nach hinten
         P[i, :, 1] += 0.030 * glatt(1.77, 1.85, zs[i])
-    P[-1] = P[-1].mean(0) + (P[-1] - P[-1].mean(0)) * 0.45 + np.array([0, 0.004, 0.0])
+    P[-1] = P[-1].mean(0) + (P[-1] - P[-1].mean(0)) * 0.05 + np.array([0, 0.004, 0.002])
     n = P.shape[1]
     xs = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P[4], axis=0), axis=-1))])
     ys = (zs - zs[0]) / (zs[-1] - zs[0])
@@ -1213,8 +1214,14 @@ def umhang():
         for j in range(sp):
             k = u[j]
             x = k * (0.185 + 0.165 * t ** 0.8)
-            y = 0.135 - 0.055 * abs(k) ** 2.2 + 0.075 * t + 0.030 * t * math.cos(k * 3 * math.pi)
-            N[i, j] = (x, y, 1.425 - 0.015 * abs(k) - 0.90 * t)
+            zz = 1.415 - 0.015 * abs(k) - 0.90 * t
+            ruecken = -0.2 + strahl(BAUM["schulter"], (k * 0.17, 0.45, 1.415), (k * 0.17, -0.2, 1.415), 0.3) + 0.006     # liegt unter dem Überwurf
+            y = ruecken + 0.010 * min(1, t * 6) + 0.085 * t + 0.030 * t * math.cos(k * 3 * math.pi)
+            if 0 < i < 4:       # über dem Lederwams bleiben, auch zwischen den Gitterpunkten
+                for dz in (-0.05, 0.0, 0.05):
+                    q = strahl(BAUM["rumpf"], (min(max(x, -0.13), 0.13), 0.45, zz + dz), (min(max(x, -0.13), 0.13), -0.2, zz + dz), 0.0)
+                    y = max(y, -0.2 + q + 0.032)
+            N[i, j] = (x, y, zz)
     masse = (0.80, 0.90)
 
     def malen(F):
