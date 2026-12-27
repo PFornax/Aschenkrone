@@ -7,7 +7,7 @@ const SHADE = Color(0.42, 0.3, 0.95)
 
 func stats() -> Dictionary:
 	return {"hp": 3800.0, "poise": 300.0, "sight": 90.0, "walk": 0.0, "run": 0.0, "aggr": 0.75, "scale": 1.0, "radius": 2.6, "height": 5.0,
-		"dragon": true, "model_offset": Vector3(0, 0, 11), "idle": "Drache_Lauern", "walk_an": "Drache_Lauern", "run_an": "Drache_Lauern", "death_an": "Drache_Finale", "body": "stone_dark", "dodge": 0.0}
+		"dragon": true, "model_offset": Vector3(0, 0, 14.9), "idle": "Drache_Lauern", "walk_an": "Drache_Lauern", "run_an": "Drache_Lauern", "death_an": "Drache_Finale", "body": "stone_dark", "dodge": 0.0}
 
 # Angriff, der auf einem Clip des Drachen läuft. hit = [Beginn, Ende] in Sekunden des Clips.
 func an(clip: String, hit: Array, x: = {}) -> Dictionary:

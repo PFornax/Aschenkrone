@@ -305,8 +305,195 @@ static func burn_out(f: Node3D, after: float):
 				c.emitting = false
 			elif c is OmniLight3D:
 				c.set_script(null) # sonst flackert es gegen das Ausblenden an
-				c.create_tween().tween_property(c, "light_energy", 0.0, 1.2))
+				c.create_tween().tween_property(c, "light_energy", 0.0, 1.2)
+			elif c is MeshInstance3D and c.material_override is ShaderMaterial:
+				var m: ShaderMaterial = c.material_override
+				c.create_tween().tween_method(func(v): m.set_shader_parameter("fade", v), 1.0, 0.0, 1.4))
 	tw.tween_interval(2.5)
+	tw.tween_callback(f.queue_free)
+
+# Oertliche Brandstelle: verkohlter Boden mit gluehenden Rissen, mehreren Feuerzungen,
+# Glutfunken, Rauch und Licht. Ersetzt das alte einzelne Feuer-Objekt am Boden.
+static func ground_fire(parent: Node, pos: Vector3, radius: = 1.6, col: = Color(1.0, 0.42, 0.08), life: = 3.5, light: = true) -> Node3D:
+	var root = Node3D.new()
+	parent.add_child(root)
+	var at: Vector3 = pos
+	if parent is Node3D and parent.is_inside_tree():
+		var q = PhysicsRayQueryParameters3D.create(pos + Vector3(0, 0.8, 0), pos + Vector3(0, -4.0, 0), 1)
+		var hit = parent.get_world_3d().direct_space_state.intersect_ray(q)
+		if hit and hit.normal.y > 0.55:
+			at = hit.position
+	root.global_position = at
+	var r: float = max(radius, 0.7)
+	var bed = MeshInstance3D.new()
+	var plane = PlaneMesh.new()
+	plane.size = Vector2(r * 2.9, r * 2.9)
+	bed.mesh = plane
+	bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bed.material_override = ground_fire_mat(col)
+	bed.position.y = 0.035
+	bed.rotation.y = randf() * TAU
+	root.add_child(bed)
+	# Flammenzungen: ein grosser Kern und ein Kranz kleiner Feuer
+	var core: float = clampf(r * 0.52, 0.75, 2.4)
+	var f0 = _flame_cluster(col, core)
+	f0.position = Vector3(0, 0.04, 0)
+	root.add_child(f0)
+	var ring_n: int = clampi(int(r * 1.4) + 2, 4, 9)
+	for i in ring_n:
+		var a = i * TAU / ring_n + randf_range(-0.3, 0.3)
+		var rr = r * randf_range(0.48, 0.74)
+		var f = _flame_cluster(col, core * randf_range(0.42, 0.7))
+		f.position = Vector3(cos(a) * rr, 0.04, sin(a) * rr)
+		root.add_child(f)
+	# Aufsteigende Glut
+	var e = particles(Color(1.0, 0.6, 0.2), clampi(int(18.0 * r), 14, 60), 0.03, 2.0, true, "spark.png")
+	e.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	e.emission_sphere_radius = r * 0.62
+	e.direction = Vector3.UP
+	e.spread = 28
+	e.initial_velocity_min = 0.7
+	e.initial_velocity_max = 2.2
+	e.gravity = Vector3(0.1, 1.1, 0.05)
+	e.damping_min = 0.3
+	e.damping_max = 1.2
+	e.position.y = 0.15
+	e.preprocess = 1.0
+	root.add_child(e)
+	# Rauchfahne
+	var w = particles(Color(0.08, 0.065, 0.06, 0.32), clampi(int(9.0 * r), 6, 28), 0.24 * core, 2.6, false, "smoke.png")
+	w.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	w.emission_sphere_radius = r * 0.5
+	w.direction = Vector3.UP
+	w.spread = 16
+	w.initial_velocity_min = 0.8
+	w.initial_velocity_max = 1.7
+	w.gravity = Vector3(0.1, 0.45, 0)
+	w.position.y = 0.45 * core
+	w.preprocess = 1.2
+	root.add_child(w)
+	if light:
+		var l = OmniLight3D.new()
+		l.light_color = col.lightened(0.2)
+		l.light_energy = 2.4 * clampf(r * 0.5, 0.8, 2.2)
+		l.omni_range = 7.5 * clampf(r * 0.7, 1.0, 2.4)
+		l.position.y = 0.6
+		l.set_script(load("res://scripts/flicker.gd"))
+		root.add_child(l)
+	return root
+
+static func ground_fire_mat(col: Color) -> ShaderMaterial:
+	var m = ShaderMaterial.new()
+	m.shader = load("res://assets/shaders/brand.gdshader")
+	m.set_shader_parameter("tint", col)
+	m.set_shader_parameter("glow", 2.6)
+	m.set_shader_parameter("fade", 1.0)
+	m.set_shader_parameter("noise_tex", Lib.tex("noise.jpg"))
+	m.set_shader_parameter("time_offset", randf() * 10.0)
+	m.render_priority = 1
+	return m
+
+static func _flame_cluster(col: Color, scale: float) -> Node3D:
+	var n = Node3D.new()
+	var p = particles(col, int(clamp(20.0 * scale, 10.0, 44.0)), 0.2 * scale, 0.72, true, "flame.png")
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.14 * scale
+	p.direction = Vector3.UP
+	p.spread = 12
+	p.initial_velocity_min = 0.5 * scale + 0.15
+	p.initial_velocity_max = 1.15 * scale + 0.25
+	p.gravity = Vector3(0.08, 0.75, 0.04)
+	p.scale_amount_min = 0.6
+	p.scale_amount_max = 1.25
+	p.damping_min = 0.3
+	p.damping_max = 0.9
+	p.preprocess = 1.0
+	n.add_child(p)
+	var k = particles(col.lerp(Color(1.0, 0.9, 0.6), 0.5), int(clamp(6.0 * scale, 3.0, 14.0)), 0.11 * scale, 0.55, true, "spark.png")
+	k.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	k.emission_sphere_radius = 0.09 * scale
+	k.direction = Vector3.UP
+	k.spread = 14
+	k.initial_velocity_min = 0.35 * scale
+	k.initial_velocity_max = 0.9 * scale
+	k.gravity = Vector3(0.05, 0.65, 0)
+	n.add_child(k)
+	return n
+
+# Brennender Koerper: Flammen, die an der Figur haengen und mit ihr mitlaufen.
+static func burning(parent: Node3D, scale: = 1.0) -> Node3D:
+	var root = Node3D.new()
+	parent.add_child(root)
+	var body = particles(Color(1.0, 0.45, 0.08), int(clamp(26.0 * scale, 14.0, 60.0)), 0.2 * scale, 0.62, true, "flame.png")
+	body.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	body.emission_box_extents = Vector3(0.28 * scale, 0.34 * scale, 0.2 * scale)
+	body.direction = Vector3.UP
+	body.spread = 14
+	body.initial_velocity_min = 0.5 * scale + 0.2
+	body.initial_velocity_max = 1.15 * scale + 0.35
+	body.gravity = Vector3(0, 0.9, 0)
+	body.scale_amount_min = 0.55
+	body.scale_amount_max = 1.15
+	body.damping_min = 0.3
+	body.damping_max = 0.8
+	body.position = Vector3(0, 0.62 * scale, 0)
+	body.preprocess = 0.8
+	root.add_child(body)
+	var core = particles(Color(1.0, 0.82, 0.45), int(clamp(10.0 * scale, 5.0, 20.0)), 0.11 * scale, 0.5, true, "spark.png")
+	core.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	core.emission_box_extents = Vector3(0.22 * scale, 0.4 * scale, 0.16 * scale)
+	core.direction = Vector3.UP
+	core.spread = 16
+	core.initial_velocity_min = 0.4 * scale
+	core.initial_velocity_max = 0.95 * scale
+	core.gravity = Vector3(0, 0.7, 0)
+	core.position = Vector3(0, 0.7 * scale, 0)
+	root.add_child(core)
+	var s = particles(Color(1.0, 0.62, 0.22), int(clamp(14.0 * scale, 8.0, 28.0)), 0.022 * scale + 0.006, 1.5, true, "spark.png")
+	s.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	s.emission_box_extents = Vector3(0.3 * scale, 0.5 * scale, 0.22 * scale)
+	s.direction = Vector3.UP
+	s.spread = 26
+	s.initial_velocity_min = 0.5 * scale
+	s.initial_velocity_max = 1.5 * scale + 0.2
+	s.gravity = Vector3(0.15, 0.9, 0.05)
+	s.damping_min = 0.3
+	s.damping_max = 1.0
+	s.position = Vector3(0, 0.8 * scale, 0)
+	root.add_child(s)
+	var w = particles(Color(0.09, 0.075, 0.07, 0.28), int(clamp(6.0 * scale, 4.0, 14.0)), 0.2 * scale, 1.6, false, "smoke.png")
+	w.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	w.emission_box_extents = Vector3(0.2 * scale, 0.45 * scale, 0.15 * scale)
+	w.direction = Vector3.UP
+	w.spread = 12
+	w.initial_velocity_min = 0.7 * scale
+	w.initial_velocity_max = 1.3 * scale
+	w.gravity = Vector3(0.1, 0.5, 0)
+	w.position = Vector3(0, 1.1 * scale, 0)
+	w.preprocess = 1.0
+	root.add_child(w)
+	var l = OmniLight3D.new()
+	l.light_color = Color(1.0, 0.55, 0.22)
+	l.light_energy = 1.5 * clampf(scale, 0.6, 2.0)
+	l.omni_range = 5.5 * clampf(scale, 0.7, 2.0)
+	l.position.y = 0.9 * scale
+	l.set_script(load("res://scripts/flicker.gd"))
+	root.add_child(l)
+	return root
+
+# Brennen beenden: Flammen hoeren auf, Licht blendet aus, danach wird der Effekt frei gegeben.
+static func extinguish(f: Node3D):
+	if f == null or not is_instance_valid(f) or f.has_meta("out"):
+		return
+	f.set_meta("out", true)
+	for c in f.get_children():
+		if c is CPUParticles3D:
+			c.emitting = false
+		elif c is OmniLight3D:
+			c.set_script(null)
+			c.create_tween().tween_property(c, "light_energy", 0.0, 0.5)
+	var tw = f.create_tween()
+	tw.tween_interval(2.2)
 	tw.tween_callback(f.queue_free)
 
 static func fire(parent: Node, pos: Vector3, scale: = 1.0, col: = Color(1.0, 0.45, 0.08), light: = true) -> Node3D:

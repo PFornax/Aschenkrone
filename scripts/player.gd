@@ -37,6 +37,9 @@ var step_acc: = 0.0
 var ghost_t: = 0.0
 var interact_obj = null
 var slow: = 0.0
+var burn_t: = 0.0
+var burn_dps: = 0.0
+var burn_fx: Node3D = null
 var control: = true
 var rest: BonfireRest
 var fall_start: = 0.0
@@ -100,6 +103,11 @@ func full_restore():
 	flask_hp = G.S.flask_hp
 	flask_mp = G.S.flask_total - G.S.flask_hp
 	slow = 0.0
+	burn_t = 0.0
+	burn_dps = 0.0
+	if burn_fx:
+		Fx.extinguish(burn_fx)
+		burn_fx = null
 	for k in G.buffs:
 		G.buffs[k] = 0.0
 	move_vel = Vector3.ZERO
@@ -221,6 +229,8 @@ func _physics_process(delta):
 	grace -= delta
 	deflect_age += delta
 	slow = max(0.0, slow - delta)
+	if not dead:
+		_tick_burn(delta)
 	tick_poise(delta)
 	if lock and ( not is_instance_valid(lock) or lock.dead or lock.global_position.distance_to(global_position) > 45):
 		var was = lock
@@ -1068,6 +1078,8 @@ func receive_hit(from, dmg: float, poise_dmg: float, parryable: bool, info: = {}
 	G.main.hud.hurt()
 	if info.get("frost", false):
 		slow = 2.5
+	if info.get("el", "") == "feuer" and info.get("elp", 0.0) >= 0.45:
+		ignite(1.0 if info.get("elp", 0.0) >= 0.9 else 0.7)
 	if dead:
 		return
 	rig.show_flask(false)
@@ -1090,6 +1102,30 @@ func receive_hit(from, dmg: float, poise_dmg: float, parryable: bool, info: = {}
 		rig.restart("Hit_Chest", 0.04, 0.9)
 	iframes = max(iframes, 0.25)
 
+func ignite(power: float = 1.0):
+	if dead or cheat():
+		return
+	var k: float = clampf(G.armor_res().get("feuer", 1.0), 0.2, 2.0)
+	burn_t = max(burn_t, 4.0)
+	burn_dps = max_hp * 0.035 * k * power
+	if burn_fx == null or not is_instance_valid(burn_fx):
+		burn_fx = Fx.burning(self, 1.0)
+	G.main.hud.effect(self, "Brennt", Dmg.color_of("feuer"))
+
+func _tick_burn(delta: float):
+	if burn_t <= 0.0:
+		return
+	var before: = int(burn_t * 2.0)
+	burn_t -= delta
+	if int(max(0.0, burn_t) * 2.0) != before:
+		damage_raw(burn_dps * 0.5)
+		Fx.burst(G.main.fx_root, global_position + Vector3(0, 1.0, 0), Dmg.color_of("feuer"), 10, 2.0, 0.07, 0.5, true, 2.0)
+	if burn_t <= 0.0:
+		burn_t = 0.0
+		if burn_fx:
+			Fx.extinguish(burn_fx)
+			burn_fx = null
+
 func damage_raw(v: float):
 	if god or cheat() or dead or resting():
 		return
@@ -1103,6 +1139,10 @@ func die():
 	dead = true
 	hp = 0
 	lock = null
+	burn_t = 0.0
+	if burn_fx:
+		Fx.extinguish(burn_fx)
+		burn_fx = null
 	set_state("dead")
 	rig.show_flask(false)
 	rig.set_trail(false)

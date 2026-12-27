@@ -28,6 +28,7 @@ const OPTIONS: = [
 		["g_sky", "Himmel", ["Farbverlauf", "Wolken", "Feine Wolken"]],
 		["g_plants", "Pflanzendichte  *", ["Niedrig", "Normal", "Dicht"]],
 		["g_plantfx", "Lebendige Pflanzen", ["Aus", "An"]],
+		["g_relief", "Heightmaps (Boden und Wände)", ["Aus", "Niedrig", "Hoch", "Sehr hoch"]],
 		["g_wet", "Nasser Boden und Pfützen", ["Aus", "An"]],
 		["g_motes", "Schwebeteilchen und Bodennebel", ["Aus", "An"]],
 	]],
@@ -36,10 +37,10 @@ const OPTIONS: = [
 const SCALES: = [0.67, 0.77, 1.0, 1.25]
 
 const PRESETS: = {
-	"niedrig": {"g_scale": 1, "g_aa": 1, "g_dof": 0, "g_bloom": 1, "g_grade": 1, "g_film": 0, "g_shadows": 1, "g_lshadows": 0, "g_ao": 0, "g_bounce": 0, "g_reflect": 0, "g_fog": 0, "g_sky": 1, "g_plants": 0, "g_plantfx": 0, "g_wet": 0, "g_motes": 0},
-	"mittel": {"g_scale": 2, "g_aa": 2, "g_dof": 1, "g_bloom": 1, "g_grade": 1, "g_film": 1, "g_shadows": 2, "g_lshadows": 0, "g_ao": 1, "g_bounce": 1, "g_reflect": 0, "g_fog": 1, "g_sky": 1, "g_plants": 1, "g_plantfx": 1, "g_wet": 1, "g_motes": 1},
-	"hoch": {"g_scale": 2, "g_aa": 2, "g_dof": 1, "g_bloom": 1, "g_grade": 1, "g_film": 1, "g_shadows": 2, "g_lshadows": 1, "g_ao": 2, "g_bounce": 2, "g_reflect": 0, "g_fog": 2, "g_sky": 2, "g_plants": 1, "g_plantfx": 1, "g_wet": 1, "g_motes": 1},
-	"cinema": {"g_scale": 2, "g_aa": 2, "g_dof": 2, "g_bloom": 1, "g_grade": 1, "g_film": 1, "g_shadows": 3, "g_lshadows": 2, "g_ao": 3, "g_bounce": 3, "g_reflect": 1, "g_fog": 3, "g_sky": 2, "g_plants": 2, "g_plantfx": 1, "g_wet": 1, "g_motes": 1},
+	"niedrig": {"g_scale": 1, "g_aa": 1, "g_dof": 0, "g_bloom": 1, "g_grade": 1, "g_film": 0, "g_shadows": 1, "g_lshadows": 0, "g_ao": 0, "g_bounce": 0, "g_reflect": 0, "g_fog": 0, "g_sky": 1, "g_plants": 0, "g_plantfx": 0, "g_relief": 0, "g_wet": 0, "g_motes": 0},
+	"mittel": {"g_scale": 2, "g_aa": 2, "g_dof": 1, "g_bloom": 1, "g_grade": 1, "g_film": 1, "g_shadows": 2, "g_lshadows": 0, "g_ao": 1, "g_bounce": 1, "g_reflect": 0, "g_fog": 1, "g_sky": 1, "g_plants": 1, "g_plantfx": 1, "g_relief": 1, "g_wet": 1, "g_motes": 1},
+	"hoch": {"g_scale": 2, "g_aa": 2, "g_dof": 1, "g_bloom": 1, "g_grade": 1, "g_film": 1, "g_shadows": 2, "g_lshadows": 1, "g_ao": 2, "g_bounce": 2, "g_reflect": 0, "g_fog": 2, "g_sky": 2, "g_plants": 1, "g_plantfx": 1, "g_relief": 2, "g_wet": 1, "g_motes": 1},
+	"cinema": {"g_scale": 2, "g_aa": 2, "g_dof": 2, "g_bloom": 1, "g_grade": 1, "g_film": 1, "g_shadows": 3, "g_lshadows": 2, "g_ao": 3, "g_bounce": 3, "g_reflect": 1, "g_fog": 3, "g_sky": 2, "g_plants": 2, "g_plantfx": 1, "g_relief": 3, "g_wet": 1, "g_motes": 1},
 }
 
 static func v(key: String) -> int:
@@ -59,13 +60,20 @@ static func step_option(key: String, n: int, d: int):
 		if PRESETS[id].keys().all(func(k): return v(k) == PRESETS[id][k]):
 			G.cfg.preset = id
 
+# Heightmaps aus, oder an in der zuletzt gewählten Stufe
+static func toggle_relief():
+	var stufe: = v("g_relief")
+	if stufe > 0:
+		G.cfg["relief_stufe"] = stufe
+	step_option("g_relief", 4, -stufe if stufe > 0 else clampi(int(G.cfg.get("relief_stufe", 2)), 1, 3))
+
 # Alte Spielstände kennen nur "quality" 0..2
 static func migrate(had_preset: bool):
 	if not had_preset:
 		set_preset(["niedrig", "mittel", "hoch"][clampi(int(G.cfg.get("quality", 2)), 0, 2)])
 	for k in PRESETS.hoch:
 		if not G.cfg.has(k):
-			G.cfg[k] = PRESETS.hoch[k]
+			G.cfg[k] = PRESETS.get(G.cfg.preset, PRESETS.hoch)[k]
 
 # ---------------------------------------------------------------- Renderer
 
@@ -93,6 +101,7 @@ static func apply_renderer(vp: Viewport):
 	RenderingServer.camera_attributes_set_dof_blur_quality(RenderingServer.DOF_BLUR_QUALITY_MEDIUM if v("g_scale") < 3 and v("g_ao") < 3 else RenderingServer.DOF_BLUR_QUALITY_HIGH, true)
 	RenderingServer.global_shader_parameter_set("gfx_plantfx", float(v("g_plantfx")))
 	RenderingServer.global_shader_parameter_set("gfx_wet", float(v("g_wet")))
+	RenderingServer.global_shader_parameter_set("gfx_relief", [0.0, 10.0, 20.0, 36.0][v("g_relief")])
 
 # Gilt für Gebiete und für die Kulissen der Zwischensequenzen
 static func apply_env(env: Environment, themed: = false):
@@ -118,6 +127,9 @@ static func apply_env(env: Environment, themed: = false):
 	env.ssr_fade_out = 2.0
 	env.glow_enabled = v("g_bloom") > 0
 	var fog: = v("g_fog") > 0
+	# Mit zeitlicher Glättung bleibt eine defekte Nebelzelle (NaN) stehen und frisst sich als
+	# schwarze Blöcke über das ganze Bild (Godot-Fehler 87136). Ohne sie heilt es im nächsten Bild.
+	env.volumetric_fog_temporal_reprojection_enabled = false
 	if not fog or not themed:
 		env.volumetric_fog_enabled = fog
 
@@ -160,6 +172,7 @@ const THEME_SKY: = {
 	"dream": [0.55, Color(0.75, 0.55, 1.0), Color(0.1, 0.04, 0.22), 0.6, 0.0],
 	"blizzard": [0.95, Color(0.75, 0.84, 1.0), Color(0.18, 0.24, 0.4), 6.0, 0.0],
 	"inferno": [0.86, Color(1.0, 0.38, 0.06), Color(0.1, 0.02, 0.01), 3.0, 0.0],
+	"kluft": [0.86, Color(0.78, 0.8, 0.82), Color(0.16, 0.175, 0.195), 1.5, 1.0],
 }
 
 static func make_sky(o: Dictionary) -> Sky:

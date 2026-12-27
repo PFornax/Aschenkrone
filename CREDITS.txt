@@ -7,7 +7,7 @@ Animationen und Grundfigur (CC0): Quaternius, "Universal Animation Library" 1 un
 Pflanzen, Bäume, Felsen (CC0): Quaternius, "Stylized Nature MegaKit"
 Fässer, Kisten, Truhen (CC0): KayKit "Dungeon Remastered", Kay Lousberg
 Fels- und Bodentexturen (CC0): ambientCG
-Pflaster- und Kiestexturen (CC BY 4.0): Babylon.js Assets, github.com/BabylonJS/Assets
+Kiestexturen (CC BY 4.0): Babylon.js Assets, github.com/BabylonJS/Assets
   Lizenz: https://creativecommons.org/licenses/by/4.0/  (verändert: entsättigt und angepasst)
 Holz- und Ziegeltexturen: Beispieltexturen aus three.js (github.com/mrdoob/three.js)
 Soundeffekte (bearbeitet: tiefer gestimmt, gefiltert, mit Hall):
@@ -45,7 +45,10 @@ Zusätzliche Musik (CC0, opengameart.org)
 - "A Lonely and Mournful Tune": Some Weirdo
 Neue Modelle (armory2.glb, props2.glb): für dieses Spiel prozedural in Blender erstellt.
 Neue Modelle (props3.glb: Katana und Kulissenteile): für dieses Spiel prozedural in Blender erstellt.
+Bodenziegel (assets/tex/cobble_*): für dieses Spiel prozedural in Blender erstellt (tools/blender/bodenziegel.py).
+Höhenkarte der Mauerziegel (assets/tex/brick_orh.png): aus der vorhandenen Normalenkarte berechnet (tools/wandhoehe.py).
 Glutmal (assets/models/glutmal): für dieses Spiel prozedural in Blender erstellt (tools/blender/glutmal.py).
+Fackelhalter (Feuerschale) und Wandfackel (assets/models/fackelhalter.glb): für dieses Spiel prozedural in Blender erstellt (tools/blender/fackelhalter.py).
 
 Kampf- und Gebietsmusik (CC0, opengameart.org, über github.com/zuujis-cc0; in Lautstärke angeglichen)
   Vharok: "Evil3 - Apocalypse" aus "JRPG Pack 3 Evil" (Juhani Junkala / SubspaceAudio); Phase 2: "Final Stand" 4.1 (Centurion_of_war)

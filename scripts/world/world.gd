@@ -623,14 +623,16 @@ func ruine(typ: String, pos: Vector3, yaw: float, s: = 1.0):
 
 
 func torch(pos: Vector3, col: = Color(1.0, 0.5, 0.15), s: = 0.7):
-	box(pos + Vector3(0, -0.45, 0), Vector3(0.1, 0.9, 0.1), "iron", Vector3.ZERO, false)
-	Fx.fire(deco, pos, s, col, true)
+	# Wandfackel aus Blender (tools/blender/fackelhalter.py): Feuerkorb mit Glutbett und Krone, Schaft mit Spitze nach unten
+	var k = 0.8 + 0.4 * s
+	prop("fackel", pos, rf(0.0, TAU), Vector3.ONE * k)
+	Fx.fire(deco, pos + Vector3(0, -0.06 * k, 0), s, col, true)
 
 func brazier(pos: Vector3, col: = Color(1.0, 0.45, 0.1)):
-	box(pos + Vector3(0, 0.45, 0), Vector3(0.25, 0.9, 0.25), "iron", Vector3.ZERO, false)
-	box(pos + Vector3(0, 1.0, 0), Vector3(0.8, 0.25, 0.8), "iron", Vector3.ZERO, false)
-	cylinder_col(pos, 0.4, 1.2)
-	Fx.fire(deco, pos + Vector3(0, 1.25, 0), 1.3, col, true)
+	# Neue Feuerschale aus Blender (tools/blender/fackelhalter.py): Krone auf der Schale, Glutbett, Steinplatte
+	prop("fackelhalter", pos, rf(0.0, TAU))
+	cylinder_col(pos, 0.5, 1.2)
+	Fx.fire(deco, pos + Vector3(0, 1.06, 0), 1.3, col, true)
 
 func lantern(pos: Vector3, col: = Color(1.0, 0.65, 0.3), energy: = 2.2):
 	prop("lantern", pos)
@@ -997,7 +999,7 @@ func ring_wall(center: Vector3, r: float, gap: = 0.2, h: = 12.0):
 			continue
 		box(center + Vector3(sin(a) * r, h / 2.0, cos(a) * r), Vector3(TAU * r / n + 0.3, h, 0.5), "stone", Vector3(0, a, 0), true, false)
 
-func disc_floor(center: Vector3, r: float, mat: String, thick: = 1.0):
+func disc_floor(center: Vector3, r: float, mat: String, thick: = 1.0, mat_override: Material = null) -> MeshInstance3D:
 	var sb = StaticBody3D.new()
 	var cs = CollisionShape3D.new()
 	var sh = CylinderShape3D.new()
@@ -1012,10 +1014,11 @@ func disc_floor(center: Vector3, r: float, mat: String, thick: = 1.0):
 	cm.height = thick
 	cm.radial_segments = 64
 	mi.mesh = cm
-	mi.material_override = Lib.world(ground_name(mat))
+	mi.material_override = mat_override if mat_override != null else Lib.world(ground_name(mat))
 	sb.add_child(mi)
 	nav.add_child(sb)
 	sb.position = center - Vector3(0, thick / 2.0, 0)
+	return mi
 
 func finish():
 	var nm = NavigationMesh.new()
@@ -1445,7 +1448,16 @@ static func _bark() -> StandardMaterial3D:
 
 # ---------------------------------------------------------------- Phasen-Looks
 
+# Stärke und Radius der leuchtenden Schattenadern im Boden der Schattenkluft-Arena
+func _kluft_riss(g: float, r: float):
+	for n in get_tree().get_nodes_in_group("kluft_riss"):
+		var m = n.material_override
+		if m is ShaderMaterial:
+			m.set_shader_parameter("glow_intensity", g)
+			m.set_shader_parameter("glow_radius", r)
+
 func reset_arena_theme():
+	_kluft_riss(1.8 if G.flag("boss_drache") else 2.2, 20.0 if G.flag("boss_drache") else 24.0)
 	if theme_node == null:
 		return
 	theme_node.queue_free()
@@ -1701,6 +1713,17 @@ func arena_theme(theme: String):
 				mi.rotation = Vector3(rng.randf_range(-0.2, 0.2), a, rng.randf_range(-0.2, 0.2))
 				mi.material_override = ice
 			_storm(Color(0.92, 0.95, 1.0, 0.85), 1100, 0.05, Vector3(5.0, -1.6, 2.0), 5.0)
+		"kluft":
+			# Die Felskulisse der Schattenkluft bleibt stehen; Licht, Himmel, Aschesturm und
+			# die leuchtenden Schattenadern im Boden ziehen mit dem Kampf mit.
+			env.glow_intensity = 0.62
+			env.glow_bloom = 0.06
+			env.volumetric_fog_enabled = true
+			env.volumetric_fog_density = 0.0085
+			_mood(Color(0.20, 0.26, 0.35), Color(0.58, 0.64, 0.70), Color(0.58, 0.63, 0.72), 1.2, Color(0.44, 0.49, 0.56), 0.0062, Color(0.76, 0.84, 0.95), 1.15)
+			_storm(Color(0.72, 0.76, 0.84, 0.5), 420, 0.055, Vector3(1.6, -0.35, 0.7), 6.0)
+			_storm(Color(0.86, 0.89, 0.96, 0.3), 90, 0.09, Vector3(2.2, -0.9, 1.0), 8.0, true)
+			_kluft_riss(2.4, 24.0)
 		"inferno":
 			_mood(Color(0.08, 0.01, 0.0), Color(0.75, 0.22, 0.04), Color(0.85, 0.4, 0.25), 1.1, Color(0.5, 0.14, 0.04), 0.012, Color(1.0, 0.45, 0.2), 1.4)
 			_theme_floor(r + 0.9, Color(0.07, 0.045, 0.04), 0.0, 0.95, "ground_alb.jpg").position.y = c.y - 0.04
@@ -2096,10 +2119,10 @@ func flame_puzzle(id: String, spots: Array, order: Array, names: Array, msg: Str
 	var fires: Array = []
 	for i in spots.size():
 		var p: Vector3 = spots[i]
-		box(p + Vector3(0, 0.45, 0), Vector3(0.3, 0.9, 0.3), "stone", Vector3.ZERO, false)
-		box(p + Vector3(0, 1.0, 0), Vector3(0.9, 0.22, 0.9), "stone_dark", Vector3.ZERO, false)
-		cylinder_col(p, 0.45, 1.2)
-		var f = Fx.fire(self, p + Vector3(0, 1.25, 0), 1.0, col, true)
+		# Dieselbe Feuerschale wie ueberall im Level (tools/blender/fackelhalter.py)
+		prop("fackelhalter", p, rf(0.0, TAU))
+		cylinder_col(p, 0.5, 1.2)
+		var f = Fx.fire(self, p + Vector3(0, 1.06, 0), 1.0, col, true)
 		f.set_meta("hide_in_theme", true)
 		f.visible = false
 		fires.append(f)
