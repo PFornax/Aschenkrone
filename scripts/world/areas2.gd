@@ -79,7 +79,6 @@ static func gruft(w: World):
 
 	# Eingang
 	_room(w, -6, -8, 6, 10, {"n": [[-2.5, 2.5]], "e": [[2, 6]]})
-	w.portal(Vector3(0, 0, -7.5), 0.0, "Aschenhort", "hub", "start")
 	w.spawn("g_start", Vector3(0, 0.1, -2.5), 0.0)
 	w.bonfire("g_tor", Vector3(3.5, 0, 1), "Gruftpforte")
 	w.note("g1", Vector3(-4, 0, 4))

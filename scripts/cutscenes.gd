@@ -451,6 +451,7 @@ static func boss_intro(b) -> Array:
 		"prinz": return _intro_prinz(b)
 		"koenig": return _intro_koenig(b)
 		"klinge": return _intro_klinge(b)
+		"geist": return _intro_geist(b)
 		"zwillinge": return _intro_zwillinge(b)
 		"wendel": return _intro_wendel(b)
 	return boss_short(b)
@@ -633,6 +634,7 @@ static func boss_phase(b, transform: Callable) -> Array:
 		"prinz": return _phase_prinz(b, transform)
 		"koenig": return _phase_sonne(b, transform) if b.phase >= 2 else _phase_koenig(b, transform)
 		"klinge": return _phase_klinge(b, transform)
+		"geist": return _phase_geist_drei(b, transform) if b.phase >= 2 else _phase_geist(b, transform)
 		"zwillinge": return _phase_zwillinge(b, transform)
 	return [_hit(b, "roar-2", 0.7, []), _morph(b, transform, "ash", 2.2, 4.2), _new_form(b, [])]
 
@@ -1111,14 +1113,13 @@ static func boss_death(b) -> Array:
 				c = "Du hast den Jungen gesehen. Am Ende. Hat er das Schwert weggelegt?"
 			lines = [["Ren", c], ["Ren", "Sag Sayo, sie muss nicht mehr auf mich warten."]]
 			last = [["Elsbeth", "Zwischen den Lampen wird es still. Jemand wird den Schrein wieder fegen müssen."]]
-		"geist":
-			lines = [["Ren", "Der Sturm lässt los."], ["Ren", "Geh hindurch. Oben wartet, was ich nicht halten konnte."]]
-			last = [["Elsbeth", "Der Blitz fährt zurück in den Himmel und lässt ihn offen stehen. Dahinter ist Land."]]
 		"zwillinge":
 			lines = [["Sternwächter", "Ist sie ... untergegangen?"], ["Sternwächter", "Schreib auf, Bruder: Abend."]]
 			last = [["Elsbeth", "Zwei Männer, die nicht wegsehen durften, schließen endlich die Augen."]]
 	if b.id == "klinge":
 		return _death_klinge(b, lines, last)
+	if b.id == "geist":
+		return _death_geist(b)
 	if b.id == "mutter":
 		return _death_mutter(b, lines, last)
 	var out = [
@@ -1265,6 +1266,110 @@ static func _dissolve(b, p0: Vector3):
 	var lt: = l.create_tween()
 	lt.tween_property(l, "light_energy", 4.0, 2.5)
 	lt.tween_property(l, "light_energy", 0.0, 4.0)
+
+# ---------------------------------------------------------------- Rens Blitzgeist
+
+# Kamera relativ zur Arena (dem Eingang zugewandt ist -z)
+static func _ar(x: float, y: float, z: float) -> Vector3:
+	return G.main.world.arena_center + Vector3(x, y, z)
+
+static func _blitze(at: Callable, n: int, radius: float, col: Color) -> Callable:
+	return func():
+		var p: Vector3 = at.call()
+		for i in n:
+			var q: = p + Vector3(sin(i * TAU / n), 0, cos(i * TAU / n)) * radius
+			Fx.bolt(G.main.fx_root, q + Vector3(randf_range(-4, 4), 32.0, randf_range(-4, 4)), q, col)
+		A.play("thunder-1", 4, randf_range(0.7, 1.0))
+
+static func _intro_geist(b) -> Array:
+	var R: = "Ren"
+	var p: Vector3 = b.global_position
+	var col: = Color(0.6, 0.8, 1.0)
+	b.rig.visible = false
+	b.aura.visible = false
+	var da: = func():
+		b.rig.visible = true
+		b.aura.visible = true
+		b.rig.restart("Fixing_Kneeling", 0.0, 0.2)
+		G.main.cine.flash(Color(0.8, 0.9, 1.0), 0.05, 0.08, 0.7, 0.9)
+		_blitze(func(): return p, 1, 0.0, col).call()
+		Fx.burst(G.main.fx_root, p + Vector3(0, 1.0, 0), col, 160, 10.0, 0.11, 1.4)
+		Fx.shockwave(G.main.fx_root, p, 18.0, 0.0, null, col, 14.0)
+	return [
+		# der Himmel über der Scheibe
+		{"a": _ar(-14, 3, -22), "b": _ar(-6, 5, -18), "la": _ar(0, 30, 10), "lb": _ar(0, 20, 12), "t": 4.5, "in": 1.2, "fov": 64, "dof": 0.0,
+			"call": func(): A.music("cs_trauer", 1.0),
+			"cues": [[1.2, _blitze(func(): return _ar(0, 0, 0), 3, 24.0, col)], [3.0, _blitze(func(): return _ar(0, 0, 0), 5, 30.0, col)]],
+			"say": [[R, "Du bist mir bis hierher gefolgt."]]},
+		{"a": _ar(17, 2.2, -9), "b": _ar(14, 3.0, 7), "la": _ar(0, 2, 2), "lb": p + Vector3(0, 1.2, 0), "t": 5.5, "fov": 52, "dof": 0.15,
+			"cues": [[0.8, _blitze(func(): return p, 6, 9.0, col)], [2.2, _blitze(func(): return p, 4, 5.0, col)], [3.4, da]],
+			"say": [[R, "Alles, was ich nie in den Kampf getragen habe, hat der Sturm behalten."]]},
+		_bs(b, [-0.5, 1.5, 0.3], [0.2, 1.25, 0.5], 0.5, 0.75, 6.0, {"fov": 40,
+			"cues": [[2.6, _anim(b, "Sword_Idle", 0.9, 0.5)], [2.8, _snd("drawKnife1", 4, 0.8)]],
+			"say": [[R, "Die Stille. Die Schatten. Den Zorn."], [R, "Du hast die stille Klinge gesehen. Jetzt sieh den Rest."]]}),
+		_over(b, 2.6, {"call": _anim(b, "Sword_Regular_A", 0.15, 0.25), "say": []}),
+		_bs(b, [-0.3, 1.8, 0.3], [-0.05, 3.2, 0.9], 0.8, 0.7, 4.6, {"text": _info(b).name, "sub": _info(b).title, "fov": 52, "out": 0.4,
+			"call": func():
+				b.rig.visible = true
+				b.aura.visible = true
+				A.music(_info(b).music, 0.5)
+				A.play("thunder-1", 6, 0.6)
+				b.rig.restart("Sword_Heavy_D", 0.15, 0.5),
+			"cues": [[0.7, _blitze(func(): return p, 8, 6.0, col)], [0.75, _shake(0.07)], [1.7, _shake(0.012)]]}),
+	]
+
+static func _phase_geist(b, tr: Callable) -> Array:
+	var R: = "Ren"
+	var col: = Color(0.75, 0.55, 1.0)
+	return [
+		_hit(b, "hurt-1", 0.9, [[R, "Ein Schwert. Du glaubst, ich hätte nur eines."]]),
+		_bs(b, [-0.5, 1.6, 0.4], [-0.15, 1.3, 0.6], 0.55, 0.7, 4.0, {"fov": 42,
+			"call": _anim(b, "Fixing_Kneeling", 0.4, 0.3),
+			"cues": [[1.0, _blitze(func(): return b.global_position, 5, 4.0, col)], [2.4, _blitze(func(): return b.global_position, 7, 7.0, col)]],
+			"say": [[R, "Hundert Schüler. Tausend Nächte. Jeder Schritt steht noch hier."]]}),
+		_morph(b, tr, "leaves", 1.6, 3.2),
+		_new_form(b, [[R, "Zähl sie, wenn du kannst."]], {"cues": [[0.5, _blitze(func(): return b.global_position, 8, 8.0, col)]]}),
+	]
+
+static func _phase_geist_drei(b, tr: Callable) -> Array:
+	var R: = "Ren"
+	var col: = Color(1.0, 0.45, 0.5)
+	return [
+		_bs(b, [0.45, 1.5, 0.3], [0.25, 1.2, 0.4], 0.5, 0.45, 4.2, {"call": func():
+				b.rig.restart("Hit_Knockback", 0.15, 0.3)
+				A.play("hurt-2", 3, 0.7),
+			"say": [[R, "Nein. Noch ... hält der Himmel."]]}),
+		# hinauf ins Auge
+		{"a": _live(b, 0.2, 2.6, 0.4), "la": _live_e(b, 0.8), "lb": _ar(0, 34, 8), "t": 4.6, "fov": 62, "dof": 0.0,
+			"cues": [[0.6, _blitze(func(): return _ar(0, 0, 0), 8, 22.0, col)], [1.8, func():
+				AreasAuge.sturm(G.main.world, 3)
+				A.play("bell-3", 4, 0.4)], [2.6, _blitze(func(): return b.global_position, 3, 0.4, col)], [3.4, _blitze(func(): return b.global_position, 9, 6.0, col)]],
+			"say": [[R, "Wenn ich falle, fällt er mit mir. Also falle ich nicht."]]},
+		_morph(b, tr, "nova", 1.8, 3.6),
+		_new_form(b, [[R, "Ein Schlag noch. Überlebe ihn."]], {"cues": [[0.4, _blitze(func(): return b.global_position, 10, 10.0, col)], [0.45, _shake(0.08)], [1.6, _shake(0.012)]]}),
+	]
+
+static func _death_geist(b) -> Array:
+	var p0: Vector3 = b.global_position
+	var R: = "Ren"
+	var col: = Color(0.75, 0.88, 1.0)
+	var a: Vector3 = G.main.player.global_position - p0
+	a.y = 0
+	a = (a.normalized() if a.length() > 0.5 else Vector3(0, 0, -1)).rotated(Vector3.UP, 0.6)
+	return [
+		{"a": p0 + a * 4.0 + Vector3(0, 1.3, 0), "b": p0 + a * 3.1 + Vector3(0, 1.1, 0), "la": p0 + Vector3(0, 0.9, 0), "lb": p0 + Vector3(0, 0.6, 0), "t": 6.0, "fov": 44,
+			"call": _snd("impactBell_heavy_001", 2, 0.4),
+			"say": [[R, "Ah. Da ist sie wieder. Die Stille."], [R, "Du hast nicht einmal gezögert. Gut."]]},
+		{"a": p0 + a * 3.1 + Vector3(0, 1.1, 0), "b": p0 + a * 6.0 + Vector3(0, 1.4, 0), "la": p0 + Vector3(0, 0.6, 0), "lb": p0 + Vector3(0, 2.5, 0), "t": 6.0, "fov": 50,
+			"cues": [[2.4, func(): _dissolve(b, p0)]],
+			"say": [[R, "Der Himmel ... hält jetzt auch ohne mich. Sag Sayo, ich habe die Lampe gesehen."]]},
+		{"a": p0 + a * 9.0 + Vector3(0, 2.0, 0), "b": p0 + a * 14.0 + Vector3(0, 4.0, 0), "la": p0 + Vector3(0, 8.0, 0), "lb": p0 + Vector3(0, 26.0, 0), "t": 7.0, "fov": 62, "dof": 0.0, "out": 1.2,
+			"cues": [[0.3, _blitze(func(): return p0, 1, 0.0, col)], [1.6, func():
+				AreasAuge.sturm(G.main.world, 0)
+				G.main.cine.flash(col, 0.5, 0.2, 1.6, 0.7)
+				A.play("bell-2", 2, 0.5)]],
+			"say": [["Elsbeth", "Zum ersten Mal seit dem Tag ohne Sonne hört der Regen nicht auf zu fallen. Aber er ist nur noch Regen."]]},
+	]
 
 # ---------------------------------------------------------------- Todesstoss
 

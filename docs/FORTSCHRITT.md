@@ -77,7 +77,7 @@ Direkte Durchgänge: Vorstadt nach Gruft und Flüsterwald, Gruft nach Mondgarten
 
 Die Gebiete hatten schon Winden, Zeichen-, Flammen- und Bannerrätsel. Dazu kommen Siegel: Corvin verlangt den Sieg über den Aschekoloss, die Sternwächter den über den Frostwächter.
 Runen bleiben bei einem Tod im Bosskampf im Bossraum.
-Endgame: Nach Aldric und Ren zieht über Rens Lichtung ein Gewitter auf. Dort wartet der Blitzgeist (`scripts/bosses/geist.gd`), danach führt ein Riss in "Das Land hinter dem Gewitter" (`scripts/world/areas4.gd`).
+Endgame: Nach Aldric und Ren zieht über dem Flüsterwald ein Gewitter auf, und die Lichtung führt weiter in "Das Land hinter dem Gewitter" (`scripts/world/areas4.gd`). Hinter der letzten Insel liegt das Auge des Sturms (`scripts/world/areas_auge.gd`) mit dem Blitzgeist (`scripts/bosses/geist.gd`, drei Phasen, härtester Boss).
 
 ## Bekannte Punkte und offene Aufgaben
 

@@ -93,7 +93,6 @@ static func wald(w: World):
 		_tree(w, p, i, w.rf(1.8, 2.8), 0.0)
 
 	# Start und Rand
-	w.portal(Vector3(0, 0, -7.0), 0.0, "Aschenhort", "hub", "start", [], "crypt_arch")
 	w.spawn("w_start", Vector3(0, 0.1, -2.5), 0.0)
 	w.bonfire("w_rand", Vector3(5, 0, 2), "Waldrand")
 	w.lantern(Vector3(-4, 0, 3), Color(0.8, 1.0, 0.6), 1.6)
@@ -223,10 +222,6 @@ static func wald(w: World):
 	w.fog(Vector3(0, 0, 137), 7.6, "klinge", c + Vector3(0, 0.1, 8), c, 19.6)
 	if G.flag("boss_klinge"):
 		w.bonfire("w_klinge", c + Vector3(0, 0, 9), "Lichtung der stillen Klinge")
-	# Nach dem Ende kehrt Ren als Blitzgeist auf seine Lichtung zurück
-	if G.flag("boss_klinge") and G.flag("boss_koenig") and not G.flag("boss_geist"):
-		w.fog(Vector3(0, 0, 137), 7.6, "geist", c + Vector3(0, 0.1, 8), c, 19.6)
-		w.thunder_spot(c, 12.0)
 	w.vista(Vector3(0, 0, 80), 150.0, 175.0, -14.0, "rock_dark", "rock_dark", 40, 24.0)
 
 
@@ -378,7 +373,6 @@ static func gipfel(w: World):
 
 	# ---- Fuß des Steigs
 	_terrace(w, -22, -10, 22, 30, 0.0, [], [[-14.0, -7.0]])
-	w.portal(Vector3(0, 0, -7.5), 0.0, "Aschenhort", "hub", "start")
 	w.spawn("p_start", Vector3(0, 0.1, -2.5), 0.0)
 	w.bonfire("p_fuss", Vector3(5, 0, 2), "Fuß des Sonnensteigs")
 	_torii(w, Vector3(-10.5, 0, 27), 0.0)

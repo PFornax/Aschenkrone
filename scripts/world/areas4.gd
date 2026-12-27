@@ -19,14 +19,13 @@ static func riss(w: World):
 	_bridge(w, -32, 96, -20, 102, 5.0, false)
 	_isle(w, -48, 90, -32, 108, 5.0, [[], [], [], [[96.0, 102.0]]])
 	_bridge(w, -3, 116, 3, 132, 5.0, true)
-	_isle(w, -19, 132, 19, 168, 5.0, [[[-3.0, 3.0]], [], [], []])
+	_isle(w, -19, 132, 19, 168, 5.0, [[[-3.0, 3.0]], [[-3.0, 3.0]], [], []])
 
-	w.portal(Vector3(0, 0, -7.5), 0.0, "Aschenhort", "hub", "start")
 	w.spawn("r_start", Vector3(0, 0.1, -2.5), 0.0)
 	w.bonfire("r_fuss", Vector3(5, 0, 2), "Schwelle im Gewitter")
 	w.bonfire("r_ende", Vector3(0, 5, 140), "Auge des Sturms")
 	w.tablet(Vector3(-5, 0, 4), PI, "Am Rand des Risses", ["Hier oben regnet es seit dem Tag, an dem die Sonne verschlungen wurde.", "Wer gestorben ist, ohne loszulassen, den hat der Sturm aufgehoben."])
-	w.tablet(Vector3(0, 5, 162), PI, "Letzte Tafel", ["Ren stand hier und hielt den Himmel zu, damit nichts hinabfällt.", "Nun hältst du ihn offen."])
+	w.tablet(Vector3(-6.5, 5, 163), PI, "Letzte Tafel", ["Ren stand hier und hielt den Himmel zu, damit nichts hinabfällt.", "Nun hältst du ihn offen."] if G.flag("boss_geist") else ["Jenseits der Brücke hält Ren den Himmel zu, damit nichts hinabfällt.", "Er lässt niemanden vorbei, den der Sturm nicht kennt."])
 
 	# Zerbrochene Säulen, Kristalle, verkohlte Bäume und treibende Brocken
 	for p in [Vector3(-11, 0, 12), Vector3(11, 0, 20), Vector3(-18, 0, 47), Vector3(18, 0, 68), Vector3(-17, 5, 89), Vector3(17, 5, 111)]:
@@ -39,14 +38,17 @@ static func riss(w: World):
 	for i in 26:
 		var a: float = w.rf(0, TAU)
 		var at: = Vector3(cos(a) * w.rf(55, 95), w.rf(-14, 20), 80 + sin(a) * w.rf(70, 120))
-		w.plant("v_riss_brocken%d" % (1 + i % 4), at, w.rf(1.5, 4.0))
+		var groesse: = w.rf(1.5, 4.0)
+		if at.z < 140.0 or absf(at.x) > 66.0: # nicht durch das Auge des Sturms
+			w.plant("v_riss_brocken%d" % (1 + i % 4), at, groesse)
 	for i in 10:
 		var a: float = i * TAU / 10.0
 		var at: = Vector3(sin(a) * 14.0, 5, 150 + cos(a) * 14.0)
-		if at.z > 138.0:
+		if at.z > 138.0 and i != 0: # i 0 steht vor der Brücke
 			w.plant("v_riss_saeule%d" % (1 + i % 2), at, 1.2, -100.0, 0.7)
 	w.thunder_spot(Vector3(0, 5, 150), 13.0)
 	w.thunder_spot(Vector3(-34, -8, 40), 10.0)
+	AreasAuge.build(w)
 
 	for e in [["sturmling", Vector3(-12, 0.1, 56)], ["sturmling", Vector3(12, 0.1, 62)], ["wolkenritter", Vector3(0, 0.1, 68)],
 			["sturmling", Vector3(42, 0.1, 57)], ["wolkenritter", Vector3(-10, 5.1, 100)], ["sturmling", Vector3(10, 5.1, 96)],

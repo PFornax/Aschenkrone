@@ -329,6 +329,47 @@ func travel(area: String, spawn: String, rest: = false):
 	G.save_game()
 
 
+# Übergang zu Fuß: mitten im Gang wird das Nachbargebiet geladen und die Spielfigur
+# samt Kamera punktgespiegelt in denselben Gang dort gesetzt (siehe links.gd)
+func walk_through(link: Dictionary):
+	if busy or player == null or player.dead or world == null or world.area != link.area:
+		return
+	busy = true
+	var q: = Links.local_pos(link.mouth, link.yaw, player.global_position)
+	if not Links.inside(q) or q.x <= Links.MID.x + 0.3:
+		busy = false
+		return
+	var to: Array = link.to
+	var turn: float = to[2] + PI - link.yaw
+	var mirrored: = Vector3(2.0 * Links.MID.x - q.x, q.y, 2.0 * Links.MID.y - q.z)
+	var at: = Links.world_pos(to[1], to[2], mirrored)
+	var rot: = Basis(Vector3.UP, turn)
+	var focus_off: Vector3 = rot * (cam_rig.focus - player.global_position)
+	player.lock = null
+	_build_world(to[0])
+	G.S.area = to[0]
+	G.set_flag("way_" + to[0])
+	world.respawn()
+	player.global_position = at
+	player.yaw = wrapf(player.yaw + turn, -PI, PI)
+	player.rig.rotation.y = wrapf(player.rig.rotation.y + turn, -PI, PI)
+	player.velocity = rot * player.velocity
+	player.fall_start = at.y
+	player.was_floor = true
+	safe_pos = at
+	_spawn_drop()
+	cam_rig.yaw = wrapf(cam_rig.yaw + turn, -PI, PI)
+	cam_rig.yaw_goal = null
+	cam_rig.focus = at + focus_off
+	cam_rig._apply(1.0)
+	cam_rig.cam.current = true
+	world._physics_process(0.0)
+	A.music(Areas.MUSIC[to[0]])
+	G.save_game()
+	await get_tree().physics_frame
+	busy = false
+	hud.banner(Areas.NAMES[to[0]], "", 3.5)
+
 func use_bonfire(id: String):
 	if busy:
 		return
