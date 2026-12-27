@@ -447,6 +447,7 @@ def licht():
     kam.location = (2.1, -5.6, 1.75)
     kam.rotation_euler = (Vector((2.5, -2.7, 0)) - kam.location).to_track_quat("-Z", "Y").to_euler()
     c.objects.link(kam)
+    kam.hide_set(True)     # ihre Markierung verdeckt sonst die Ansicht
     sc = bpy.context.scene
     sc.camera = kam
     sc.world = sc.world or bpy.data.worlds.new("World")
