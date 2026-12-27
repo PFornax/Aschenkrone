@@ -190,10 +190,12 @@ static func ground(n: String) -> Material:
 	if not mats.has(n):
 		var d = GROUNDS[n]
 		var s = ShaderMaterial.new()
-		s.shader = load("res://assets/shaders/boden.gdshader")
-		var sc: float = {"ground": 0.2, "gravel": 0.25, "cobble": 0.22, "snow": 0.14, "rock": 0.16}[d[0]]
+		s.shader = load("res://assets/shaders/%s.gdshader" % ("pflaster" if d[0] == "cobble" else "boden"))
+		var sc: float = {"ground": 0.2, "gravel": 0.25, "cobble": 0.2, "snow": 0.14, "rock": 0.16}[d[0]]
 		s.set_shader_parameter("a_tex", Lib.tex(d[0] + "_alb.jpg"))
 		s.set_shader_parameter("a_nrm", Lib.tex(d[0] + "_nrm.jpg"))
+		if d[0] == "cobble":
+			s.set_shader_parameter("a_orh", Lib.tex("cobble_orh.png"))
 		s.set_shader_parameter("a_scale", sc)
 		s.set_shader_parameter("a_tint", d[1])
 		s.set_shader_parameter("c_tint", d[2])
@@ -203,7 +205,7 @@ static func ground(n: String) -> Material:
 		s.set_shader_parameter("roughness", d[6])
 		s.set_shader_parameter("noise_tex", _noise())
 		s.set_shader_parameter("wet", {"sturm_pflaster": 1.0, "sturm_fels": 0.7, "gruft_pflaster": 0.75, "wald_weg": 0.35, "vorstadt_pflaster": 0.3}.get(n, 0.0))
-		s.set_shader_parameter("nstr", 1.2 if d[0] == "cobble" or d[0] == "rock" else 0.8)
+		s.set_shader_parameter("nstr", {"rock": 1.2, "cobble": 1.0}.get(d[0], 0.8))
 		mats[n] = s
 	return mats[n]
 

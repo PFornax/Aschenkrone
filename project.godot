@@ -51,3 +51,7 @@ gfx_wet={
 "type": "float",
 "value": 1.0
 }
+gfx_relief={
+"type": "float",
+"value": 20.0
+}

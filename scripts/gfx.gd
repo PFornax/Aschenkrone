@@ -28,6 +28,7 @@ const OPTIONS: = [
 		["g_sky", "Himmel", ["Farbverlauf", "Wolken", "Feine Wolken"]],
 		["g_plants", "Pflanzendichte  *", ["Niedrig", "Normal", "Dicht"]],
 		["g_plantfx", "Lebendige Pflanzen", ["Aus", "An"]],
+		["g_relief", "Bodenrelief (Ziegel)", ["Aus", "Niedrig", "Hoch", "Sehr hoch"]],
 		["g_wet", "Nasser Boden und Pfützen", ["Aus", "An"]],
 		["g_motes", "Schwebeteilchen und Bodennebel", ["Aus", "An"]],
 	]],
@@ -36,10 +37,10 @@ const OPTIONS: = [
 const SCALES: = [0.67, 0.77, 1.0, 1.25]
 
 const PRESETS: = {
-	"niedrig": {"g_scale": 1, "g_aa": 1, "g_dof": 0, "g_bloom": 1, "g_grade": 1, "g_film": 0, "g_shadows": 1, "g_lshadows": 0, "g_ao": 0, "g_bounce": 0, "g_reflect": 0, "g_fog": 0, "g_sky": 1, "g_plants": 0, "g_plantfx": 0, "g_wet": 0, "g_motes": 0},
-	"mittel": {"g_scale": 2, "g_aa": 2, "g_dof": 1, "g_bloom": 1, "g_grade": 1, "g_film": 1, "g_shadows": 2, "g_lshadows": 0, "g_ao": 1, "g_bounce": 1, "g_reflect": 0, "g_fog": 1, "g_sky": 1, "g_plants": 1, "g_plantfx": 1, "g_wet": 1, "g_motes": 1},
-	"hoch": {"g_scale": 2, "g_aa": 2, "g_dof": 1, "g_bloom": 1, "g_grade": 1, "g_film": 1, "g_shadows": 2, "g_lshadows": 1, "g_ao": 2, "g_bounce": 2, "g_reflect": 0, "g_fog": 2, "g_sky": 2, "g_plants": 1, "g_plantfx": 1, "g_wet": 1, "g_motes": 1},
-	"cinema": {"g_scale": 2, "g_aa": 2, "g_dof": 2, "g_bloom": 1, "g_grade": 1, "g_film": 1, "g_shadows": 3, "g_lshadows": 2, "g_ao": 3, "g_bounce": 3, "g_reflect": 1, "g_fog": 3, "g_sky": 2, "g_plants": 2, "g_plantfx": 1, "g_wet": 1, "g_motes": 1},
+	"niedrig": {"g_scale": 1, "g_aa": 1, "g_dof": 0, "g_bloom": 1, "g_grade": 1, "g_film": 0, "g_shadows": 1, "g_lshadows": 0, "g_ao": 0, "g_bounce": 0, "g_reflect": 0, "g_fog": 0, "g_sky": 1, "g_plants": 0, "g_plantfx": 0, "g_relief": 0, "g_wet": 0, "g_motes": 0},
+	"mittel": {"g_scale": 2, "g_aa": 2, "g_dof": 1, "g_bloom": 1, "g_grade": 1, "g_film": 1, "g_shadows": 2, "g_lshadows": 0, "g_ao": 1, "g_bounce": 1, "g_reflect": 0, "g_fog": 1, "g_sky": 1, "g_plants": 1, "g_plantfx": 1, "g_relief": 1, "g_wet": 1, "g_motes": 1},
+	"hoch": {"g_scale": 2, "g_aa": 2, "g_dof": 1, "g_bloom": 1, "g_grade": 1, "g_film": 1, "g_shadows": 2, "g_lshadows": 1, "g_ao": 2, "g_bounce": 2, "g_reflect": 0, "g_fog": 2, "g_sky": 2, "g_plants": 1, "g_plantfx": 1, "g_relief": 2, "g_wet": 1, "g_motes": 1},
+	"cinema": {"g_scale": 2, "g_aa": 2, "g_dof": 2, "g_bloom": 1, "g_grade": 1, "g_film": 1, "g_shadows": 3, "g_lshadows": 2, "g_ao": 3, "g_bounce": 3, "g_reflect": 1, "g_fog": 3, "g_sky": 2, "g_plants": 2, "g_plantfx": 1, "g_relief": 3, "g_wet": 1, "g_motes": 1},
 }
 
 static func v(key: String) -> int:
@@ -65,7 +66,7 @@ static func migrate(had_preset: bool):
 		set_preset(["niedrig", "mittel", "hoch"][clampi(int(G.cfg.get("quality", 2)), 0, 2)])
 	for k in PRESETS.hoch:
 		if not G.cfg.has(k):
-			G.cfg[k] = PRESETS.hoch[k]
+			G.cfg[k] = PRESETS.get(G.cfg.preset, PRESETS.hoch)[k]
 
 # ---------------------------------------------------------------- Renderer
 
@@ -93,6 +94,7 @@ static func apply_renderer(vp: Viewport):
 	RenderingServer.camera_attributes_set_dof_blur_quality(RenderingServer.DOF_BLUR_QUALITY_MEDIUM if v("g_scale") < 3 and v("g_ao") < 3 else RenderingServer.DOF_BLUR_QUALITY_HIGH, true)
 	RenderingServer.global_shader_parameter_set("gfx_plantfx", float(v("g_plantfx")))
 	RenderingServer.global_shader_parameter_set("gfx_wet", float(v("g_wet")))
+	RenderingServer.global_shader_parameter_set("gfx_relief", [0.0, 10.0, 20.0, 36.0][v("g_relief")])
 
 # Gilt für Gebiete und für die Kulissen der Zwischensequenzen
 static func apply_env(env: Environment, themed: = false):

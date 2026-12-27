@@ -30,14 +30,32 @@ static func wmat(name: String, alb: String, nrm: String, scale: float, tint: Col
 	mats[name] = m
 	return m
 
+# Bodenziegel mit Relief aus der Höhenkarte, ohne zweite Schicht (die Böden je Biom stehen in flora.gd)
+static func pflaster(name: String, scale: float, tint: Color, rough: float, nstr: float) -> ShaderMaterial:
+	if mats.has(name):
+		return mats[name]
+	var m = ShaderMaterial.new()
+	m.shader = load("res://assets/shaders/pflaster.gdshader")
+	m.set_shader_parameter("a_tex", tex("cobble_alb.jpg"))
+	m.set_shader_parameter("a_nrm", tex("cobble_nrm.jpg"))
+	m.set_shader_parameter("a_orh", tex("cobble_orh.png"))
+	m.set_shader_parameter("a_scale", scale)
+	m.set_shader_parameter("a_tint", tint)
+	m.set_shader_parameter("c_tint", tint)
+	m.set_shader_parameter("roughness", rough)
+	m.set_shader_parameter("nstr", nstr)
+	m.set_shader_parameter("cover", 0.0)
+	mats[name] = m
+	return m
+
 static func world(n: String) -> Material:
 	var g = Flora.ground(n)
 	if g:
 		return g
 	match n:
-		"cobble": return wmat("cobble", "cobble_alb.jpg", "cobble_nrm.jpg", 0.22, Color(0.78, 0.76, 0.74), 0.9, 0.0, 1.2)
-		"cobble_wet": return wmat("cobble_wet", "cobble_alb.jpg", "cobble_nrm.jpg", 0.22, Color(0.45, 0.47, 0.52), 0.35, 0.1, 1.4)
-		"cobble_snow": return wmat("cobble_snow", "cobble_alb.jpg", "cobble_nrm.jpg", 0.22, Color(0.72, 0.8, 1.0), 0.6, 0.0, 1.0)
+		"cobble": return pflaster("cobble", 0.2, Color(0.78, 0.76, 0.74), 0.9, 1.0)
+		"cobble_wet": return pflaster("cobble_wet", 0.2, Color(0.45, 0.47, 0.52), 0.35, 1.0)
+		"cobble_snow": return pflaster("cobble_snow", 0.2, Color(0.72, 0.8, 1.0), 0.6, 1.0)
 		"brick": return wmat("brick", "brick_alb.jpg", "brick_nrm.jpg", 0.28, Color(0.82, 0.78, 0.72))
 		"brick_dark": return wmat("brick_dark", "brick_alb.jpg", "brick_nrm.jpg", 0.24, Color(0.45, 0.44, 0.45))
 		"brick_blue": return wmat("brick_blue", "brick_alb.jpg", "brick_nrm.jpg", 0.26, Color(0.48, 0.54, 0.7))
@@ -53,10 +71,10 @@ static func world(n: String) -> Material:
 		"stone_dark": return wmat("stone_dark", "brick_alb.jpg", "brick_nrm.jpg", 0.35, Color(0.42, 0.42, 0.45), 0.9)
 		"roof": return wmat("roof", "brick_alb.jpg", "brick_nrm.jpg", 0.7, Color(0.16, 0.19, 0.27), 0.65, 0.15)
 		"iron": return wmat("iron", "metal_alb.jpg", "metal_nrm.jpg", 1.0, Color(0.14, 0.13, 0.12), 0.5, 0.7)
-		"ash_floor": return wmat("ash_floor", "cobble_alb.jpg", "cobble_nrm.jpg", 0.1, Color(0.68, 0.71, 0.78), 0.95, 0.0, 1.5)
+		"ash_floor": return pflaster("ash_floor", 0.1, Color(0.68, 0.71, 0.78), 0.95, 1.2)
 		"ash_rock": return wmat("ash_rock", "rock_alb.jpg", "rock_nrm.jpg", 0.1, Color(0.58, 0.62, 0.72), 0.95, 0.0, 1.4)
 		"obsidian": return wmat("obsidian", "rock_alb.jpg", "rock_nrm.jpg", 0.22, Color(0.07, 0.07, 0.1), 0.35, 0.2, 1.6)
-		"ash_dark": return wmat("ash_dark", "cobble_alb.jpg", "cobble_nrm.jpg", 0.14, Color(0.22, 0.23, 0.28), 0.95, 0.0, 1.5)
+		"ash_dark": return pflaster("ash_dark", 0.14, Color(0.22, 0.23, 0.28), 0.95, 1.2)
 	return wmat("fallback", "noise.jpg", "", 0.3, Color(0.5, 0.5, 0.5))
 
 
