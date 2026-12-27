@@ -36,6 +36,7 @@ var ghost_t: = 0.0
 var interact_obj = null
 var slow: = 0.0
 var control: = true
+var rest: BonfireRest
 var fall_start: = 0.0
 var item_id: = ""
 var was_floor: = true
@@ -56,6 +57,8 @@ func _ready():
 	setup_body(0.38, 1.8, 2)
 	rig = Rig.new()
 	add_child(rig)
+	rest = BonfireRest.new(self)
+	add_child(rest)
 
 	var fill = OmniLight3D.new()
 	fill.light_color = Color(1.0, 0.92, 0.82)
@@ -97,10 +100,15 @@ func full_restore():
 	slow = 0.0
 	for k in G.buffs:
 		G.buffs[k] = 0.0
-	dead = false
-	set_state("idle")
 	move_vel = Vector3.ZERO
 	push = Vector3.ZERO
+	# Stufenaufstieg und Flaschen am Glutmal lassen die Figur sitzen
+	if not dead and state == "sit" and rest and rest.holding():
+		return
+	dead = false
+	if rest:
+		rest.abort()
+	set_state("idle")
 	rig.restart("Sword_Idle", 0.0)
 
 func current_target():
@@ -481,8 +489,6 @@ func _deflect(from, poise_dmg: float, info: Dictionary, dir: Vector3):
 	deflect_done = true
 	deflect_spam = 0
 	var spot: = global_position + Vector3(0, 1.3, 0) + forward() * 0.65
-	Fx.burst(G.main.fx_root, spot, Color(1.0, 0.75, 0.3), 60, 8.0, 0.045, 0.4)
-	Fx.burst(G.main.fx_root, spot, Color(1.0, 0.97, 0.85), 16, 2.5, 0.11, 0.14)
 	A.at("impactMetal_heavy_000", global_position, 6, 1.3, 0.12)
 	A.at("impactMetal_medium_000", global_position, 1, 1.55, 0.1)
 	A.at("impactBell_heavy_000", global_position, -9, 2.1, 0.05)
@@ -490,7 +496,7 @@ func _deflect(from, poise_dmg: float, info: Dictionary, dir: Vector3):
 	stamina = min(max_stamina, stamina + 10.0)
 	iframes = 0.07
 	HitFx.screenshake(0.32, -dir)
-	HitFx.impact_sparks(G.main.fx_root, spot, -dir, Color(1.0, 0.9, 0.5), 30, 7.0, true)
+	HitFx.impact_sparks(G.main.fx_root, spot, -dir, Color(0.95, 0.52, 0.18), 18, 6.0)
 
 	rig.restart("Sword_Block", 0.0, 1.4)
 	rig.ap.seek(0.09, true)

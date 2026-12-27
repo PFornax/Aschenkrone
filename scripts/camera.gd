@@ -15,6 +15,15 @@ var fov_kick: = 0.0
 var cine: = false
 var focus: = Vector3.ZERO
 var yaw_goal = null
+# Rast am Glutmal: Überblendung zwischen Verfolgerkamera und fester Einstellung
+const REST_TIME: = 1.6
+const REST_BLUR: = 0.14
+var rest_on: = false
+var rest_k: = 0.0
+var rest_xf: = Transform3D.IDENTITY
+var rest_fov: = 42.0
+var rest_focus: = 3.5
+var rest_attr: CameraAttributesPractical = null
 
 func _ready():
 	cam = Camera3D.new()
@@ -37,7 +46,55 @@ func snap():
 	shake_t = 0.0
 	fov_kick = 0.0
 	cam.fov = 62.0
+	rest_reset()
 	_apply(1.0)
+
+func rest_begin(xf: Transform3D, fov: float, focus_dist: float):
+	rest_on = true
+	rest_xf = xf
+	rest_fov = fov
+	rest_focus = focus_dist
+	yaw_goal = null
+
+# Zurück hinter die Figur, ohne Sprung: die Überblendung läuft rückwärts
+func rest_end(player_yaw: float):
+	rest_on = false
+	yaw = wrapf(player_yaw + PI, -PI, PI)
+	pitch = -0.2
+
+func rest_reset():
+	rest_on = false
+	rest_k = 0.0
+	rest_attr = null
+	if cam:
+		cam.attributes = null
+		cam.fov = 62.0
+
+func _rest_blend(delta: float):
+	rest_k = move_toward(rest_k, 1.0 if rest_on else 0.0, delta / REST_TIME)
+	var e: = rest_k * rest_k * rest_k * (rest_k * (rest_k * 6.0 - 15.0) + 10.0)
+	if rest_k <= 0.0:
+		rest_attr = null
+		cam.attributes = null
+		cam.fov = 62.0
+		return
+	var from: = cam.global_transform
+	var pos: = from.origin.lerp(rest_xf.origin, e)
+	if rest_k < 1.0:
+		var hit: = get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(focus, pos, 1))
+		if hit:
+			pos = hit.position + (focus - pos).normalized() * 0.2
+	var q: = from.basis.get_rotation_quaternion().slerp(rest_xf.basis.get_rotation_quaternion(), e)
+	cam.global_transform = Transform3D(Basis(q), pos)
+	cam.fov = lerpf(62.0, rest_fov, e)
+	# Tiefenschärfe: nur fern unscharf (sichtbar in Forward+ und Mobile)
+	if rest_attr == null:
+		rest_attr = CameraAttributesPractical.new()
+		rest_attr.dof_blur_far_enabled = true
+		cam.attributes = rest_attr
+	rest_attr.dof_blur_far_distance = lerpf(30.0, rest_focus + 0.9, e)
+	rest_attr.dof_blur_far_transition = lerpf(20.0, 2.6, e)
+	rest_attr.dof_blur_amount = REST_BLUR * e
 
 # Kurzer Zoom-Stoss (z. B. beim toedlichen Treffer), federt weich zurueck.
 func punch(a: float):
@@ -72,6 +129,11 @@ func _unhandled_input(e):
 
 func _physics_process(delta):
 	if player == null or cine:
+		return
+	if rest_on or rest_k > 0.0:
+		# während der Rast keine Eingaben, die Verfolgerkamera läuft nur mit
+		_apply(delta, dist)
+		_rest_blend(delta)
 		return
 	var stick = Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
 	if stick.length() > 0.2 and player.lock == null:

@@ -64,7 +64,7 @@ static func info(bid: String) -> Dictionary:
 		"prinz": ["Prinz Corvin, der Ungesehene", "Aldrics erstgeborener Sohn", "Corvin, das brennende Tier", "boss5", "boss5b", 24000, Color(1.0, 0.45, 0.12), "roar-1", "roar-3", "f_prinz", "Asche des Prinzen", 5, "ashbrand", false],
 		"koenig": ["Aldric, der Aschenkönig", "Er, der die Sonne verschlang", "Aldric, König ohne Sonne", "boss3", "boss3b", 40000, Color(1.0, 0.75, 0.3), "roar-5", "thunder-1", "", "", 0, "", false],
 		"klinge": ["Ren, die stille Klinge", "Hüter des Schreins im Flüsterwald", "Ren, der Sturm der Herbstblätter", "boss6", "boss6b", 12000, Color(0.9, 0.35, 0.3), "drawKnife1", "drawKnife1", "w_klinge", "Lichtung der stillen Klinge", 3, "katana", true],
-		"geist": ["Rens Blitzgeist", "Was das Gewitter behalten hat", "Rens Blitzgeist, die tausend Schatten", "boss6b", "boss3b", 30000, Color(0.6, 0.8, 1.0), "thunder-1", "thunder-1", "", "", 6, "", true],
+		"geist": ["Rens Blitzgeist", "Was das Gewitter behalten hat", "Rens Blitzgeist, die tausend Schatten", "geist1", "boss3b", 30000, Color(0.6, 0.8, 1.0), "thunder-1", "thunder-1", "", "", 6, "", true],
 		"wendel": ["Wendel, der Letzte der Torwache", "Er wartet noch auf den Befehl zum Öffnen", "Wendel, der Letzte der Torwache", "mini", "mini", 1500, Color(0.95, 0.7, 0.4), "roar-4", "bell-1", "", "", 1, "", false],
 		"zwillinge": ["Kaspar und Melchior, die Sternwächter", "Die mit den verbrannten Augen", "Der letzte Sternwächter", "boss7", "boss7b", 20000, Color(0.6, 0.65, 1.0), "roar-3", "bell-1", "p_zwillinge", "Gipfel der Sternwächter", 4, "", true],
 		"drache": ["Der Schattendrache", "Wächter der Schattenkluft", "Der Schattendrache", "boss4", "boss4", 20000, Color(0.55, 0.7, 1.0), "roar-5", "thunder-1", "k_drache", "Drachenhort", 4, "", true],
@@ -453,26 +453,23 @@ func deflected():
 		_parry_flash()
 		super.deflected()
 
-# Gelungene Parade: weisser Blitz, goldene Welle und Schriftzug
+# Gelungene Parade an einem Boss: ein tiefer Stahlschlag und ein kurzer, warmer
+# Schein. Die Funken kommen vom Spieler selbst (player._deflect).
 func _parry_flash():
 	if dead:
 		return
-	var p: Vector3 = player.global_position
-	var at: = p.lerp(global_position, 0.3) + Vector3(0, 1.35, 0)
-	Fx.pulse(G.main.fx_root, p + Vector3(0, 1.2, 0), 5.0, Color(1.0, 0.95, 0.7, 1.0), 0.35, 4.0)
-	Fx.pulse(G.main.fx_root, p + Vector3(0, 0.12, 0), 7.0, Color(1.0, 0.75, 0.25, 1.0), 0.55, 3.0)
-	Fx.burst(G.main.fx_root, at, Color(1.0, 0.92, 0.55), 70, 13.0, 0.07, 0.45)
+	var at: Vector3 = player.global_position.lerp(global_position, 0.3) + Vector3(0, 1.3, 0)
+	Fx.burst(G.main.fx_root, at, Color(0.8, 0.3, 0.08), 12, 3.0, 0.03, 0.7, true, -7.0)
 	var l: = OmniLight3D.new()
-	l.light_color = Color(1.0, 0.9, 0.6)
-	l.light_energy = 9.0
-	l.omni_range = 9.0
+	l.light_color = Color(1.0, 0.55, 0.25)
+	l.light_energy = 2.2
+	l.omni_range = 4.5
 	G.main.fx_root.add_child(l)
 	l.global_position = at
 	var tw: = l.create_tween()
-	tw.tween_property(l, "light_energy", 0.0, 0.3)
+	tw.tween_property(l, "light_energy", 0.0, 0.22)
 	tw.tween_callback(l.queue_free)
-	A.play("impactBell_heavy_000", 2, 1.7)
-	G.main.hud.effect(player, "PARIERT!", Color(1.0, 0.85, 0.3))
+	A.play("impactBell_heavy_000", -7, 0.7)
 
 func receive_critical(from, dmg: float):
 	if broken:

@@ -295,6 +295,10 @@ func enter_area(area: String, spawn: String):
 		var where: = "Über dem Flüsterwald steht ein Gewitter, das nicht weiterzieht." if G.flag("boss_klinge") else "Über dem Flüsterwald zieht ein Gewitter auf. Die stille Klinge wartet noch."
 		get_tree().create_timer(5.0).timeout.connect(func(): hud.subtitle(where, 6.0))
 	world.respawn()
+	if player.state == "sit":
+		player.set_state("idle")
+		player.rig.restart("Sword_Idle", 0.0)
+	player.rest.abort()
 	var sp = world.spawns.get(spawn, world.spawns.values()[0])
 	player.global_position = sp[0]
 	player.yaw = sp[1]
@@ -386,12 +390,10 @@ func use_bonfire(id: String):
 	_rest()
 	menus.on_close = func():
 		if player and not player.dead:
-			player.grace = 1.5
-			player.set_state("idle")
-			player.rig.restart("Sword_Idle", 0.3)
+			player.rest.stand()
 	menus.bonfire(id)
 	player.set_state("sit")
-	player.rig.restart("Sitting_Enter", 0.3)
+	player.rest.start(id)
 	A.play("campfire-1", -4)
 
 func _rest():
@@ -812,7 +814,9 @@ func boss_defeated(b: Boss):
 	set_control(false)
 	player.lock = null
 	A.music("", 0.6)
-	A.play("victory", 0, 1.0, 0.0)
+	# Der Blitzgeist braucht keine Fanfare: sein letzter Schlag friert sofort ein
+	if b.id != "geist":
+		A.play("victory", 0, 1.0, 0.0)
 	var info = Boss.info(b.id)
 	G.set_flag(info.get("flag", "boss_" + b.id))
 	world.open_passages()
@@ -829,9 +833,13 @@ func boss_defeated(b: Boss):
 		G.set_flag("tutorial_done")
 	Quests.sync()
 	G.save_game()
-	Engine.time_scale = 0.25
-	await get_tree().create_timer(1.2, true, false, true).timeout
-	Engine.time_scale = 1.0
+	if b.id == "geist":
+		Engine.time_scale = 1.0
+		await get_tree().process_frame
+	else:
+		Engine.time_scale = 0.25
+		await get_tree().create_timer(1.2, true, false, true).timeout
+		Engine.time_scale = 1.0
 	cine.play(Cutscenes.boss_death(b))
 	await cine.finished
 	Cutscenes.clear()

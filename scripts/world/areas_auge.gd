@@ -40,6 +40,7 @@ uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 uniform vec3 farbe : source_color = vec3(0.16, 0.22, 0.45);
 uniform vec3 licht : source_color = vec3(0.55, 0.72, 1.0);
 uniform float dreh = 0.0;
+uniform float auf = 0.0; // 0 = Auge des Sturms, 1 = aufgerissen, dahinter erstes Licht
 void fragment() {
 	vec2 p = (UV - 0.5) * 2.0;
 	float r = length(p);
@@ -47,11 +48,17 @@ void fragment() {
 	float wirbel = texture(noise, vec2(w * 3.0 + r * 1.6 - dreh * 0.6, r * 1.4 - dreh * 0.25)).r;
 	float fein = texture(noise, vec2(w * 7.0 + r * 3.0 - dreh, r * 3.0)).r;
 	float wolke = smoothstep(0.3, 0.8, wirbel * 0.7 + fein * 0.4);
-	float loch = smoothstep(0.13, 0.3, r);
-	float kranz = exp(-pow((r - 0.2) / 0.07, 2.0));
-	float kern = exp(-pow(r / 0.11, 2.0));
-	ALBEDO = farbe * (0.15 + wolke * 1.1) + licht * (kranz * (0.2 + fein * 0.5) + kern * 0.7);
-	ALPHA = clamp(wolke * loch * smoothstep(1.0, 0.55, r) + kranz * 0.5 + kern * 0.8, 0.0, 1.0);
+	float zerr = (fein - 0.5) * 0.28 * auf; // ausgefranste Ränder
+	float loch = smoothstep(0.13 + auf * 0.2, 0.3 + auf * 0.34, r + zerr);
+	float kranz = exp(-pow((r + zerr - 0.2 - auf * 0.3) / (0.07 + auf * 0.03), 2.0));
+	float kern = exp(-pow(r / 0.11, 2.0)) * (1.0 - auf);
+	vec3 rand = mix(licht, vec3(1.0, 0.62, 0.36), auf);
+	vec3 wolken = farbe * (0.15 + wolke * 1.1) + rand * (kranz * (0.2 + fein * 0.5) + kern * 0.7);
+	float a = clamp(wolke * loch * smoothstep(1.0, 0.55, r) + kranz * 0.5 + kern * 0.8, 0.0, 1.0);
+	float offen = (1.0 - loch) * auf;
+	vec3 morgen = mix(vec3(0.95, 0.7, 0.44), vec3(0.2, 0.27, 0.46), smoothstep(0.02, 0.5, r)) * (0.85 + wirbel * 0.3);
+	ALBEDO = mix(wolken, morgen, offen * (1.0 - kranz * 0.6));
+	ALPHA = max(a, offen * 0.97);
 }
 """
 
@@ -248,6 +255,14 @@ class Sturm extends Node3D:
 		for m in mats:
 			m.set_shader_parameter("farbe", s.wand)
 			m.set_shader_parameter("licht", licht)
+		# nach dem Kampf bleibt der Riss im Himmel offen
+		var offen: = 1.0 if phase == 0 else 0.0
+		for m in mats:
+			if sofort or phase != 0:
+				m.set_shader_parameter("auf", offen)
+			else:
+				var at: = create_tween()
+				at.tween_method(func(v): m.set_shader_parameter("auf", v), 0.0, offen, 5.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		if w.env == null:
 			return
 		var ziel: = {"fog_light_color": s.nebel, "volumetric_fog_albedo": s.nebel.lerp(Color(0.8, 0.8, 0.82), 0.5), "volumetric_fog_emission": s.nebel, "ambient_light_color": s.amb}

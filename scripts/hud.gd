@@ -180,7 +180,7 @@ func _process(delta):
 	for e in effects:
 		e.t -= delta
 	effects = effects.filter(func(x): return x.t > 0 and is_instance_valid(x.target))
-	if m != null and visible and not m.busy:
+	if m != null and visible and not m.busy and (m.cam_rig == null or m.cam_rig.rest_k <= 0.0):
 		hint_t += delta
 	if visible and m.player:
 		var p = m.player
@@ -297,58 +297,60 @@ func _draw_hud():
 		var a = 0.18 + 0.1 * sin(Time.get_ticks_msec() * 0.006)
 		c.draw_rect(Rect2(Vector2.ZERO, s), Color(0.5, 0, 0, a), false, 36.0)
 
-	var o = Vector2(62, 66)
-	var wh = clamp(p.max_hp * 0.42, 180.0, 520.0)
-	var wm = clamp(p.max_mp * 1.5, 120.0, 360.0)
-	var ws = clamp(p.max_stamina * 1.6, 150.0, 420.0)
-	_bar(o + Vector2(34, -26), wh, 17, clamp(p.hp / p.max_hp, 0.0, 1.0), Color(0.68, 0.08, 0.06), trail_hp)
-	_bar(o + Vector2(40, -2), wm, 13, clamp(p.mp / p.max_mp, 0.0, 1.0), Color(0.13, 0.3, 0.75) if mp_flash <= 0 else Color(0.8, 0.8, 1.0))
-	_bar(o + Vector2(34, 18), ws, 13, clamp(p.stamina / p.max_stamina, 0.0, 1.0), Color(0.22, 0.55, 0.2))
-	c.draw_circle(o, 40, Color(0.03, 0.025, 0.02, 0.95))
-	c.draw_arc(o, 40, 0, TAU, 48, GOLD, 3.0)
-	c.draw_arc(o, 34, 0, TAU, 48, GOLD_DIM, 1.0)
-	_text(o + Vector2(0, 11), str(S.level), 30, Color(0.95, 0.9, 0.75), HORIZONTAL_ALIGNMENT_CENTER, 80)
-	var wc = G.weight_class()
-	_text(Vector2(100, 116), "Last: %s  %.0f/%.0f" % [G.weight_name(), G.equip_weight(), G.max_load()], 14, [Color(0.6, 0.85, 0.6), Color(0.85, 0.82, 0.65), Color(0.95, 0.6, 0.4)][wc])
-	if p.slow > 0:
-		_text(Vector2(100, 136), "Unterkühlt", 15, Color(0.6, 0.85, 1.0))
+	# am Glutmal gehört das Bild dem Feuer: Leisten und Plätze ausblenden
+	if m.cam_rig == null or m.cam_rig.rest_k < 0.3:
+		var o = Vector2(62, 66)
+		var wh = clamp(p.max_hp * 0.42, 180.0, 520.0)
+		var wm = clamp(p.max_mp * 1.5, 120.0, 360.0)
+		var ws = clamp(p.max_stamina * 1.6, 150.0, 420.0)
+		_bar(o + Vector2(34, -26), wh, 17, clamp(p.hp / p.max_hp, 0.0, 1.0), Color(0.68, 0.08, 0.06), trail_hp)
+		_bar(o + Vector2(40, -2), wm, 13, clamp(p.mp / p.max_mp, 0.0, 1.0), Color(0.13, 0.3, 0.75) if mp_flash <= 0 else Color(0.8, 0.8, 1.0))
+		_bar(o + Vector2(34, 18), ws, 13, clamp(p.stamina / p.max_stamina, 0.0, 1.0), Color(0.22, 0.55, 0.2))
+		c.draw_circle(o, 40, Color(0.03, 0.025, 0.02, 0.95))
+		c.draw_arc(o, 40, 0, TAU, 48, GOLD, 3.0)
+		c.draw_arc(o, 34, 0, TAU, 48, GOLD_DIM, 1.0)
+		_text(o + Vector2(0, 11), str(S.level), 30, Color(0.95, 0.9, 0.75), HORIZONTAL_ALIGNMENT_CENTER, 80)
+		var wc = G.weight_class()
+		_text(Vector2(100, 116), "Last: %s  %.0f/%.0f" % [G.weight_name(), G.equip_weight(), G.max_load()], 14, [Color(0.6, 0.85, 0.6), Color(0.85, 0.82, 0.65), Color(0.95, 0.6, 0.4)][wc])
+		if p.slow > 0:
+			_text(Vector2(100, 136), "Unterkühlt", 15, Color(0.6, 0.85, 1.0))
 
-	var base = Vector2(136, s.y - 150)
-	var sp = G.SPELLS[S.spell]
-	var up = base + Vector2(0, -78)
-	_slot(up, 62, null)
-	_spell_icon(up, S.spell, p.mp < sp.cost)
-	_text(up + Vector2(36, -16), "[F] %s" % sp.name, 13, Color(0.8, 0.78, 0.7))
-	var sh = G.SHIELDS[S.shield]
-	_slot(base + Vector2(-70, -6), 62, icon(sh.mesh, {}, "", 0.0) if sh.mesh != "" else null)
-	_slot(base + Vector2(70, -6), 62, icon(G.WEAPONS[S.weapon].mesh, {"steel": Lib.emat("icon_steel", Color(0.62, 0.66, 0.74), 0.35)}))
-	var art: = Arts.of(S.weapon)
-	if not art.is_empty():
-		_text(base + Vector2(70, -46), "[T] %s  %d" % [art.name, art.mp], 13, Color(0.8, 0.78, 0.7) if p.mp >= art.mp else Color(0.55, 0.45, 0.45), HORIZONTAL_ALIGNMENT_CENTER, 220)
-	var wl = int(S.weapons.get(S.weapon, 0))
-	if wl > 0:
-		_text(base + Vector2(94, -28), "+%d" % wl, 15, Color(0.95, 0.85, 0.5), HORIZONTAL_ALIGNMENT_RIGHT, 40)
-	var sel = S.flask_sel
-	var down = base + Vector2(0, 62)
-	var cnt = p.flask_hp if sel == 0 else p.flask_mp
-	var tex = icon("flask", {"glass": Lib.emat("flask_hp", Color(0.85, 0.16, 0.03), 0.6)}, "flask_hp", 0.0) if sel == 0 else icon("flask", {"glass": Lib.emat("flask_mp", Color(0.05, 0.2, 0.9), 0.7)}, "flask_mp", 0.0)
-	_slot(down, 68, tex, str(cnt), cnt <= 0)
-	_text(down + Vector2(44, 4), "[R] " + ("Karmesin-Flasche" if sel == 0 else "Azur-Flasche"), 16)
-	_text(down + Vector2(44, 25), "[G] wechseln   HP %d · MP %d" % [p.flask_hp, p.flask_mp], 13, Color(0.7, 0.68, 0.62))
-	_text(Vector2(44, s.y - 24), "[X] Wurfmesser %d     [I] Inventar     [J] Aufgaben" % S.knives, 14, Color(0.75, 0.73, 0.68))
-	_item_slot(base + Vector2(146, -6), S)
-	var by: = 156.0
-	for b in [["atk", "Blutharz"], ["def", "Eisensalbe"], ["stam", "Bitterwurzel"], ["heal", "Heilkraut"]]:
-		if G.buffs[b[0]] > 0:
-			_text(Vector2(100, by), "%s  %d s" % [b[1], int(ceil(G.buffs[b[0]]))], 15, Color(0.9, 0.82, 0.55))
-			by += 20.0
+		var base = Vector2(136, s.y - 150)
+		var sp = G.SPELLS[S.spell]
+		var up = base + Vector2(0, -78)
+		_slot(up, 62, null)
+		_spell_icon(up, S.spell, p.mp < sp.cost)
+		_text(up + Vector2(36, -16), "[F] %s" % sp.name, 13, Color(0.8, 0.78, 0.7))
+		var sh = G.SHIELDS[S.shield]
+		_slot(base + Vector2(-70, -6), 62, icon(sh.mesh, {}, "", 0.0) if sh.mesh != "" else null)
+		_slot(base + Vector2(70, -6), 62, icon(G.WEAPONS[S.weapon].mesh, {"steel": Lib.emat("icon_steel", Color(0.62, 0.66, 0.74), 0.35)}))
+		var art: = Arts.of(S.weapon)
+		if not art.is_empty():
+			_text(base + Vector2(70, -46), "[T] %s  %d" % [art.name, art.mp], 13, Color(0.8, 0.78, 0.7) if p.mp >= art.mp else Color(0.55, 0.45, 0.45), HORIZONTAL_ALIGNMENT_CENTER, 220)
+		var wl = int(S.weapons.get(S.weapon, 0))
+		if wl > 0:
+			_text(base + Vector2(94, -28), "+%d" % wl, 15, Color(0.95, 0.85, 0.5), HORIZONTAL_ALIGNMENT_RIGHT, 40)
+		var sel = S.flask_sel
+		var down = base + Vector2(0, 62)
+		var cnt = p.flask_hp if sel == 0 else p.flask_mp
+		var tex = icon("flask", {"glass": Lib.emat("flask_hp", Color(0.85, 0.16, 0.03), 0.6)}, "flask_hp", 0.0) if sel == 0 else icon("flask", {"glass": Lib.emat("flask_mp", Color(0.05, 0.2, 0.9), 0.7)}, "flask_mp", 0.0)
+		_slot(down, 68, tex, str(cnt), cnt <= 0)
+		_text(down + Vector2(44, 4), "[R] " + ("Karmesin-Flasche" if sel == 0 else "Azur-Flasche"), 16)
+		_text(down + Vector2(44, 25), "[G] wechseln   HP %d · MP %d" % [p.flask_hp, p.flask_mp], 13, Color(0.7, 0.68, 0.62))
+		_text(Vector2(44, s.y - 24), "[X] Wurfmesser %d     [I] Inventar     [J] Aufgaben" % S.knives, 14, Color(0.75, 0.73, 0.68))
+		_item_slot(base + Vector2(146, -6), S)
+		var by: = 156.0
+		for b in [["atk", "Blutharz"], ["def", "Eisensalbe"], ["stam", "Bitterwurzel"], ["heal", "Heilkraut"]]:
+			if G.buffs[b[0]] > 0:
+				_text(Vector2(100, by), "%s  %d s" % [b[1], int(ceil(G.buffs[b[0]]))], 15, Color(0.9, 0.82, 0.55))
+				by += 20.0
 
-	var rb = Rect2(s.x - 250, s.y - 70, 210, 40)
-	c.draw_rect(rb, PANEL)
-	c.draw_rect(rb, GOLD_DIM, false, 2.0)
-	var rc = rb.position + Vector2(24, 20)
-	c.draw_colored_polygon(PackedVector2Array([rc + Vector2(0, -13), rc + Vector2(9, 0), rc + Vector2(0, 13), rc + Vector2(-9, 0)]), Color(1.0, 0.8, 0.35))
-	_text(Vector2(rb.end.x - 14, rb.position.y + 29), str(int(round(shown_runes))), 24, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, 150)
+		var rb = Rect2(s.x - 250, s.y - 70, 210, 40)
+		c.draw_rect(rb, PANEL)
+		c.draw_rect(rb, GOLD_DIM, false, 2.0)
+		var rc = rb.position + Vector2(24, 20)
+		c.draw_colored_polygon(PackedVector2Array([rc + Vector2(0, -13), rc + Vector2(9, 0), rc + Vector2(0, 13), rc + Vector2(-9, 0)]), Color(1.0, 0.8, 0.35))
+		_text(Vector2(rb.end.x - 14, rb.position.y + 29), str(int(round(shown_runes))), 24, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, 150)
 	_world_markers(k, s)
 	if G.cfg.dev and G.cfg.get("dev_show", false):
 		DevMenu.markers(self, k)
@@ -374,7 +376,8 @@ func _draw_hud():
 		_text(Vector2(s.x / 2, y + 8), banner_text, 56 + int(banner_t * 2.0), Color(banner_col.r, banner_col.g, banner_col.b, a), HORIZONTAL_ALIGNMENT_CENTER)
 		if banner_sub != "":
 			_text(Vector2(s.x / 2, y + 44), banner_sub, 22, Color(0.85, 0.82, 0.75, a), HORIZONTAL_ALIGNMENT_CENTER)
-	_draw_hint(s)
+	if m.cam_rig == null or m.cam_rig.rest_k < 0.3:
+		_draw_hint(s)
 	if help_t > 0:
 		var lines = ["WASD Bewegen · Shift Sprinten", "Linke Maus Schlag · Q schwerer Schlag (halten = laden)", "Rechte Maus PARIEREN (halten = Blocken)", "Leertaste Ausweichrolle · im Sprint: Sprung", "Mittlere Maus / Tab Anvisieren · Mausrad wechseln", "R Flasche · G Flasche wechseln", "F Zauber · T Waffenkunst · X Wurfmesser · E Sprechen", "V Gegenstand · B wechseln · I Inventar · J Aufgaben"]
 		var a = clamp(help_t, 0.0, 1.0)
