@@ -305,6 +305,12 @@ static func _hub(w: World):
 	w.deco_box(Vector3(-34, 10.2, 52), Vector3(6.6, 0.45, 0.8), "wood")
 	w.glow(Vector3(-34, 8.5, 50), Color(1.0, 0.82, 0.5), 2.0, 10.0)
 
+	# Die alten Tore führen nirgends mehr hin: Wegsteine nennen den Weg zu Fuß
+	w.tablet(Vector3(36, 0, -23.5), 0.0, "Eingestürzte Grufttreppe", ["Der Abstieg ist verschüttet.", "In die Weinende Gruft führt der Weg durch die Vorstadt: hinter dem Glockenhof."])
+	w.tablet(Vector3(-28.5, 0, 17.5), -PI / 2, "Stillgelegter Aufzug", ["Die Winde ist gerissen.", "Zur Sturmfeste gelangt man über die Hundert-Tage-Felder, hinter dem Thron aus Asche."])
+	w.tablet(Vector3(34.0, 0, 39.0), PI, "Zugewachsener Pfad", ["Der Wald hat den Pfad verschlungen.", "Ein anderer führt vom Marktviertel der Vorstadt nach Westen in den Flüsterwald."])
+	w.tablet(Vector3(-30.5, 0, 31.0), PI, "Verwehter Pilgerpfad", ["Oben ist der Steig abgebrochen.", "Die Pilger gehen heute durch den Sternengarten des Mondscheingartens."])
+
 	# ---- Bewohner
 	w.npc("hueterin", Vector3(3.6, 0, 2.0), -2.2)
 	w.npc("schmied", Vector3(-36.0, 0, 4.4), PI / 2)

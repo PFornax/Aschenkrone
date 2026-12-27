@@ -239,6 +239,8 @@ func box(center: Vector3, size: Vector3, mat: String, rot: = Vector3.ZERO, colli
 
 # Gebiete ersetzen die Standardböden durch ihren eigenen (flora.gd)
 func ground_name(mat: String) -> String:
+	if raw_mats:
+		return mat
 	return Flora.AREA_GROUND.get(area, {}).get(mat, mat)
 
 
@@ -636,6 +638,7 @@ func gate_and_lever(id: String, gate_pos: Vector3, gate_yaw: float, lever_pos: V
 
 # Gänge zu den Nachbargebieten (siehe links.gd)
 var cuts: = []
+var raw_mats: = false	# Gänge sehen in jedem Gebiet gleich aus
 var gates: = []
 var tunnel_env: = {}
 
@@ -689,17 +692,21 @@ func _physics_process(_delta):
 	if p == null or env == null or not G.main.in_game:
 		return
 	var f: = 0.0
+	var deep: = false
 	for l in Links.of(area):
 		var q: = Links.local_pos(l.mouth, l.yaw, p.global_position)
 		if not Links.inside(q):
 			continue
 		f = clampf((q.z - 1.0) / 8.0, 0.0, 1.0)
+		deep = q.z > 9.0
 		if q.x > Links.MID.x + 0.3 and q.z > 9.0 and q.z < 17.0:
 			G.main.walk_through.call_deferred(l)
 	_tunnel_mood(f)
+	# tief im Gang spiegelt nichts mehr den Himmel des Gebiets
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED if deep else Environment.REFLECTION_SOURCE_BG
 
-const DARK: = {"ambient_light_color": Color(0.42, 0.38, 0.36), "ambient_light_energy": 1.0, "fog_light_color": Color(0.05, 0.045, 0.045), "fog_density": 0.012,
-	"tonemap_exposure": 1.1, "adjustment_saturation": 0.6, "glow_intensity": 0.6, "volumetric_fog_density": 0.012, "volumetric_fog_albedo": Color(0.3, 0.3, 0.3), "volumetric_fog_emission": Color(0.05, 0.045, 0.045)}
+const DARK: = {"ambient_light_color": Color(0.42, 0.38, 0.36), "ambient_light_energy": 1.7, "fog_light_color": Color(0.05, 0.045, 0.045), "fog_density": 0.012,
+	"tonemap_exposure": 1.25, "adjustment_saturation": 0.6, "glow_intensity": 0.6, "volumetric_fog_density": 0.012, "volumetric_fog_albedo": Color(0.3, 0.3, 0.3), "volumetric_fog_emission": Color(0.05, 0.045, 0.045)}
 
 func _tunnel_mood(f: float):
 	if f <= 0.0 and tunnel_env.is_empty():

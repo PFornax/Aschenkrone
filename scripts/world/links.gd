@@ -63,12 +63,14 @@ static func cuts(area: String) -> Array:
 static func build(w: World):
 	_prune(w)
 	w.cuts = []
+	w.raw_mats = true
 	var gates: = []
 	for l in of(w.area):
 		_tunnel(w, l.mouth, l.yaw)
 		if not is_open(l.flag):
 			gates.append([l.flag, _gate(w, l.mouth, l.yaw)])
 	w.gates = gates
+	w.raw_mats = false
 
 # Zierrat und schräge Teile räumen, die in einen Gang ragen
 static func _prune(w: World):
