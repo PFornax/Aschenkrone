@@ -232,8 +232,57 @@ static func model(path: String) -> Node3D:
 		scenes[path] = load(path)
 	return scenes[path].instantiate()
 
+# Alle Fässer nutzen assets/fass/Fass_100.glb (stehend, 0,98 m hoch, Radius 0,32 m).
+# Name -> Größe gegenüber dem Modell; Stapel und "keg" bestehen aus liegenden Fässern.
+const FASS: = {"barrel_large": 1.65, "barrel_small": 1.0, "barrel_small_stack": 1.25, "keg": 1.65}
+# Kistenstapel mit einem Fass darin: [Position, Größe]. Das alte Fass ist aus den GLBs entfernt.
+const FASS_IN: = {"crates_stacked": [Vector3(-0.4, 1.27, -0.465), 0.88], "box_stacked": [Vector3(0.8, 0, 0.15), 1.75]}
+static var fass_mesh: Mesh = null
+
+static func _load_fass():
+	if fass_mesh != null:
+		return
+	var src = model("res://assets/fass/Fass_100.glb")
+	fass_mesh = (src if src is MeshInstance3D else src.find_children("*", "MeshInstance3D", true, false)[0]).mesh
+	src.free()
+
+static func _fass(n: String) -> Node3D:
+	_load_fass()
+	var root = Node3D.new()
+	root.name = n
+	var f: float = FASS[n]
+	var bb = fass_mesh.get_aabb()
+	var r = bb.size.x * 0.5 * f
+	var spots = [Vector3.ZERO]
+	var lying = n in ["keg", "barrel_small_stack"]
+	if n == "keg":
+		spots = [Vector3(0, r, 0)]
+	elif n == "barrel_small_stack":
+		spots = [Vector3(-r, r, 0), Vector3(r, r, 0), Vector3(0, r * (1.0 + sqrt(3.0)), 0)]
+	for i in spots.size():
+		var mi = MeshInstance3D.new()
+		mi.mesh = fass_mesh
+		var b = Basis.from_scale(Vector3.ONE * f)
+		if lying:
+			# Achse nach +z kippen, jedes Fass etwas anders gedreht
+			b = Basis(Vector3.RIGHT, PI / 2) * Basis(Vector3.UP, i * 2.1) * b
+			spots[i].z -= bb.size.y * 0.5 * f
+		mi.transform = Transform3D(b, spots[i])
+		root.add_child(mi)
+	return root
+
 static func dungeon(n: String) -> Node3D:
-	return model("res://assets/dungeon/%s.glb" % n)
+	if FASS.has(n):
+		return _fass(n)
+	var m = model("res://assets/dungeon/%s.glb" % n)
+	if FASS_IN.has(n):
+		_load_fass()
+		var mi = MeshInstance3D.new()
+		mi.mesh = fass_mesh
+		mi.position = FASS_IN[n][0]
+		mi.scale = Vector3.ONE * FASS_IN[n][1]
+		m.add_child(mi)
+	return m
 
 static func nature(n: String) -> Node3D:
 	var s = model("res://assets/nature/%s.gltf" % n)

@@ -100,7 +100,7 @@ static func _hub(w: World):
 		if i % 2 == 0:
 			w.brazier(Vector3(sin(a) * 8.2, 0, cos(a) * 8.2))
 		else:
-			w.hw("bench", Vector3(sin(a) * 8.0, 0, cos(a) * 8.0), a + PI, 0.9, 0.7)
+			w.bench(Vector3(sin(a) * 8.0, 0, cos(a) * 8.0), a + PI, 0.9)
 	for i in 14:
 		w.dungeon("candle_triple", Vector3(sin(i * 2.4) * (2.2 + i % 3 * 0.35), 0, cos(i * 2.4) * (2.2 + i % 3 * 0.35)), i, 0.4)
 	w.spawn("start", Vector3(0, 0.1, 4), PI)
@@ -113,7 +113,7 @@ static func _hub(w: World):
 			w.prop("pillar_tall", Vector3(x, 0, z), 0.0, Vector3(0.85, 0.82, 0.85), true)
 	for z in [24.0, 27.5, 31.0, 34.5, 38.0]:
 		for x in [-5.0, 5.0]:
-			w.hw("bench", Vector3(x + w.rf(-0.4, 0.4), 0, z), w.rf(-0.12, 0.12), 1.0, 0.8)
+			w.bench(Vector3(x + w.rf(-0.4, 0.4), 0, z), w.rf(-0.12, 0.12), 1.0)
 	w.floor_(-8, 44, 8, 52, 0.45, "stone", 0.45)
 	w.stairs(Vector3(0, 0, 42.2), Vector3(0, 0.45, 44), 10.0)
 	w.prop("statue_angel", Vector3(0, 0.45, 50), PI, Vector3.ONE * 1.6, true)
@@ -228,7 +228,7 @@ static func _hub(w: World):
 		w.lantern(Vector3(x, 0, -23.4), Color(0.6, 0.75, 1.0), 1.2)
 	w.moon(Vector3(-190, 70, -130), 16.0, Color(0.8, 0.88, 1.05))
 	w.litter(-45, -29, -37, -15, 0, 20, "grass")
-	w.hw("bench", Vector3(-30, 0, -4.6), PI, 1.0, 0.8)
+	w.bench(Vector3(-30, 0, -4.6), PI, 1.0)
 
 	# ---- Die Wege hinaus
 	# Vorstadt: großes Stadttor im Süden
@@ -1014,7 +1014,7 @@ static func _mond_gardens(w: World):
 		w.nature("Pine_%d" % [1, 3, 5][int(abs(p.x + p.z)) % 3], p, w.rf(0.8, 1.15), -100.0, 0.5)
 	for x in [-50.0, -18.0]:
 		for z in [20.0, 30.0]:
-			w.hw("bench", Vector3(x, 0, z), PI / 2, 1.0, 0.8)
+			w.bench(Vector3(x, 0, z), PI / 2, 1.0)
 	w.litter(-55, 9, -9, 42, 0, 130, "snow", [Rect2(-44, 15, 20, 20)])
 	w.litter(-55, 9, -9, 42, 0, 60, "grass", [Rect2(-44, 15, 20, 20)])
 	w.enemy("assassin", Vector3(-46, 0.1, 24), PI / 2)

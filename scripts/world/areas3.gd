@@ -427,7 +427,7 @@ static func gipfel(w: World):
 	w.deco_box(Vector3(-26, 17.7, 108), Vector3(6, 0.5, 0.6), "wood")
 	for i in 5:
 		for x in [-8.0, 8.0]:
-			w.hw("bench", Vector3(x, 12, 124 + i * 2.4), 0.0, 1.0, 0.7)
+			w.bench(Vector3(x, 12, 124 + i * 2.4), 0.0, 1.0)
 	w.hw("shrine_candles", Vector3(12, 12, 137), PI, 1.3, 1.0)
 	w.dungeon("table_long_decorated_A", Vector3(-26, 12, 126), PI / 2, 0.7, 1.0)
 	w.edge_dress(-46, 86, 46, 140, 12, 4.5, ["barrel_large", "crates_stacked", "box_stacked", "trunk_medium_A"], [Rect2(16, 84, 14, 8), Rect2(-8, 132, 16, 10), Rect2(42, 105, 6, 10)])
