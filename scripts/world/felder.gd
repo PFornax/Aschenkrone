@@ -214,9 +214,9 @@ static func _zaun(w: World, p: Vector3, yaw: float, broken: = false):
 		w.box(p + Vector3(0, 0.6, 0), Vector3(3.0, 1.2, 0.18), "wood", Vector3(0, yaw, 0), true, false)
 
 
-static func _haus(w: World, pos: Vector3, yaw: float):
-	w.plant("v_hof%d" % (1 + absi(int(pos.x * 3.0 + pos.z)) % 3), pos, 1.0, yaw)
-	w.box(pos + Vector3(0, 2.0, 0), Vector3(6.2, 4.0, 5.2), "stone", Vector3(0, yaw, 0), true, false)
+# Verfallene Bauten. Benachbarte Plätze haben verschiedene Typen.
+static func _haus(w: World, pos: Vector3, yaw: float, typ: String):
+	w.ruine(typ, pos, yaw, {"gut": 1.05, "haus": 1.15, "turm": 1.2, "huette": 1.3}[typ])
 
 
 static func _dorf(w: World):
@@ -230,8 +230,8 @@ static func _dorf(w: World):
 	_weg(w, [Vector2(0, 46.5), Vector2(0.5, 62), Vector2(-0.5, 78), Vector2(0, 89.5)], 5.2, 2.5)
 	for p in [Vector3(-3.8, 2.5, 49), Vector3(4.0, 2.5, 62), Vector3(-4.0, 2.5, 77), Vector3(3.8, 2.5, 88)]:
 		_wegmarke(w, p)
-	for h in [[-13.0, 54.0, 1.6], [12.0, 57.0, -1.5], [-28.0, 66.0, 1.3], [15.0, 72.0, -1.8], [-13.0, 78.0, 1.5], [17.0, 85.0, -1.4], [-32.0, 84.0, 0.3]]:
-		_haus(w, Vector3(h[0], 2.5, h[1]), h[2])
+	for h in [[-13.0, 54.0, 1.6, "haus"], [12.0, 57.0, -1.5, "huette"], [-28.0, 66.0, 1.3, "gut"], [15.0, 72.0, -1.8, "haus"], [-13.0, 78.0, 1.5, "turm"], [17.0, 85.0, -1.4, "gut"], [-32.0, 84.0, 0.3, "huette"]]:
+		_haus(w, Vector3(h[0], 2.5, h[1]), h[2], h[3])
 	for p in [Vector3(-8, 2.5, 60), Vector3(7, 2.5, 66), Vector3(-18, 2.5, 72), Vector3(20, 2.5, 63)]:
 		w.prop("burnt_beam", p, w.rf(0, TAU), Vector3.ONE, true)
 	Areas2._gallows(w, Vector3(-9, 2.5, 68), PI / 2)
@@ -356,8 +356,8 @@ static func _westen(w: World):
 	_weg(w, [Vector2(-78, 52), Vector2(-80, 68), Vector2(-60, 76), Vector2(-42, 75)], 3.6)
 	for p in [Vector3(-43.5, 0, 13), Vector3(-67.5, 0, 26), Vector3(-73, 0, 47)]:
 		_wegmarke(w, p)
-	for h in [[-60.0, 46.0, 0.4], [-52.0, 62.0, -1.2], [-90.0, 88.0, 1.6], [-72.0, 100.0, 3.0]]:
-		_haus(w, Vector3(h[0], 0, h[1]), h[2])
+	for h in [[-60.0, 46.0, 0.4, "gut"], [-52.0, 62.0, -1.2, "haus"], [-90.0, 88.0, 1.6, "turm"], [-72.0, 100.0, 3.0, "huette"]]:
+		_haus(w, Vector3(h[0], 0, h[1]), h[2], h[3])
 	for p in [Vector3(-56, 0, 52), Vector3(-66, 0, 94), Vector3(-82, 0, 96), Vector3(-48, 0, 84)]:
 		var yaw = w.rf(0, TAU)
 		w.plant("v_karren_kaputt" if int(p.x) % 4 == 0 else "v_karren", p, 1.1, yaw)
@@ -476,8 +476,8 @@ static func _osten(w: World):
 		w.brazier(p, red)
 		for k in 4:
 			w.dungeon(["stool", "barrel_small", "box_small", "keg"][k], p + Vector3(cos(k * 1.6) * 2.2, 0, sin(k * 1.6) * 2.2), k, 0.7)
-	for h in [[84.0, 72.0, -1.4], [54.0, 84.0, 1.3], [90.0, 112.0, -1.6], [52.0, 16.0, 1.4]]:
-		_haus(w, Vector3(h[0], 0, h[1]), h[2])
+	for h in [[84.0, 72.0, -1.4, "haus"], [54.0, 84.0, 1.3, "gut"], [90.0, 112.0, -1.6, "huette"], [52.0, 16.0, 1.4, "turm"]]:
+		_haus(w, Vector3(h[0], 0, h[1]), h[2], h[3])
 	Areas2._gallows(w, Vector3(56.5, 0, 40), PI / 2)
 	Areas2._gallows(w, Vector3(56.5, 0, 46), PI / 2)
 	w.prop("wreck_siege", Vector3(86, 0, 58), 0.8, Vector3.ONE, true)

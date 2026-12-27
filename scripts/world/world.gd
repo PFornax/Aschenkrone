@@ -452,6 +452,176 @@ func house(x0: float, z0: float, x1: float, z1: float, h: float, y: = 0.0, mat: 
 				box(p + Vector3(0, 0.85, 0), Vector3(1.15, 0.2, 0.28), "stone", Vector3(0, yw, 0), false)
 
 
+# ---- Bauten aus assets/haus. Jeder Typ hat eine intakte und eine verfallene Fassung.
+# x, z: Grundfläche im Modell (Haustür nach +z), max_h: größte Höhenskalierung.
+const BAUTEN: = {
+	"haus": {"ganz": "Duesterhaus_3755", "ruine": "Ruine_Duesterhaus_1192", "x": Vector2(-4.3, 3.45), "z": Vector2(-3.1, 3.55), "max_h": 1.45},
+	"gut": {"ganz": "Duestergut_3932", "ruine": "Ruine_Duestergut_1966", "x": Vector2(-4.3, 4.9), "z": Vector2(-2.5, 5.3), "max_h": 1.35},
+	"turm": {"ganz": "Duesterturm_3068", "ruine": "Ruine_Duesterturm_1546", "x": Vector2(-2.2, 3.6), "z": Vector2(-2.4, 2.5), "max_h": 1.25},
+	"huette": {"ganz": "Duesterhuette_1302", "ruine": "Ruine_Duesterhuette_786", "x": Vector2(-2.6, 2.3), "z": Vector2(-2.05, 2.2), "max_h": 1.5},
+}
+static var bau_mesh: = {}
+static func bau(typ: String, art: = "ganz") -> Mesh:
+	var n: String = BAUTEN[typ][art]
+	if not bau_mesh.has(n):
+		var src = Lib.model("res://assets/haus/%s.glb" % n)
+		bau_mesh[n] = (src if src is MeshInstance3D else src.find_children("*", "MeshInstance3D", true, false)[0]).mesh
+		src.free()
+	return bau_mesh[n]
+
+# Füllt das Grundstück x0..x1, z0..z1 mit Häusern. front: Himmelsrichtung der Haustüren
+# ("n" = -z, "s" = +z, "e" = +x, "w" = -x). reihen: Bautypen je Reihe, vordere zuerst,
+# von der Straße aus gesehen links nach rechts; die hintere Reihe schaut nach hinten.
+# Die Sperren füllen das ganze Grundstück, nur der Vorhof eines Guts bleibt offen.
+func haus(x0: float, z0: float, x1: float, z1: float, h: float, front: String, reihen: Array, y: = 0.0):
+	var w = x1 - x0
+	var dz = z1 - z0
+	var c = Vector3((x0 + x1) / 2.0, y, (z0 + z1) / 2.0)
+	# Zufallszahlen wie die Fenster in house() verbrauchen, damit alle übrigen Requisiten stehen bleiben
+	for length in [w, w, dz, dz]:
+		for i in int(length / 3.2) * max(1, int((h - 1.0) / 3.0)):
+			rf(0, 1)
+	var yaw: float = {"s": 0.0, "e": PI / 2, "n": PI, "w": -PI / 2}[front]
+	var breit = w if front in ["n", "s"] else dz
+	var tief = dz if front in ["n", "s"] else w
+	var tiefen = []
+	var summe = 0.0
+	for r in reihen:
+		var t = 0.0
+		for typ in r:
+			t = maxf(t, BAUTEN[typ].z.y - BAUTEN[typ].z.x)
+		tiefen.append(t)
+		summe += t
+	var z = tief / 2.0
+	for j in reihen.size():
+		var d: float = tief * tiefen[j] / summe
+		var rot = yaw if j == 0 else yaw + PI
+		var o = c + Basis(Vector3.UP, yaw) * Vector3(0, 0, z - d / 2.0)
+		z -= d
+		var anteil = 0.0
+		for typ in reihen[j]:
+			anteil += (BAUTEN[typ].x.y - BAUTEN[typ].x.x) / (BAUTEN[typ].z.y - BAUTEN[typ].z.x)
+		var u = -breit / 2.0
+		for typ in reihen[j]:
+			var t: Dictionary = BAUTEN[typ]
+			var mx: float = t.x.y - t.x.x
+			var mz: float = t.z.y - t.z.x
+			var b0: float = breit * mx / mz / anteil
+			_hausteil(typ, o, rot, u + b0 / 2.0, Vector2(b0, d), h)
+			u += b0
+
+func _hausteil(typ: String, o: Vector3, rot: float, u: float, g: Vector2, h: float):
+	var t: Dictionary = BAUTEN[typ]
+	var b = Basis(Vector3.UP, rot)
+	var sx: float = g.x / (t.x.y - t.x.x)
+	var sz: float = g.y / (t.z.y - t.z.x)
+	var sy = minf(sqrt(sx * sz), t.max_h)
+	var mi = MeshInstance3D.new()
+	mi.mesh = bau(typ)
+	deco.add_child(mi)
+	mi.transform = Transform3D(b * Basis.from_scale(Vector3(sx, sy, sz)), o + b * Vector3(u - (t.x.x + t.x.y) / 2.0 * sx, 0, -(t.z.x + t.z.y) / 2.0 * sz))
+	if typ == "gut":
+		# Haupthaus und linker Flügel, dazwischen bleibt der Vorhof frei
+		var haupt = 5.1 * sz
+		var fluegel = 4.1 * sx
+		box(o + b * Vector3(u, h / 2.0, -g.y / 2.0 + haupt / 2.0), Vector3(g.x, h, haupt), "brick_dark", Vector3(0, rot, 0), true, false)
+		box(o + b * Vector3(u - g.x / 2.0 + fluegel / 2.0, h / 2.0, haupt / 2.0), Vector3(fluegel, h, g.y - haupt), "brick_dark", Vector3(0, rot, 0), true, false)
+	else:
+		box(o + b * Vector3(u, h / 2.0, 0), Vector3(g.x, h, g.y), "brick_dark", Vector3(0, rot, 0), true, false)
+	if typ == "haus":
+		# Hofmauer hinter dem Unterstand schließt die Lücke zum Nachbarn
+		deco_box(o + b * Vector3(u - g.x / 2.0 + sx, 1.3, -g.y / 2.0 + 0.3 * sz), Vector3(2.0 * sx, 2.6, 0.4), "brick_dark", Vector3(0, rot, 0))
+
+# Begehbare Ruine eines Bautyps, Tür nach +z bei yaw 0. Fest sind Mauern, Kamin und Schutt;
+# Balken, Ranken und Bodenplatten nicht, damit niemand an Kleinteilen hängen bleibt.
+# Vorderwand: [Dreiecke der Wand im Modell, x links, x rechts, Türöffnung links, rechts, z vorn/hinten Mitte, Dicke].
+# Die Öffnung ist in der Kollision etwas breiter als im Bild, damit auch Gegner hindurchpassen.
+const RUINEN_TOR: = {
+	"haus": [154, -2.3, 2.32, -1.25, 0.25, 2.71, 0.45],
+	"gut": [168, -0.7, 4.32, -0.2, 1.45, 2.01, 0.45],
+	"turm": [202, -1.75, 1.8, -0.72, 0.72, 1.57, 0.5],
+	"huette": [122, -1.75, 1.76, -1.05, 0.35, 1.9, 0.45],
+}
+static var ruinen_kol: = {}
+static func _ruinen_flaechen(typ: String) -> PackedVector3Array:
+	if ruinen_kol.has(typ):
+		return ruinen_kol[typ]
+	var arr = bau(typ, "ruine").surface_get_arrays(0)
+	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var ids: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	var an_ort = {}
+	var chef = PackedInt32Array()
+	var ecke = PackedInt32Array()
+	for v in vs:
+		var k = Vector3i((v * 1000.0).round())
+		if not an_ort.has(k):
+			an_ort[k] = chef.size()
+			chef.append(chef.size())
+		ecke.append(an_ort[k])
+	var find = func(a: int) -> int:
+		while chef[a] != a:
+			chef[a] = chef[chef[a]]
+			a = chef[a]
+		return a
+	for i in range(0, ids.size(), 3):
+		var a = find.call(ecke[ids[i]])
+		chef[find.call(ecke[ids[i + 1]])] = a
+		chef[find.call(ecke[ids[i + 2]])] = find.call(a)
+	var teile = {}
+	for i in range(0, ids.size(), 3):
+		var a = find.call(ecke[ids[i]])
+		if not teile.has(a):
+			teile[a] = PackedVector3Array()
+		for k in 3:
+			teile[a].append(vs[ids[i + k]])
+	var out = PackedVector3Array()
+	for t in teile.values():
+		var n: int = t.size() / 3
+		var bb = AABB(t[0], Vector3.ZERO)
+		for v in t:
+			bb = bb.expand(v)
+		if n > 100 and absf(bb.get_center().z - RUINEN_TOR[typ][5]) < 0.15 and absf(bb.position.x - RUINEN_TOR[typ][1]) < 0.15:
+			continue # Vorderwand kommt als zwei Kästen aus ruine()
+		if typ == "turm" and n == 50 and t[0].x > 0.6 and t[0].z > -0.6 and t[1].x > 0.6:
+			continue # der Schutthügel am Turm ragt sonst in die Tür
+		if n >= 22 and not n in [70, 90]:
+			out.append_array(t)
+	ruinen_kol[typ] = out
+	return out
+
+func ruine(typ: String, pos: Vector3, yaw: float, s: = 1.0):
+	var mi = MeshInstance3D.new()
+	mi.mesh = bau(typ, "ruine")
+	deco.add_child(mi)
+	mi.position = pos
+	mi.rotation.y = yaw
+	mi.scale = Vector3.ONE * s
+	var fl = _ruinen_flaechen(typ).duplicate()
+	for i in fl.size():
+		fl[i] *= s
+	var sh = ConcavePolygonShape3D.new()
+	sh.set_faces(fl)
+	var cs = CollisionShape3D.new()
+	cs.shape = sh
+	var sb = StaticBody3D.new()
+	sb.add_child(cs)
+	nav.add_child(sb)
+	sb.position = pos
+	sb.rotation.y = yaw
+	var b = Basis(Vector3.UP, yaw)
+	var tor: Array = RUINEN_TOR[typ]
+	for k in [[tor[1], tor[3]], [tor[4], tor[2]]]:
+		box(pos + b * Vector3((k[0] + k[1]) / 2.0, 1.5, tor[5]) * s, Vector3(k[1] - k[0], 3.0, tor[6]) * s, "stone", Vector3(0, yaw, 0), true, false)
+	if typ == "turm":
+		box(pos + b * Vector3(2.7, 0.4, 1.2) * s, Vector3(2.0, 0.8, 2.2) * s, "stone", Vector3(0, yaw, 0), true, false)
+		# Der Turmboden liegt höher: Podest und Rampe über den Stufen
+		box(pos + b * Vector3(0, 0.26, 0.2) * s, Vector3(3.0, 0.52, 3.4) * s, "stone", Vector3(0, yaw, 0), true, false)
+		var laenge = Vector2(1.7, 0.52).length() * s
+		var steil = atan2(0.52, 1.7)
+		var r = box(pos + b * Vector3(0, 0.26 - 0.1, 2.72) * s, Vector3(1.9 * s, 0.2 * s, laenge), "stone", Vector3.ZERO, true, false)
+		r.basis = b * Basis(Vector3.RIGHT, steil)
+
+
 func torch(pos: Vector3, col: = Color(1.0, 0.5, 0.15), s: = 0.7):
 	box(pos + Vector3(0, -0.45, 0), Vector3(0.1, 0.9, 0.1), "iron", Vector3.ZERO, false)
 	Fx.fire(deco, pos, s, col, true)
@@ -1040,22 +1210,14 @@ func edge_dress(x0: float, z0: float, x1: float, z1: float, y: float, step: = 4.
 		if rf(0, 1) < 0.4:
 			dungeon(["barrel_small", "box_small", "candle_melted", "stool"][seed_rng.randi() % 4], p + Vector3(rf(-1.3, 1.3), 0, rf(-0.4, 0.4)), rf(0, TAU), 0.7)
 
-# Ausgebrannte Hausruine mit begehbarem Inneren (Tür nach -z bei yaw 0)
-func ruin(c: Vector3, wx: float, dz: float, mat: = "brick_dark", h: = 4.0):
-	var x0 = c.x - wx / 2.0
-	var x1 = c.x + wx / 2.0
-	var z0 = c.z - dz / 2.0
-	var z1 = c.z + dz / 2.0
-	side(true, z0, x0, x1, [[c.x - 1.2, c.x + 1.2]], h, mat, c.y, 0.6)
-	side(true, z1, x0, x1, [], h * 0.65, mat, c.y, 0.6)
-	side(false, x0, z0, z1, [], h * 0.85, mat, c.y, 0.6)
-	side(false, x1, z0, z1, [[c.z - 0.2, c.z + 1.8]] if dz > 6.0 else [], h * 0.5, mat, c.y, 0.6)
-	for i in 4:
-		box(Vector3(rf(x0 + 1, x1 - 1), c.y + h * rf(0.75, 1.05), c.z), Vector3(0.22, 0.22, dz + 0.4), "wood", Vector3(rf(-0.2, 0.2), rf(-0.15, 0.15), 0), false)
-	dungeon("table_medium_broken", c + Vector3(-wx * 0.22, 0, dz * 0.2), rf(0, TAU), 0.6, 0.6)
-	dungeon("shelf_large", c + Vector3(x0 - c.x + 0.6, 1.1, 0), PI / 2, 0.55)
-	dungeon("bed_floor", c + Vector3(wx * 0.24, 0, dz * 0.2), rf(-0.3, 0.3), 0.55)
-	litter(x0 + 0.8, z0 + 0.8, x1 - 0.8, z1 - 0.8, c.y, 10, "wood")
+# Ruinengrundstück: teile = [[Typ, dx, dz, Größe, Drehung], ...]. Ohne Drehung zeigt die Tür nach -z
+func ruin(c: Vector3, wx: float, dz: float, teile: Array):
+	# Zufallszahlen der früheren Balken und Möbel verbrauchen, damit alle übrigen Requisiten stehen bleiben
+	for i in 18:
+		rf(0, 1)
+	for t in teile:
+		ruine(t[0], c + Vector3(t[1], 0, t[2]), PI + (t[4] if t.size() > 4 else 0.0) + sin(c.x + c.z * 1.7 + t[1]) * 0.12, t[3])
+	litter(c.x - wx / 2.0 + 0.8, c.z - dz / 2.0 + 0.8, c.x + wx / 2.0 - 0.8, c.z + dz / 2.0 - 0.8, c.y, 10, "wood")
 
 # Marktstand mit Stoffdach und Waren
 func stall(pos: Vector3, yaw: float, cloth: = "cloth_red"):

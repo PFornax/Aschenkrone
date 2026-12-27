@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://diu6iogfk1dy3"
-path="res://.godot/imported/Bank_100_T_Bank_100_ORM.png-d23f3d53b315b7e8f76ecb973007b2a4.ctex"
+path.s3tc="res://.godot/imported/Bank_100_T_Bank_100_ORM.png-d23f3d53b315b7e8f76ecb973007b2a4.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "b638807cb065cb74941d0ed220a8dccf"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/bank/Bank_100_T_Bank_100_ORM.png"
-dest_files=["res://.godot/imported/Bank_100_T_Bank_100_ORM.png-d23f3d53b315b7e8f76ecb973007b2a4.ctex"]
+dest_files=["res://.godot/imported/Bank_100_T_Bank_100_ORM.png-d23f3d53b315b7e8f76ecb973007b2a4.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/hdr_compression=1
@@ -34,4 +35,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

@@ -126,7 +126,7 @@ static func wald(w: World):
 		_thicket(w, r[0], r[1], r[2], r[3])
 
 	# ---- Jagdhütte (Ost)
-	w.ruin(Vector3(46, 0, 36), 12, 10, "wood", 3.6)
+	w.ruin(Vector3(46, 0, 36), 12, 10, [["huette", 0, 0, 1.9]])
 	w.stall(Vector3(56, 0, 30), -PI / 2, "leather")
 	w.brazier(Vector3(40, 0, 30))
 	for i in 5:
@@ -378,7 +378,7 @@ static func gipfel(w: World):
 	_torii(w, Vector3(-10.5, 0, 27), 0.0)
 	_flags(w, Vector3(-18, 4.2, 10), Vector3(6, 4.6, 20))
 	_flags(w, Vector3(8, 4.0, -4), Vector3(19, 4.4, 14))
-	w.ruin(Vector3(13, 0, 20), 9, 8, "brick")
+	w.ruin(Vector3(13, 0, 20), 9, 8, [["haus", 0, 0, 1.3]])
 	w.stall(Vector3(-16, 0, 6), PI / 2, "leather")
 	w.brazier(Vector3(-15, 0, 24))
 	for p in [Vector3(-18, 0, -5), Vector3(18, 0, -4), Vector3(-19, 0, 17)]:
@@ -399,7 +399,7 @@ static func gipfel(w: World):
 			w.prop("rock%d" % k, Vector3(r[0] + k * 2.0, 6, r[1] + (k % 2) * 1.6), w.rf(0, TAU), Vector3(1.4, w.rf(1.6, 2.8), 1.4), true, {"stone": "rock_snow"})
 	_flags(w, Vector3(-34, 10.5, 46), Vector3(-20, 10.0, 68))
 	_flags(w, Vector3(-2, 10.5, 44), Vector3(16, 10.5, 66))
-	w.ruin(Vector3(-40, 6, 52), 10, 9)
+	w.ruin(Vector3(-40, 6, 52), 10, 9, [["gut", 0, 0, 1.15]])
 	w.enemy("moench", Vector3(-24, 6.1, 62), PI / 2)
 	w.enemy("moench", Vector3(2, 6.1, 52), -PI / 2)
 	w.enemy("jaeger", Vector3(28, 6.1, 64), -PI / 2)
@@ -412,8 +412,8 @@ static func gipfel(w: World):
 	_flight(w, 19, 26, 72, 86, 6.0, 12.0)
 	_terrace(w, -46, 86, 46, 140, 12.0, [[19.0, 26.0]], [[-4.0, 4.0]], [[108.0, 112.0]])
 	w.bonfire("p_kloster", Vector3(16, 12, 92), "Kloster über den Wolken")
-	for h in [[-44, 100, -34, 116, 7.0], [-44, 122, -30, 134, 9.0], [32, 100, 44, 114, 6.5], [30, 122, 44, 136, 8.5]]:
-		w.house(h[0], h[1], h[2], h[3], h[4], 12.0, "brick")
+	for h in [[-44, 100, -34, 116, 7.0, [["haus", "gut"]]], [-44, 122, -30, 134, 9.0, [["gut"], ["huette", "turm"]]], [32, 100, 44, 114, 6.5, [["huette", "gut"], ["haus", "turm"]]], [30, 122, 44, 136, 8.5, [["haus", "huette"], ["gut", "turm"]]]]:
+		w.haus(h[0], h[1], h[2], h[3], h[4], "e" if h[0] < 0 else "w", h[5], 12.0)
 	# Kreuzgang
 	for i in 7:
 		for x in [-18.0, 18.0]:
