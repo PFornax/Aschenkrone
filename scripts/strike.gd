@@ -127,7 +127,7 @@ func _impact():
 			A.at("impactSoft_heavy_001", global_position, 2, 0.6)
 	Fx.burst(par, global_position + Vector3(0, 0.3, 0), c, 40, 7.0, 0.13, 0.6)
 	if kind == "fire" or kind == "meteor":
-		Fx.burn_out(Fx.fire(par, global_position + Vector3(0, 0.15, 0), clampf(r * 0.55, 0.7, 1.8), Color(1.0, 0.42, 0.08), true), 3.5)
+		Fx.burn_out(Fx.ground_fire(par, global_position, clampf(r * 0.9, 1.2, 6.0), Color(1.0, 0.42, 0.08), 3.5, true), 3.5)
 	if G.main and G.main.cam_rig:
 		var d = global_position.distance_to(G.main.player.global_position)
 		if d < 10:

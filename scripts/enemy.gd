@@ -42,6 +42,7 @@ var hit_tilt_tw: Tween = null
 var buildup: = {}
 var burn_t: = 0.0
 var burn_dps: = 0.0
+var burn_fx: Node3D = null
 var chill_t: = 0.0
 var last_eff: = 1.0
 
@@ -682,7 +683,7 @@ func shoot(a: Dictionary):
 			var lead = aim_at + player.velocity * from.distance_to(aim_at) / 32.0 * 0.7
 			Fx.projectile(G.main.fx_root, from, (lead - from).normalized() * 32.0, {"dmg": a.pdmg, "poise": 18.0, "owner": self, "mesh": "arrow"})
 		"fireball":
-			Fx.projectile(G.main.fx_root, from, dir * 12.0, {"dmg": a.pdmg, "poise": 30.0, "owner": self, "color": Color(1.0, 0.35, 0.05), "size": 0.35, "explode": 2.0, "home": player, "homing": 1.6})
+			Fx.projectile(G.main.fx_root, from, dir * 12.0, {"dmg": a.pdmg, "poise": 30.0, "owner": self, "color": Color(1.0, 0.35, 0.05), "size": 0.35, "explode": 2.0, "home": player, "homing": 1.6, "el": "feuer", "elp": 1.0})
 		"pillar":
 			for i in 3:
 				var off = player.velocity * (0.3 * i) + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * (0.0 if i == 0 else 2.0)
@@ -915,10 +916,7 @@ func _status(el: String, k: float):
 	Fx.burst(G.main.fx_root, at_body, Dmg.color_of(el), 60, 5.0, 0.09, 0.8, true, 1.0)
 	match el:
 		"feuer":
-			burn_t = 4.0
-			burn_dps = max_hp * (0.008 if big else 0.045) * k
-			A.at("impactSoft_heavy_000", global_position, 2, 1.1)
-			G.main.hud.effect(self, "Brennt", Dmg.color_of(el))
+			ignite(k)
 		"frost":
 			chill_t = 6.0
 			A.at("ice-1", global_position, 0, 1.2)
@@ -934,6 +932,20 @@ func _status(el: String, k: float):
 			A.at("magic-1", global_position, -2, 1.5)
 			G.main.hud.effect(self, "Seele entrissen", Dmg.color_of(el))
 
+func ignite(power: float = 1.0):
+	if dead:
+		return
+	var k: float = clampf(res_table().get("feuer", 1.0), 0.0, 2.0)
+	if k <= 0.25:
+		return
+	var big: bool = is_in_group("boss") or d.get("miniboss", false)
+	burn_t = max(burn_t, 4.0)
+	burn_dps = max_hp * (0.008 if big else 0.045) * k * power
+	if burn_fx == null or not is_instance_valid(burn_fx):
+		burn_fx = Fx.burning(self, clampf(height / 1.8, 0.5, 3.0))
+	A.at("impactSoft_heavy_000", global_position, 2, 1.1)
+	G.main.hud.effect(self, "Brennt", Dmg.color_of("feuer"))
+
 func _tick_status(delta: float):
 	chill_t -= delta
 	for k in buildup:
@@ -945,6 +957,10 @@ func _tick_status(delta: float):
 	if int(max(0.0, burn_t) * 2.0) != before:
 		Fx.burst(G.main.fx_root, global_position + Vector3(0, height * 0.6, 0), Dmg.color_of("feuer"), 10, 2.0, 0.07, 0.5, true, 2.0)
 		_apply_burn(burn_dps * 0.5)
+	if burn_t <= 0.0:
+		burn_t = 0.0
+		Fx.extinguish(burn_fx)
+		burn_fx = null
 
 func _apply_burn(v: float):
 	hp -= v
@@ -977,6 +993,10 @@ func die():
 	rig.set_trail(false)
 	rig.position.y = 0.0
 	set_state("dead")
+	burn_t = 0.0
+	if burn_fx:
+		Fx.extinguish(burn_fx)
+		burn_fx = null
 	if flame:
 		flame.queue_free()
 		flame = null

@@ -57,7 +57,7 @@ func fx(b, a: Dictionary):
 				b.later(i * 0.07, func():
 					var from = b.global_position + Vector3(0, 1.8, 0) + b.forward() * 1.0
 					var dir = b.forward().rotated(Vector3.UP, sin(i * 0.9) * 0.45)
-					b.orb(from, dir * 12.0 + Vector3(0, -1.2, 0), 60.0, FIRE))
+					b.orb(from, dir * 12.0 + Vector3(0, -1.2, 0), 60.0, FIRE, {"el": "feuer", "elp": 1.0}))
 		"pyre":
 			# Sprung in den Himmel, Absturz als Komet
 			b.rig.visible = false
