@@ -540,7 +540,11 @@ func do_attack(a: Dictionary):
 	chain = null
 	if a.has("next") and randf() < a.get("nextp", 0.5):
 		chain = a.next
+	if a.has("say"):
+		G.main.hud.subtitle(a.say, 2.0)
 	if a.has("tp"):
+		if _tp_vorlauf(a):
+			return # der Angriff beginnt erst nach der Ankuendigung
 		_teleport(a.tp)
 	if a.has("leap"):
 		leap_from = global_position
@@ -551,9 +555,11 @@ func do_attack(a: Dictionary):
 		var h0: float = a.hit[0]
 		Fx.strike(G.main.fx_root, global_position, 1.8, h0 / a.wind + a.get("hold", 0.0), 0.0, self, "heal")
 		A.at("bell-2", global_position, -6, 1.6)
-	if a.has("say"):
-		G.main.hud.subtitle(a.say, 2.0)
 	start_attack(a)
+
+# Manche Bosse kuendigen ihren Schritt an, bevor sie erscheinen (Boss ueberschreibt das)
+func _tp_vorlauf(_a: Dictionary) -> bool:
+	return false
 
 func _do_attack(delta):
 	var a = atk
@@ -583,6 +589,8 @@ func _do_attack(delta):
 			if n.has("next") and randf() < n.get("nextp", 0.5):
 				chain = n.next
 			if n.has("tp"):
+				if _tp_vorlauf(n):
+					return
 				_teleport(n.tp)
 			start_attack(n, 0.14)
 			return
@@ -594,6 +602,9 @@ func _do_attack(delta):
 		cd = randf_range(0.35, 1.3) * d.get("aggr", 1.0)
 
 func _teleport(kind: String):
+	_tp_sprung(_tp_ziel(kind))
+
+func _tp_ziel(kind: String) -> Vector3:
 	var p = player.global_position
 	var target = p - player.forward() * 2.2
 	if kind == "side":
@@ -607,6 +618,10 @@ func _teleport(kind: String):
 		off.y = 0
 		target = c + off.limit_length(G.main.world.arena_radius - 1.0)
 	target.y = global_position.y
+	return target
+
+func _tp_sprung(target: Vector3):
+	var p = player.global_position
 	if not is_in_group("boss"):
 		var space = get_world_3d().direct_space_state
 		var up = Vector3(0, 1.2, 0)

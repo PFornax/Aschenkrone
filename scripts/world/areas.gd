@@ -22,6 +22,7 @@ static func build(area: String) -> World:
 	Links.build(w)
 	w.rails()
 	w.optimize()
+	w.add_child(Gfx.new(w))
 	return w
 
 const NAMES: = {"friedhof": "Das Gräberfeld der Wache", "hub": "Der Aschenhort", "vorstadt": "Die Gefallene Vorstadt", "mond": "Der Mondscheingarten", "sturm": "Die Sturmfeste", "gruft": "Die Weinende Gruft", "felder": "Die Hundert-Tage-Felder", "wald": "Der Flüsterwald", "gipfel": "Der Sonnensteig", "kluft": "Die Schattenkluft", "riss": "Das Land hinter dem Gewitter"}

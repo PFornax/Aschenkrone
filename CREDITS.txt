@@ -21,6 +21,7 @@ Soundeffekte (bearbeitet: tiefer gestimmt, gefiltert, mit Hall):
   Treffer-Sounds impactFlesh_000/001: qubodup, "Meat Slime Hit Layer 2" und "Meat Slime Hit Layer 3"
     (freesound.org/s/877026, freesound.org/s/877027, CC0), tiefer gestimmt, Hoehen gefiltert und
     gemixt mit tiefem Wucht-Anteil aus impactPunch_medium/impactPunch_heavy
+  Schritt-Ankuendigung geist_schritt: aus drawKnife1 und bell-3 (oben), rueckwaerts, verstimmt und gefiltert
 
 Musik (aus der als CC0 bezeichneten Sammlung github.com/zuujis-cc0, ursprünglich OpenGameArt.org):
   Titel / Ende / Aldric Phase 2: "Fantasy Choir" (3 Stücke)

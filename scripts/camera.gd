@@ -18,6 +18,7 @@ var yaw_goal = null
 # Rast am Glutmal: Überblendung zwischen Verfolgerkamera und fester Einstellung
 const REST_TIME: = 1.6
 const REST_BLUR: = 0.14
+const FAR_DOF: = [34.0, 30.0, 0.035] # Beginn, Übergang, Stärke
 var rest_on: = false
 var rest_k: = 0.0
 var rest_xf: = Transform3D.IDENTITY
@@ -67,15 +68,29 @@ func rest_reset():
 	rest_k = 0.0
 	rest_attr = null
 	if cam:
-		cam.attributes = null
+		cam.attributes = _far_attr()
 		cam.fov = 62.0
+
+# Ferne leicht weich zeichnen, wenn "Tiefenunschärfe auch im Spiel" an ist
+var far_attr: CameraAttributesPractical = null
+
+func _far_attr() -> CameraAttributesPractical:
+	if Gfx.v("g_dof") < 2:
+		return null
+	if far_attr == null:
+		far_attr = CameraAttributesPractical.new()
+		far_attr.dof_blur_far_enabled = true
+		far_attr.dof_blur_far_distance = FAR_DOF[0]
+		far_attr.dof_blur_far_transition = FAR_DOF[1]
+		far_attr.dof_blur_amount = FAR_DOF[2]
+	return far_attr
 
 func _rest_blend(delta: float):
 	rest_k = move_toward(rest_k, 1.0 if rest_on else 0.0, delta / REST_TIME)
 	var e: = rest_k * rest_k * rest_k * (rest_k * (rest_k * 6.0 - 15.0) + 10.0)
 	if rest_k <= 0.0:
 		rest_attr = null
-		cam.attributes = null
+		cam.attributes = _far_attr()
 		cam.fov = 62.0
 		return
 	var from: = cam.global_transform
@@ -88,13 +103,18 @@ func _rest_blend(delta: float):
 	cam.global_transform = Transform3D(Basis(q), pos)
 	cam.fov = lerpf(62.0, rest_fov, e)
 	# Tiefenschärfe: nur fern unscharf (sichtbar in Forward+ und Mobile)
+	if Gfx.v("g_dof") < 1:
+		cam.attributes = null
+		rest_attr = null
+		return
+	var ferne: = Gfx.v("g_dof") >= 2
 	if rest_attr == null:
 		rest_attr = CameraAttributesPractical.new()
 		rest_attr.dof_blur_far_enabled = true
 		cam.attributes = rest_attr
-	rest_attr.dof_blur_far_distance = lerpf(30.0, rest_focus + 0.9, e)
-	rest_attr.dof_blur_far_transition = lerpf(20.0, 2.6, e)
-	rest_attr.dof_blur_amount = REST_BLUR * e
+	rest_attr.dof_blur_far_distance = lerpf(FAR_DOF[0] if ferne else 30.0, rest_focus + 0.9, e)
+	rest_attr.dof_blur_far_transition = lerpf(FAR_DOF[1] if ferne else 20.0, 2.6, e)
+	rest_attr.dof_blur_amount = lerpf(FAR_DOF[2] if ferne else 0.0, REST_BLUR, e)
 
 # Kurzer Zoom-Stoss (z. B. beim toedlichen Treffer), federt weich zurueck.
 func punch(a: float):

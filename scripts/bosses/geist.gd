@@ -15,6 +15,68 @@ var letzte: = Vector3.INF
 var bild_t: = 0.0
 var funke_t: = 1.0
 var pause: = 0.0 # solange > 0 greift er nicht neu an (Fenster zum Zuschlagen)
+var haltung_wehr: = 0.03 # Haltung je Sekunde, solange er unangreifbar ist (sonst 0.2)
+
+# ---------- Immer nur ein Angriff ----------
+# Solange vom letzten Angriff noch etwas kommt, bleibt er stehen: kein Schritt, kein neuer Hieb, kein Konter.
+func belegt(b) -> bool:
+	if b.offen > 0:
+		return true
+	for c in G.main.fx_root.get_children():
+		if c.has_method("droht") and c.droht(b):
+			return true
+	return false
+
+# Phase I bleibt, wie sie war: nur die Sichelwellen gehoeren ihm allein. Ab Phase II jeder Angriff.
+func waits(b) -> bool:
+	if pause > 0.0:
+		return true
+	return _wellen(b) if b.phase == 1 else belegt(b)
+
+func _wellen(b) -> bool:
+	return G.main.fx_root.get_children().any(func(c): return c is Sichel and c.droht(b))
+
+# Keine Sichelwellen, solange noch Male oder Schnitte am Boden ausstehen
+func erlaubt(b, a: Dictionary) -> bool:
+	return a.get("fxn", "") != "sichel" or not belegt(b)
+
+func wait_move(b, delta: float, to: Vector3, _dist: float):
+	b.face_dir(to, 5.0, delta)
+	b.cd = maxf(b.cd, 0.35) # kurzer Atemzug, nachdem alles eingeschlagen ist
+	# den Schwung eines Hiebs zu Ende zeigen
+	if not (b.rig.ap.is_playing() and (b.rig.cur.begins_with("Sword_Regular") or b.rig.cur.begins_with("Sword_Heavy"))):
+		b.rig.play(b.d.idle, 0.3)
+
+# ---------- Ankuendigung eines Schritts ----------
+# Am Zielort zieht sich ein blasser Ring zusammen, Dunst steigt auf, leise singt die Klinge.
+func tp_warnung(b, ziel: Vector3):
+	var col: Color = STURM if b.phase == 1 else (VIOLETT if b.phase == 2 else BLUT)
+	var root = Node3D.new()
+	G.main.fx_root.add_child(root)
+	root.global_position = ziel
+	var ring = Fx.ring_plane(root, Fx.ring_mat(Color(col.r, col.g, col.b, 0.75), 1, 2.2, 0.9, 0.04), ziel, 1.0)
+	ring.position.y = 0.08
+	ring.scale = Vector3(1.8, 1.0, 1.8)
+	var dunst = Fx.particles(Color(col.r * 0.6, col.g * 0.6, col.b * 0.7, 0.55), 26, 0.16, 0.5, true, "soft.png")
+	dunst.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	dunst.emission_sphere_radius = 0.45
+	dunst.gravity = Vector3(0, 3.0, 0)
+	dunst.position.y = 0.6
+	root.add_child(dunst)
+	var licht = OmniLight3D.new()
+	licht.light_color = col
+	licht.light_energy = 0.0
+	licht.omni_range = 4.0
+	licht.position.y = 1.2
+	root.add_child(licht)
+	var tw = root.create_tween().set_parallel()
+	tw.tween_property(ring, "scale", Vector3(0.35, 1.0, 0.35), b.TP_WARN).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(licht, "light_energy", 2.5, b.TP_WARN)
+	tw.chain().tween_callback(root.queue_free)
+	# er selbst verwischt, bevor er geht
+	Fx.afterimage(G.main.fx_root, b.rig, col)
+	Fx.burst(G.main.fx_root, b.global_position + Vector3(0, 1.1, 0), col, 18, 1.6, 0.06, 0.45, true, 0.0)
+	A.at("geist_schritt", ziel, 4, 1.0, 0.03)
 
 func stats() -> Dictionary:
 	var s: = super.stats()
@@ -163,7 +225,7 @@ func _trommelkranz(b):
 
 # Parade wie bei Ren, aber er lässt sich nicht beliebig oft bitten
 func intercept(b, from, inf: Dictionary) -> bool:
-	if from != b.player or inf.get("projectile", false) or deflect_cd > 0.0 or streak >= 2:
+	if from != b.player or inf.get("projectile", false) or deflect_cd > 0.0 or streak >= 2 or waits(b):
 		streak = 0
 		return false
 	if not b.state in ["chase", "strafe", "hit", "guard"]:
@@ -333,9 +395,13 @@ func _da(b, p: Vector3, col: Color):
 	A.at("thunder-1", b.global_position, 2, 1.4)
 
 # Nach einem Zauber setzt er selbst mit einem Schlag nach
-func _nachsetzen(b, halten: float):
+func _nachsetzen(b, halten: float, schritt: = ""):
 	if b.state in ["chase", "strafe"] and not b.pending:
-		b.do_attack(b.d.attacks.filter(func(x): return x.get("hold", 0.0) == halten)[0])
+		var a: Dictionary = b.d.attacks.filter(func(x): return x.get("hold", 0.0) == halten)[0]
+		if schritt != "":
+			a = a.duplicate()
+			a["tp"] = schritt
+		b.do_attack(a)
 
 # Sichtbarer Schnitt an Ort und Stelle
 func _hieb(b, an: String):
@@ -355,7 +421,7 @@ func fx(b, a: Dictionary):
 			var off: float = b.yaw + PI / n
 			for i in n:
 				var ang = off + i * TAU / n
-				_schnitt(b, at, b.clamp_arena(at + Vector3(sin(ang), 0, cos(ang)) * 16.0, 0.6), 1.5, 0.85, 230.0)
+				_schnitt(b, at, b.clamp_arena(at + Vector3(sin(ang), 0, cos(ang)) * 16.0, 0.6), 1.5, 0.85 if b.phase == 1 else 1.3, 230.0)
 		"sichel":
 			# zwei stehende Sicheln, dann eine liegende
 			var folge: Array = [true, true, false]
@@ -382,7 +448,8 @@ func fx(b, a: Dictionary):
 		"blitzmal":
 			b.follow([5, 8, 10][b.phase - 1], 0.34, 0.4, 2.1, 0.8, 210.0, "lightning")
 			if p3:
-				b.later(1.2, func(): b.ring(b.ppos(), 8, 5.0, 1.5, 1.1, 210.0, "lightning", randf() * TAU))
+				# der Kranz folgt erst, wenn die Male durch sind
+				b.later(3.6, func(): b.ring(b.ppos(), 8, 5.0, 1.5, 1.1, 210.0, "lightning", randf() * TAU))
 		"klone":
 			var n = 4 if b.phase == 2 else 7
 			pause = n * (0.42 if not p3 else 0.3) + 0.8
@@ -395,9 +462,7 @@ func fx(b, a: Dictionary):
 					_klon(b, b.clamp_arena(ziel + d * 8.0, 0.6), b.clamp_arena(ziel - d * 6.0, 0.6), 0.75, 220.0))
 			# er selbst kommt zuletzt
 			b.later(0.05 + n * (0.42 if not p3 else 0.3) + 0.5, func():
-				if b.state in ["chase", "strafe"]:
-					b.blink(b.ppos() - b.player.forward() * 3.5, STURM)
-				_nachsetzen(b, 0.65))
+				_nachsetzen(b, 0.65, "back"))
 		"schwerter":
 			var n = 5 if b.phase == 2 else 8
 			pause = 1.6
@@ -434,7 +499,8 @@ func fx(b, a: Dictionary):
 					var luecke = randi() % 12
 					b.ring(c, 12, 4.6, 1.5, 1.05, 260.0, "lightning", 0.0, [luecke, (luecke + 1) % 12, (luecke + 2) % 12])
 					b.strike_at(c, 3.1, 1.75, 300.0, "lightning"))
-			b.later(4.2, func():
+			# erst wenn auch der letzte Einschlag (4.25 s) gefallen ist
+			b.later(4.45, func():
 				if b.state in ["chase", "strafe"]:
 					b.blink(b.ppos() + b.player.forward() * 6.0, BLUT)
 				_nachsetzen(b, 0.7))
@@ -474,7 +540,8 @@ func _sturmkreis(b, c: Vector3):
 					b.strike_at(c + Vector3(sin(ang), 0, cos(ang)) * k, 1.9, 0.8, 250.0, "lightning")
 			if i % 3 == 2:
 				b.strike_at(b.ppos(0.3), 2.0, 0.85, 250.0, "lightning"))
-	b.later(5.2, func():
+	# erst wenn die letzten Blitze gefallen sind
+	b.later(5.65, func():
 		b.shockw(c, 26.0, 240.0, STURM, 15.0))
 
 # Er verschwindet im Himmel, die Arena wird zu einem Netz aus Schnitten
@@ -498,7 +565,7 @@ func _tausend(b, c: Vector3):
 			var ang = dreh + k * TAU / 10
 			_schnitt(b, c + Vector3(sin(ang), 0, cos(ang)) * 1.5, c + Vector3(sin(ang), 0, cos(ang)) * 24.0, 2.6, 1.15, 320.0, BLUT)
 		b.strike_at(c, 3.2, 1.15, 320.0, "slash"))
-	b.later(6.45, func():
+	b.later(6.85, func():
 		_hieb(b, "Sword_Heavy_A")
 		b.shockw(c, 26.0, 230.0, BLUT, 17.0)
 		G.main.cam_rig.shake(0.6)
@@ -596,9 +663,12 @@ func tick(b, delta):
 		if b.phase >= 2:
 			var at = b.global_position + Vector3(randf_range(-1.6, 1.6), 0.05, randf_range(-1.6, 1.6))
 			Fx.bolt(G.main.fx_root, b.global_position + Vector3(0, b.ward_lift + 1.3, 0), at, VIOLETT if b.phase == 2 else BLUT)
-	# Gewitter ab Phase II
+	# Gewitter ab Phase II: nur noch Kulisse am Rand der Arena, es trifft niemanden
 	if b.phase >= 2 and not b.guarded:
 		b.storm_t -= delta
 		if b.storm_t <= 0:
 			b.storm_t = randf_range(2.8, 4.0) if b.phase == 2 else randf_range(1.7, 2.6)
-			b.strike_at(b.ppos() + Vector3(randf_range(-4, 4), 0, randf_range(-4, 4)), 1.8, 1.3, 180.0, "lightning")
+			var w: = randf() * TAU
+			var rand: Vector3 = b.center() + Vector3(cos(w), 0, sin(w)) * (maxf(G.main.world.arena_radius, 14.0) + 6.0)
+			Fx.bolt(G.main.fx_root, rand + Vector3(0, 26.0, 0), rand, VIOLETT if b.phase == 2 else BLUT)
+			A.at("thunder-1", rand, -8, 0.6)

@@ -33,6 +33,10 @@ func _ready():
 		Fx.fire(falling, Vector3.ZERO, 2.0, Color(1.0, 0.4, 0.05), true)
 		falling.position = Vector3(6, 20, 4)
 
+# Kann dieser Einschlag von b noch treffen?
+func droht(b) -> bool:
+	return owner_actor == b and dmg > 0.0 and not done and not is_queued_for_deletion()
+
 func _physics_process(delta):
 	t += delta
 	if not done and dmg <= 0.0 and owner_actor != null and is_instance_valid(owner_actor) and owner_actor.dead:

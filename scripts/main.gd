@@ -30,12 +30,15 @@ var preview: Rig = null
 var safe_pos: = Vector3.ZERO
 var safe_t: = 0.0
 var drop_node: Node3D = null
+var film: CanvasLayer = null
 var watch_t: = 0.0
 
 func _ready():
 	G.main = self
 	fx_root = Node3D.new()
 	add_child(fx_root)
+	film = _make_film()
+	add_child(film)
 	hud = Hud.new()
 	add_child(hud)
 	menus = Menus.new()
@@ -50,6 +53,19 @@ func _ready():
 			G.autotest = true
 			var t = load("res://_t/%s.gd" % a.substr(7)).new()
 			add_child(t)
+
+# Vignette und feines Korn über dem 3D-Bild, unter allen Anzeigen
+func _make_film() -> CanvasLayer:
+	var layer: = CanvasLayer.new()
+	layer.layer = -1
+	var r: = ColorRect.new()
+	r.set_anchors_preset(Control.PRESET_FULL_RECT)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var m: = ShaderMaterial.new()
+	m.shader = load("res://assets/shaders/film.gdshader")
+	r.material = m
+	layer.add_child(r)
+	return layer
 
 const RESOLUTIONS: = [Vector2i(3840, 2160), Vector2i(2560, 1440), Vector2i(1920, 1080), Vector2i(1600, 900), Vector2i(1366, 768), Vector2i(1280, 720)]
 
@@ -77,18 +93,28 @@ func resolution() -> Vector2i:
 
 # Vollbild: die Auflösung bestimmt die 3D-Renderauflösung (Menüs bleiben scharf).
 # Fenster: die Auflösung ist die Fenstergrösse, höchstens so gross wie die Arbeitsfläche.
+var window_set: = ""
+
 func apply_quality():
 	var vp = get_viewport()
-	var q = int(G.cfg.quality)
-	vp.msaa_3d = Viewport.MSAA_4X if q >= 2 else (Viewport.MSAA_2X if q == 1 else Viewport.MSAA_DISABLED)
-	var scale: = 0.77 if q == 0 else 1.0
+	Gfx.apply_renderer(vp)
+	var scale: float = Gfx.SCALES[Gfx.v("g_scale")]
 	if G.cfg.fullscreen:
 		scale *= clamp(float(resolution().x) / screen_size().x, 0.35, 1.0)
 	vp.scaling_3d_scale = scale
 	if world and world.env:
 		world.env.adjustment_brightness = float(G.cfg.brightness)
+	if world and world.has_node("gfx"):
+		world.get_node("gfx").refresh()
+	if film:
+		film.visible = Gfx.v("g_film") > 0
 	if DisplayServer.get_name() == "headless" or G.autotest:
 		return
+	# Fenster nur anfassen, wenn sich Modus oder Auflösung geändert haben
+	var win: = "%s|%s" % [G.cfg.fullscreen, G.cfg.get("res", "native")]
+	if win == window_set:
+		return
+	window_set = win
 	var want = DisplayServer.WINDOW_MODE_FULLSCREEN if G.cfg.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
 	if DisplayServer.window_get_mode() != want:
 		DisplayServer.window_set_mode(want)

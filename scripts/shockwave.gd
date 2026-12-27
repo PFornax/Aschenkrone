@@ -22,6 +22,14 @@ func _ready():
 	var s = r / 0.92
 	scale = Vector3(s, 1.0, s)
 
+# Ist diese Druckwelle von b noch auf dem Weg zum Spieler?
+func droht(b) -> bool:
+	if owner_actor != b or is_queued_for_deletion():
+		return false
+	var p = G.main.player
+	var fl: = Vector2(p.global_position.x - global_position.x, p.global_position.z - global_position.z).length()
+	return not hit.has(p) and r - 1.3 - p.radius <= fl
+
 func _physics_process(delta):
 	r += speed * delta
 	var s = r / 0.92

@@ -202,6 +202,7 @@ static func ground(n: String) -> Material:
 		s.set_shader_parameter("cover", d[5])
 		s.set_shader_parameter("roughness", d[6])
 		s.set_shader_parameter("noise_tex", _noise())
+		s.set_shader_parameter("wet", {"sturm_pflaster": 1.0, "sturm_fels": 0.7, "gruft_pflaster": 0.75, "wald_weg": 0.35, "vorstadt_pflaster": 0.3}.get(n, 0.0))
 		s.set_shader_parameter("nstr", 1.2 if d[0] == "cobble" or d[0] == "rock" else 0.8)
 		mats[n] = s
 	return mats[n]
@@ -278,8 +279,7 @@ static func scatter(w: World, set_name: String, x0: float, z0: float, x1: float,
 		total += e[1]
 	var r: = RandomNumberGenerator.new()
 	r.seed = hash([w.area, set_name, x0, z0, x1, z1, count])
-	if G.cfg.quality < 1:
-		count = count / 2
+	count = int(count * [0.5, 1.0, 1.35][Gfx.v("g_plants")])
 	var groups: = {}
 	var made: = 0
 	var tries: = 0
@@ -332,11 +332,11 @@ static func multi(w: World, me: Mesh, list: Array, far: = -1.0) -> MultiMeshInst
 	n.multimesh = mm
 	n.position = mid
 	var h: = me.get_aabb().size.y
-	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if h > 1.6 and G.cfg.quality >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if h > 1.6 and Gfx.v("g_plants") >= 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if far < 0.0:
 		far = 46.0 if h < 0.5 else (62.0 if h < 1.6 else 0.0)
 	if far > 0.0:
-		n.visibility_range_end = far + (12.0 if G.cfg.quality >= 2 else 0.0)
+		n.visibility_range_end = far + [0.0, 12.0, 30.0][Gfx.v("g_plants")]
 		n.visibility_range_end_margin = 4.0
 	w.deco.add_child(n)
 	return n

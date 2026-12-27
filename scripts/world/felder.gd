@@ -717,7 +717,7 @@ static func _feld(w: World, x0: float, z0: float, x1: float, z1: float, y: = 0.0
 	noise.frequency = 0.085
 	var lists: = {}
 	var z = z0 + 0.3
-	var step = 0.55 if G.cfg.quality >= 1 else 0.9
+	var step = [0.9, 0.55, 0.47][Gfx.v("g_plants")]
 	while z < z1:
 		var x = x0 + r.randf() * step
 		while x < x1:

@@ -24,6 +24,7 @@ var bonfire_nodes: = {}
 var seed_rng: = RandomNumberGenerator.new()
 var arenas: = {}
 var theme_node: Node3D = null
+var theme_id: = ""
 var theme_saved: = {}
 var reactors: = {}
 var open_ids: = {}
@@ -45,17 +46,8 @@ func rf(a: float, b: float) -> float:
 func environment(o: Dictionary):
 	var we = WorldEnvironment.new()
 	env = Environment.new()
-	var sm = ProceduralSkyMaterial.new()
-	sm.sky_top_color = o.top
-	sm.sky_horizon_color = o.hor
-	sm.ground_horizon_color = o.hor
-	sm.ground_bottom_color = o.get("bottom", o.hor.darkened(0.5))
-	sm.sky_curve = 0.12
-	sm.sun_angle_max = 0.0
-	var sky = Sky.new()
-	sky.sky_material = sm
 	env.background_mode = Environment.BG_SKY
-	env.sky = sky
+	env.sky = Gfx.make_sky(o)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = o.amb
 	env.ambient_light_energy = o.get("amb_e", 0.9) * 1.25
@@ -69,31 +61,26 @@ func environment(o: Dictionary):
 	env.glow_intensity = 0.7
 	env.glow_bloom = 0.08
 	env.glow_hdr_threshold = 0.95
-	if G.cfg.quality >= 2:
-		env.ssao_enabled = true
-		env.ssao_radius = 1.4
-		env.ssao_intensity = 2.2
 	env.adjustment_enabled = true
 	env.adjustment_contrast = 1.14
 	env.adjustment_brightness = float(G.cfg.brightness)
 	env.adjustment_saturation = o.get("sat", 0.95) * 0.68
 	# Volumetrischer Nebel für Tiefe
-	if G.cfg.quality >= 1:
-		env.volumetric_fog_enabled = true
-		env.volumetric_fog_density = o.get("vol_d", 0.018)
-		env.volumetric_fog_albedo = o.fog.lerp(Color(0.8, 0.8, 0.82), 0.5)
-		env.volumetric_fog_emission = o.fog
-		env.volumetric_fog_emission_energy = 0.1
-		env.volumetric_fog_length = 70.0
-		env.volumetric_fog_anisotropy = 0.45
-		env.volumetric_fog_sky_affect = 0.2
+	env.volumetric_fog_density = o.get("vol_d", 0.018)
+	env.volumetric_fog_albedo = o.fog.lerp(Color(0.8, 0.8, 0.82), 0.5)
+	env.volumetric_fog_emission = o.fog
+	env.volumetric_fog_emission_energy = 0.1
+	env.volumetric_fog_length = 70.0
+	env.volumetric_fog_anisotropy = 0.45
+	env.volumetric_fog_sky_affect = 0.2
+	Gfx.apply_env(env)
 	we.environment = env
 	add_child(we)
 	sun = DirectionalLight3D.new()
 	sun.light_color = o.sun
 	sun.light_energy = o.get("sun_e", 1.2)
 	sun.rotation = o.get("sun_rot", Vector3(-0.7, 2.6, 0))
-	sun.shadow_enabled = G.cfg.quality >= 1
+	sun.shadow_enabled = Gfx.v("g_shadows") > 0
 	sun.directional_shadow_max_distance = 70.0
 	add_child(sun)
 
@@ -113,8 +100,6 @@ func note(id: String, pos: Vector3):
 	n.position = pos
 
 func mist(center: Vector3, size: Vector3, density: float, col: Color):
-	if G.cfg.quality < 1:
-		return
 	var f = FogVolume.new()
 	f.shape = RenderingServer.FOG_VOLUME_SHAPE_ELLIPSOID
 	f.size = size
@@ -1272,21 +1257,23 @@ func reset_arena_theme():
 		if is_instance_valid(n):
 			n.visible = true
 	if env:
-		var sm: ProceduralSkyMaterial = env.sky.sky_material
+		var sm: ShaderMaterial = env.sky.sky_material
 		for k in theme_saved.get("sky", {}):
-			sm.set(k, theme_saved.sky[k])
+			sm.set_shader_parameter(k, theme_saved.sky[k])
 		for k in theme_saved.get("env", {}):
 			env.set(k, theme_saved.env[k])
 		sun.light_color = theme_saved.sun[0]
 		sun.light_energy = theme_saved.sun[1]
 	theme_saved = {}
+	if has_node("gfx"):
+		get_node("gfx").refresh.call_deferred()
 
 func _mood(top: Color, hor: Color, amb: Color, amb_e: float, fog_col: Color, fog_d: float, sun_col: Color, sun_e: float):
-	var sm: ProceduralSkyMaterial = env.sky.sky_material
-	sm.sky_top_color = top
-	sm.sky_horizon_color = hor
-	sm.ground_horizon_color = hor
-	sm.ground_bottom_color = hor.darkened(0.6)
+	var sm: ShaderMaterial = env.sky.sky_material
+	sm.set_shader_parameter("sky_top_color", top)
+	sm.set_shader_parameter("sky_horizon_color", hor)
+	sm.set_shader_parameter("ground_horizon_color", hor)
+	sm.set_shader_parameter("ground_bottom_color", hor.darkened(0.6))
 	env.ambient_light_color = amb
 	env.ambient_light_energy = amb_e
 	env.fog_light_color = fog_col
@@ -1387,14 +1374,15 @@ func _hide_world():
 
 func arena_theme(theme: String):
 	reset_arena_theme()
-	var sm: ProceduralSkyMaterial = env.sky.sky_material
+	var sm: ShaderMaterial = env.sky.sky_material
 	theme_saved = {"sky": {}, "env": {}, "sun": [sun.light_color, sun.light_energy], "hidden": []}
 	for k in ["sky_top_color", "sky_horizon_color", "ground_horizon_color", "ground_bottom_color"]:
-		theme_saved.sky[k] = sm.get(k)
+		theme_saved.sky[k] = sm.get_shader_parameter(k)
 	for k in ["ambient_light_color", "ambient_light_energy", "fog_light_color", "fog_density", "fog_sky_affect", "volumetric_fog_enabled", "glow_intensity", "glow_bloom"]:
 		theme_saved.env[k] = env.get(k)
 	theme_node = Node3D.new()
 	theme_node.name = "theme_" + theme
+	theme_id = theme
 	add_child(theme_node)
 	if weather and weather.visible and theme != "blizzard":
 		weather.visible = false
