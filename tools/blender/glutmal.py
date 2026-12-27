@@ -688,7 +688,8 @@ def klinge():
             hohl = stufe(0.42, 0.26, np.abs(x))
             Y = np.sign(y) * np.minimum(np.abs(Y), d * 0.74) * (1 - 0.4 * hohl) + np.sign(y) * 0.0009 * fbm(p, 1.6, 4, 2) * (1 - np.abs(x) ** 4)
         w = 0.55 * (1 - S)                                  # vom Feuer verzogen
-        ax, ay = 0.020 * np.sin(S * 5.2), 0.012 * np.sin(S * 3.1 + 1)
+        gerade = stufe(1.0, 0.55, S)                        # am Heft wieder genau auf der Mittelachse
+        ax, ay = 0.020 * np.sin(S * 5.2) * gerade, 0.012 * np.sin(S * 3.1 + 1) * gerade
         return np.stack([X * np.cos(w) - Y * np.sin(w) + ax, X * np.sin(w) + Y * np.cos(w) + ay, S * lang], -1)
 
     H = objekt("Klinge_fein", *loft(ins_schwert(ringe(np.linspace(0, 1, 900), np.arange(0, 4, 0.04), True)))[:2], "Glutmal_Fein", "eisen")
@@ -700,7 +701,6 @@ def klinge():
 def griff():
     # Parierstange: links abgebrochen, rechts nach unten gebogen
     pk = [(-0.095, 0, 0.900), (-0.04, 0, 0.915), (0.04, 0, 0.915), (0.115, 0, 0.895), (0.155, 0, 0.850)]
-    pk = [np.array(p) + (0.0, -0.008, 0) for p in pk]
 
     def stange(fein):
         def f(S, W):
@@ -717,7 +717,7 @@ def griff():
     v, f, uv = loft(ins_schwert(rohr(pk, [0, 0.4, 0.75, 0.93, 1], 5, stange(False))))
     teil("Parier", H, objekt("Parier", v, f, "Glutmal_Spiel", uv=uv), abstand=0.010)
 
-    gk = [(0.018, 0.001, 0.92), (0.020, 0.0, 1.03), (0.019, 0, 1.145)]
+    gk = [(0, 0, 0.92), (0, 0, 1.03), (0, 0, 1.145)]
 
     def wickel(S, W):
         k = np.mod(S * 11 + W / TAU, 1.0)
@@ -731,7 +731,7 @@ def griff():
     v, f, uv = loft(ins_schwert(rohr(gk, [0, 1], 5, lambda S, W: 0.0168 * (1.06 - 0.16 * S))), deckel=False)
     teil("Griff", H, objekt("Griff", v, f, "Glutmal_Spiel", uv=uv), abstand=0.008)
 
-    kk = [(0.019, 0, 1.140), (0.019, 0, 1.168), (0.019, 0, 1.200)]
+    kk = [(0, 0, 1.140), (0, 0, 1.168), (0, 0, 1.200)]
 
     def knauf(fein):
         def f(S, W):

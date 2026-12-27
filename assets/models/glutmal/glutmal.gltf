@@ -114,10 +114,10 @@
 		{
 			"bufferView":0,
 			"componentType":5126,
-			"count":1738,
+			"count":1730,
 			"max":[
 				0.8925308585166931,
-				1.241547703742981,
+				1.2443561553955078,
 				0.8889456987380981
 			],
 			"min":[
@@ -130,13 +130,13 @@
 		{
 			"bufferView":1,
 			"componentType":5126,
-			"count":1738,
+			"count":1730,
 			"type":"VEC3"
 		},
 		{
 			"bufferView":2,
 			"componentType":5126,
-			"count":1738,
+			"count":1730,
 			"type":"VEC2"
 		},
 		{
@@ -149,26 +149,26 @@
 	"bufferViews":[
 		{
 			"buffer":0,
-			"byteLength":20856,
+			"byteLength":20760,
 			"byteOffset":0,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":20856,
-			"byteOffset":20856,
+			"byteLength":20760,
+			"byteOffset":20760,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":13904,
-			"byteOffset":41712,
+			"byteLength":13840,
+			"byteOffset":41520,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":10206,
-			"byteOffset":55616,
+			"byteOffset":55360,
 			"target":34963
 		}
 	],
@@ -180,7 +180,7 @@
 	],
 	"buffers":[
 		{
-			"byteLength":65824,
+			"byteLength":65568,
 			"uri":"glutmal.bin"
 		}
 	]

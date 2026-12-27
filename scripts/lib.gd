@@ -214,6 +214,10 @@ static func _load_props():
 		for c in s.find_children("*", "MeshInstance3D", true, false):
 			props["breaking_wheel" if String(c.name) == "breaking" else String(c.name)] = c.mesh
 		s.free()
+	# Eigenes Glutmal mit gebackenen Texturen statt des alten aus props.glb
+	var g = load("res://assets/models/glutmal/glutmal.gltf").instantiate()
+	props["bonfire"] = g.find_children("*", "MeshInstance3D", true, false)[0].mesh
+	g.free()
 
 static func prop(n: String, override: = {}) -> MeshInstance3D:
 	_load_props()
