@@ -57,6 +57,14 @@ func _ready():
 	add_child(p)
 	A.at("whoosh-3", global_position, 2, 0.7)
 
+# Ist diese Welle von b noch auf dem Weg zum Spieler?
+func droht(b) -> bool:
+	if boss != b or getroffen or is_queued_for_deletion():
+		return false
+	var d: Vector3 = G.main.player.global_position - global_position
+	d.y = 0
+	return d.dot(vel.normalized()) > -1.0
+
 func _physics_process(delta):
 	if boss == null or not is_instance_valid(boss) or boss.dead:
 		queue_free()

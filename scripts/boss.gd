@@ -48,6 +48,11 @@ var ward_node: Node3D = null
 var ward_lift: = 0.0 # Hoehe, auf die der Angriff den Boss hebt
 var lift_tw: Tween = null
 var ward_note_t: = 0.0
+var offen: = 0 # noch ausstehende later()-Aufrufe
+# angekuendigter Schritt (Zustand "tp")
+const TP_WARN: = 0.55
+var tp_a: Dictionary = {}
+var tp_ziel: = Vector3.ZERO
 
 static func H(an: String, hit: Array, extra: = {}) -> Dictionary:
 	var a = EnemyData.H(an, hit, extra)
@@ -96,7 +101,8 @@ func init_boss(bid: String):
 	d["attacks"] = kit.attacks(self)
 
 func attack_pool() -> Array:
-	return d.attacks.filter( func(a): return a.p.has(phase))
+	var frei: bool = kit.has_method("erlaubt")
+	return d.attacks.filter( func(a): return a.p.has(phase) and (not frei or kit.erlaubt(self, a)))
 
 func _ready():
 	if not is_partner:
@@ -143,6 +149,10 @@ func _brain(delta, to: Vector3, dist: float):
 	if active and pending and state != "crit":
 		_begin_transition()
 		return
+	if state == "tp":
+		_tp_warten(delta, to)
+		kit.tick(self, delta)
+		return
 	var k = _director()
 	if active and state in ["chase", "strafe"] and k and k.waits(self):
 		k.wait_move(self, delta, to, dist)
@@ -150,6 +160,37 @@ func _brain(delta, to: Vector3, dist: float):
 		super._brain(delta, to, dist)
 	if active:
 		kit.tick(self, delta)
+
+# Erst die Ankuendigung am Zielort, dann der Schritt und sofort der Hieb
+func _tp_vorlauf(a: Dictionary) -> bool:
+	if not kit.has_method("tp_warnung"):
+		return false
+	tp_a = a
+	tp_ziel = _tp_ziel(a.tp)
+	set_state("tp")
+	rig.set_trail(false)
+	kit.tp_warnung(self, tp_ziel)
+	return true
+
+func _tp_warten(delta: float, to: Vector3):
+	face_dir(to, 4.0, delta)
+	rig.play(d.idle, 0.15)
+	if st >= TP_WARN:
+		_tp_sprung(tp_ziel)
+		start_attack(tp_a, 0.14)
+
+# Waehrend man ihn nicht treffen kann, erholt sich seine Haltung nur wenig (Kit: haltung_wehr)
+func tick_poise(delta: float):
+	var rate = kit.get("haltung_wehr")
+	if rate != null and (guarded or not rig.visible):
+		if state in ["parried", "crit"]:
+			return
+		if poise_timer > 0.0:
+			poise_timer -= delta
+		else:
+			poise = min(max_poise, poise + max_poise * rate * delta)
+		return
+	super.tick_poise(delta)
 
 # Beim Doppelboss entscheidet die Taktik des Hauptbosses, wer angreifen darf
 func _director():
@@ -500,8 +541,10 @@ func later(t: float, f: Callable):
 	var owner_b: Boss = main_boss if is_partner else self
 	var og = owner_b.gen
 	var tw = create_tween()
+	offen += 1
 	tw.tween_interval(max(0.001, t))
 	tw.tween_callback( func():
+		offen -= 1
 		if not dead and not player.dead and g == gen and is_instance_valid(owner_b) and og == owner_b.gen:
 			f.call())
 

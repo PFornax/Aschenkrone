@@ -53,6 +53,10 @@ func _physics_process(delta):
 	elif t > delay + 0.4:
 		queue_free()
 
+# Kann dieser Schnitt von b noch treffen?
+func droht(b) -> bool:
+	return boss == b and not done and not is_queued_for_deletion()
+
 # Abstand (waagerecht) eines Punkts zur Schnittlinie
 func abstand(p: Vector3) -> float:
 	var a: = Vector2(global_position.x, global_position.z)
