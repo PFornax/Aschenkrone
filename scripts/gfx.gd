@@ -120,6 +120,9 @@ static func apply_env(env: Environment, themed: = false):
 	env.ssr_fade_out = 2.0
 	env.glow_enabled = v("g_bloom") > 0
 	var fog: = v("g_fog") > 0
+	# Mit zeitlicher Glättung bleibt eine defekte Nebelzelle (NaN) stehen und frisst sich als
+	# schwarze Blöcke über das ganze Bild (Godot-Fehler 87136). Ohne sie heilt es im nächsten Bild.
+	env.volumetric_fog_temporal_reprojection_enabled = false
 	if not fog or not themed:
 		env.volumetric_fog_enabled = fog
 
