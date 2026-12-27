@@ -9,6 +9,7 @@ Aufruf ohne Fenster:  python3 tools/blender/assassine.py [Zielordner]
 Mit Zuschauen:        in Blender unter "Scripting" öffnen und ausführen (leert die geöffnete Datei).
 ASS_PX verkleinert Probeläufe. Achsen: z nach oben, Blick nach -y, T-Haltung.
 """
+import hashlib
 import json
 import math
 import os
@@ -1651,6 +1652,14 @@ def abschluss():
     aktiv(k, sk, *stoffe)
     bpy.ops.export_scene.gltf(filepath=os.path.join(ZIEL, "assassine.gltf"), export_format="GLTF_SEPARATE", use_selection=True, export_tangents=False,
                               export_image_format="AUTO", export_yup=True, export_animations=False, export_skins=True, export_keep_originals=True)
+    # Godot prüft nur die .gltf auf Änderungen: Die Prüfsumme der .bin gehört deshalb mit hinein
+    pfad = os.path.join(ZIEL, "assassine.gltf")
+    with open(os.path.join(ZIEL, "assassine.bin"), "rb") as f:
+        summe = hashlib.md5(f.read()).hexdigest()
+    with open(pfad, encoding="utf-8") as f:
+        text = f.read()
+    with open(pfad, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text.replace('"version":"2.0"', '"version":"2.0",\n\t\t"extras":{"bin":"%s"}' % summe, 1))
     aktiv(k)
 
 
