@@ -78,3 +78,7 @@ Rens Blitzgeist, Phase 1 (assets/music/geist1.ogg): "Die stille Klinge im Sturm"
 
 Sitzbank (assets/bank/Bank_100.glb): vom Nutzer bereitgestelltes Modell mit eigenen Texturen.
 Fass (assets/fass/Fass_100.glb): vom Nutzer bereitgestelltes Modell mit eigenen Texturen.
+
+Assassine (assets/models/assassine): Grundfigur, Hauttextur und Augen von MakeHuman (makehumancommunity.org), CC0,
+  bezogen als Ubuntu-Paket makehuman-data 1.1.1 und an das Spielskelett angepasst.
+  Kleidung, Rüstung, Texturen und Stoffnetze: für dieses Spiel prozedural in Blender erstellt (tools/blender/assassine.py).

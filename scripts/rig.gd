@@ -13,13 +13,14 @@ var hand_l: BoneAttachment3D
 var arm_l: BoneAttachment3D
 var cur: = ""
 var pieces: Array = []
+var cloth: ClothSim = null
 var trail: MeshInstance3D = null
 var trail_pts: Array = []
 var trail_on: = false
 var blade_len: = 1.0
 
 const ARMOR_SETS: = {
-	"leder": ["helm_hood", "chest_leather", "belt_leather", "pauldron_leather", "arm_upper_leather", "vambrace_leather", "glove_leather", "cuisse_leather", "greave_leather", "boot_leather", "cape_short"], 
+	"leder": ["assassine"], 
 	"robe": ["helm_hood", "chest_robe", "skirt_long", "arm_upper_cloth", "sleeve_robe", "glove_leather", "boot_leather", "cape_dark"], 
 	"ritter": ["helm_knight", "chest_plate", "belt_plate", "skirt_red", "pauldron_plate", "arm_upper_plate", "vambrace_plate", "couter_plate", "gauntlet_plate", "cuisse_plate", "knee_plate", "greave_plate", "boot_plate", "cape_red"], 
 	"koloss": ["helm_great", "chest_dark", "belt_dark", "skirt_cloth", "pauldron_dark", "arm_upper_dark", "vambrace_dark", "couter_dark", "gauntlet_dark", "cuisse_dark", "knee_dark", "greave_dark", "boot_dark", "mantle_fur", "cape_dark"], 
@@ -56,7 +57,17 @@ func outfit(list: Array, override: = {}, body_mat: Material = null):
 	for p in pieces:
 		p.queue_free()
 	pieces.clear()
+	if cloth:
+		cloth.queue_free()
+		cloth = null
+	# Der Assassine ist ein eigenes, vollständiges Modell samt Körper
+	body.visible = not list.has("assassine")
 	for n in list:
+		if n == "assassine":
+			pieces.append(Lib.armor_piece(n, skel, override))
+			cloth = ClothSim.new(skel, Lib.stoffe())
+			add_child(cloth)
+			continue
 		var mi = Lib.armor_piece(n, skel, override)
 		if mi:
 			pieces.append(mi)

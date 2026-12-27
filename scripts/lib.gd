@@ -301,6 +301,35 @@ static func _load_armor():
 		for c in s.find_children("*", "MeshInstance3D", true, false):
 			armor[String(c.name)] = {"mesh": c.mesh, "skin": c.skin}
 		s.free()
+	_load_assassine()
+
+# Assassine (assets/models/assassine, tools/blender/assassine.py): Körper mit Haut und Rüstung in einem
+# Netz, dazu Umhang und Mantelschöße als Stoff für ClothSim.
+static var stoffnetze: = {}
+static var stoffmat: ShaderMaterial = null
+
+static func _load_assassine():
+	var s = load("res://assets/models/assassine/assassine.gltf").instantiate()
+	for c in s.find_children("*", "MeshInstance3D", true, false):
+		if c.skin:
+			armor["assassine"] = {"mesh": c.mesh, "skin": c.skin}
+		else:
+			stoffnetze[String(c.name)] = c.mesh
+	s.free()
+
+static func stoffe() -> Dictionary:
+	_load_armor()
+	return stoffnetze
+
+static func stoffmaterial() -> ShaderMaterial:
+	if stoffmat == null:
+		stoffmat = ShaderMaterial.new()
+		stoffmat.shader = load("res://assets/shaders/stoff.gdshader")
+		var ort: = "res://assets/models/assassine/assassine_"
+		stoffmat.set_shader_parameter("farbe", load(ort + "farbe.png"))
+		stoffmat.set_shader_parameter("orm", load(ort + "orm.jpg"))
+		stoffmat.set_shader_parameter("normalen", load(ort + "normal.png"))
+	return stoffmat
 
 static func armor_piece(n: String, sk: Skeleton3D, override: = {}) -> MeshInstance3D:
 	_load_armor()
@@ -323,7 +352,8 @@ static func armor_piece(n: String, sk: Skeleton3D, override: = {}) -> MeshInstan
 	mi.skin = sn
 	sk.add_child(mi)
 	mi.skeleton = NodePath("..")
-	skin_materials(mi, override)
+	if n != "assassine":
+		skin_materials(mi, override)
 	return mi
 
 static func animations() -> AnimationLibrary:
