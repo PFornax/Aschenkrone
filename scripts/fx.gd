@@ -378,7 +378,7 @@ static func afterimage(parent: Node, rig, col: Color):
 	var m = flat(Color(col.r, col.g, col.b, 0.35))
 	var list = [rig.body] + rig.pieces
 	for mi in list:
-		if not is_instance_valid(mi) or mi.get_skin_reference() == null:
+		if not is_instance_valid(mi) or not mi.visible or mi.get_skin_reference() == null:
 			continue
 		var copy = MeshInstance3D.new()
 		copy.mesh = mi.bake_mesh_from_current_skeleton_pose()
