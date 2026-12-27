@@ -86,3 +86,4 @@ Assassine (assets/models/assassine): Grundfigur, Hauttextur und Augen von MakeHu
   bezogen als Ubuntu-Paket makehuman-data 1.1.1 und an das Spielskelett angepasst.
   Kleidung, Rüstung, Texturen und Stoffnetze: für dieses Spiel prozedural in Blender erstellt (tools/blender/assassine.py).
 Düstere Häuser und Ruinen (assets/haus): vom Nutzer bereitgestellte Modelle mit eigenen Texturen.
+Düsterkirche (assets/kirche): vom Nutzer bereitgestelltes Modell mit eigenen Texturen.

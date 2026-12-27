@@ -1213,6 +1213,33 @@ func edge_dress(x0: float, z0: float, x1: float, z1: float, y: float, step: = 4.
 		if rf(0, 1) < 0.4:
 			dungeon(["barrel_small", "box_small", "candle_melted", "stool"][seed_rng.randi() % 4], p + Vector3(rf(-1.3, 1.3), 0, rf(-0.4, 0.4)), rf(0, TAU), 0.7)
 
+# Fertiges Bauwerk aus einem Modell: Bilder nach deco, Kollisionskörper ("-colonly") nach nav,
+# damit sie in die Wegfindung eingehen.
+func kulisse(pfad: String, t: Transform3D):
+	var src = Lib.model(pfad)
+	var stapel = [[src, t]]
+	while stapel.size():
+		var e = stapel.pop_back()
+		var n: Node = e[0]
+		var g: Transform3D = e[1]
+		if n is Node3D and n != src:
+			g = g * n.transform
+		if n is MeshInstance3D:
+			var mi = MeshInstance3D.new()
+			mi.mesh = n.mesh
+			deco.add_child(mi)
+			mi.transform = g
+		elif n is CollisionShape3D:
+			var sb = StaticBody3D.new()
+			var cs = CollisionShape3D.new()
+			cs.shape = n.shape
+			sb.add_child(cs)
+			nav.add_child(sb)
+			sb.transform = g
+		for k in n.get_children():
+			stapel.append([k, g])
+	src.free()
+
 # Ruinengrundstück: teile = [[Typ, dx, dz, Größe, Drehung], ...]. Ohne Drehung zeigt die Tür nach -z
 func ruin(c: Vector3, wx: float, dz: float, teile: Array):
 	# Zufallszahlen der früheren Balken und Möbel verbrauchen, damit alle übrigen Requisiten stehen bleiben

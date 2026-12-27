@@ -106,27 +106,10 @@ static func _hub(w: World):
 	w.spawn("start", Vector3(0, 0.1, 4), PI)
 	w.blocker(Vector3(-47.8, 8.0, 14), Vector3(0.4, 5.0, 10.0))
 
-	# ---- Kapelle (Norden): Mauern, Fassade, Dachstuhl, halbes Dach
+	# ---- Kirche (Norden)
 	_church(w)
-	for x in [-9.0, 9.0]:
-		for z in [25.0, 32.0, 39.0, 46.0]:
-			w.prop("pillar_tall", Vector3(x, 0, z), 0.0, Vector3(0.85, 0.82, 0.85), true)
-	for z in [24.0, 27.5, 31.0, 34.5, 38.0]:
-		for x in [-5.0, 5.0]:
-			w.bench(Vector3(x + w.rf(-0.4, 0.4), 0, z), w.rf(-0.12, 0.12), 1.0)
-	w.floor_(-8, 44, 8, 52, 0.45, "stone", 0.45)
-	w.stairs(Vector3(0, 0, 42.2), Vector3(0, 0.45, 44), 10.0)
-	w.prop("statue_angel", Vector3(0, 0.45, 50), PI, Vector3.ONE * 1.6, true)
-	w.prop("altar_blood", Vector3(0, 0.45, 46.5), 0.0, Vector3.ONE, true, {"ember": "gold"})
-	for x in [-4.0, -2.5, 2.5, 4.0]:
-		w.dungeon("candle_triple", Vector3(x, 0.45, 47.5), x, 0.8)
-	w.glow(Vector3(0, 3.0, 46), Color(1.0, 0.66, 0.34), 2.0, 13.0)
-	w.prop("chandelier", Vector3(0, 7.1, 32), 0.0, Vector3.ONE * 1.4)
-	w.deco_box(Vector3(0, 8.95, 32), Vector3(0.08, 1.0, 0.08), "iron")
-	w.glow(Vector3(0, 6.2, 32), Color(1.0, 0.6, 0.3), 1.6, 13.0)
-	for z in [28.5, 42.5]:
-		for s in [-1.0, 1.0]:
-			w.banner(Vector3(s * 13.4, 6.2, z), -s * PI / 2, "banner_blue", 1.4)
+	for i in 20:
+		w.rf(0, 1) # früher standen hier lose Bänke; so bleiben alle übrigen Requisiten stehen
 	w.litter(-12, 20, 12, 41, 0, 40, "stone", [Rect2(-2, 18, 4, 30)])
 	w.litter(-13, 40, -9, 52, 0, 8, "wood")
 
@@ -357,73 +340,19 @@ static func _hub(w: World):
 	w.cloud_sea(Vector3(0, 0, 8), -15.0, Color(0.34, 0.22, 0.18, 0.7), Color(0.17, 0.11, 0.1), 60.0, 380)
 	w.make_weather("ember")
 
-# Die Kapelle: Seitenschiffwände mit Glasfenstern und Seitentüren, Giebelfassade, Dach über dem Chor
+# Die Düsterkirche (assets/kirche/Duesterkirche_26663.glb): x -16..16, z 19..52, Portal nach -z,
+# Seitentüren bei z 34..39. Säulen, Bänke, Altar und Kollision stecken im Modell.
 static func _church(w: World):
-	const H := 9.0
-	const M := "brick"
+	# 2 cm über dem Platz, damit Kirchenboden und Pflaster nicht flimmern
+	w.kulisse("res://assets/kirche/Duesterkirche_26663.glb", Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0.02, 36)))
+	w.glow(Vector3(0, 3.6, 45.0), Color(1.0, 0.66, 0.34), 2.4, 14.0)
+	for z in [28.5, 39.0]:
+		w.glow(Vector3(0, 10.4, z), Color(1.0, 0.62, 0.32), 4.5, 22.0)
+	for x in [-11.6, 11.6]:
+		w.glow(Vector3(x, 4.0, 30.0), Color(1.0, 0.58, 0.3), 1.0, 10.0)
+		w.glow(Vector3(x, 4.0, 43.0), Color(1.0, 0.58, 0.3), 1.0, 10.0)
 	for sx in [-1.0, 1.0]:
-		var x = sx * 14.0
-		w.side(false, x, 20.0, 52.0, [[34.0, 39.0]], H, M, 0.0, 1.0)
-		w.box(Vector3(x, (4.4 + H) / 2.0, 36.5), Vector3(1.0, H - 4.4, 5.0), M, Vector3.ZERO, false)
-		w.deco_box(Vector3(x, 4.5, 36.5), Vector3(1.3, 0.4, 5.4), "stone")
-		for z in [23.0, 29.0, 44.0, 49.0]:
-			for face in [-0.56, 0.56]:
-				var g = w.deco_box(Vector3(x + face, 4.6, z), Vector3(0.06, 3.6, 1.5), "iron")
-				g.get_child(0).material_override = Lib.emat("church_glass", Color(0.9, 0.5, 0.18), 0.9)
-				for k in [-1, 0, 1]:
-					w.deco_box(Vector3(x + face * 1.08, 4.6, z + k * 0.75), Vector3(0.08, 3.8, 0.1), "stone")
-				for h in [2.75, 4.6, 6.45]:
-					w.deco_box(Vector3(x + face * 1.08, h, z), Vector3(0.1, 0.16, 1.75), "stone")
-		for z in [21.0, 26.0, 32.0, 41.0, 46.5, 51.5]:
-			w.prop("buttress", Vector3(x + sx * 1.1, 0, z), -PI / 2 * sx, Vector3(1.0, 1.1, 1.0))
-	# Südfassade mit großem Portal
-	w.side(true, 20.0, -14.0, 14.0, [[-3.5, 3.5]], H, M, 0.0, 1.0)
-	w.box(Vector3(0, (5.6 + H) / 2.0, 20.0), Vector3(7.0, H - 5.6, 1.0), M, Vector3.ZERO, false)
-	for sx in [-1.0, 1.0]:
-		w.deco_box(Vector3(sx * 3.8, 2.9, 19.6), Vector3(0.7, 5.8, 0.5), "stone")
-		w.deco_box(Vector3(sx * 1.9, 6.0, 19.6), Vector3(4.2, 0.45, 0.5), "stone")
-	# Fassadenfenster und Rosette über dem Portal
-	for face in [19.44, 20.56]:
-		for x in [-9.0, 9.0]:
-			var g = w.deco_box(Vector3(x, 4.4, face), Vector3(1.8, 3.8, 0.06), "iron")
-			g.get_child(0).material_override = Lib.emat("church_glass", Color(0.9, 0.5, 0.18), 0.9)
-			for k in [-1, 0, 1]:
-				w.deco_box(Vector3(x + k * 0.9, 4.4, face + signf(face - 20.0) * 0.06), Vector3(0.12, 4.0, 0.08), "stone")
-			for h in [2.45, 4.4, 6.35]:
-				w.deco_box(Vector3(x, h, face + signf(face - 20.0) * 0.06), Vector3(2.1, 0.18, 0.1), "stone")
-	var rose_s = w.deco_box(Vector3(0, 8.3, 19.35), Vector3(2.0, 2.0, 0.08), "iron", Vector3(0, 0, PI / 4))
-	rose_s.get_child(0).material_override = Lib.emat("church_glass", Color(0.9, 0.5, 0.18), 0.9)
-	for k in 4:
-		w.deco_box(Vector3(0, 8.3, 19.28), Vector3(0.14, 2.8, 0.1), "stone", Vector3(0, 0, k * PI / 4))
-	for sx in [-1.0, 1.0]:
-		w.torch(Vector3(sx * 4.6, 3.0, 19.2))
-	# Nordwand mit Rosettenfenster
-	for z in [51.6]:
-		var rose = w.deco_box(Vector3(0, 6.6, z), Vector3(3.6, 3.6, 0.08), "iron", Vector3(0, 0, PI / 4))
-		rose.get_child(0).material_override = Lib.emat("church_glass", Color(0.9, 0.5, 0.18), 0.9)
-		for k in 4:
-			w.deco_box(Vector3(0, 6.6, z - 0.08), Vector3(0.16, 4.9, 0.12), "stone", Vector3(0, 0, k * PI / 4))
-	w.side(true, 52.0, -14.0, 14.0, [], H, M, 0.0, 1.0)
-	# Giebel
-	for z in [20.0, 52.0]:
-		var gable = MeshInstance3D.new()
-		var pm = PrismMesh.new()
-		pm.size = Vector3(29.0, 6.0, 0.9)
-		gable.mesh = pm
-		gable.material_override = Lib.world(M)
-		w.deco.add_child(gable)
-		gable.position = Vector3(0, H + 3.3, z)
-	# Dachstuhl: Zugbalken und Sparren über die ganze Länge
-	for z in [21.0, 26.5, 32.0, 37.5, 43.0, 48.5]:
-		w.deco_box(Vector3(0, 9.45, z), Vector3(28.6, 0.45, 0.45), "wood")
-		w.deco_box(Vector3(0, 12.3, z), Vector3(0.35, 5.8, 0.35), "wood")
-		for sx in [-1.0, 1.0]:
-			w.deco_box(Vector3(sx * 7.2, 12.35, z), Vector3(15.6, 0.35, 0.3), "wood", Vector3(0, 0, -sx * 0.39))
-	w.deco_box(Vector3(0, 15.25, 36.0), Vector3(0.4, 0.4, 32.6), "wood")
-	# Ziegeldach nur über der Nordhälfte, der Süden steht offen
-	for sx in [-1.0, 1.0]:
-		w.deco_box(Vector3(sx * 7.3, 12.6, 45.5), Vector3(15.8, 0.22, 13.4), "roof", Vector3(0, 0, -sx * 0.39))
-		w.deco_box(Vector3(sx * 11.0, 11.1, 37.0), Vector3(7.6, 0.2, 3.6), "roof", Vector3(0, 0, -sx * 0.39))
+		w.torch(Vector3(sx * 6.4, 3.0, 19.6))
 
 
 # Werkbank des Schmieds mit Werkzeug und Rohlingen
