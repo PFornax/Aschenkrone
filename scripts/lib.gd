@@ -54,9 +54,10 @@ static func mauer(name: String, scale: float, tint: Color, rough: = 0.92) -> Sha
 		return mats[name]
 	var m = ShaderMaterial.new()
 	m.shader = load("res://assets/shaders/mauer.gdshader")
-	m.set_shader_parameter("a_tex", tex("brick_alb.jpg"))
-	m.set_shader_parameter("a_nrm", tex("brick_nrm.jpg"))
-	m.set_shader_parameter("a_orh", tex("brick_orh.png"))
+	m.set_shader_parameter("a_tex", tex("mauer_alb.jpg"))
+	m.set_shader_parameter("a_nrm", tex("mauer_nrm.jpg"))
+	m.set_shader_parameter("a_orh", tex("mauer_orh.png"))
+	m.set_shader_parameter("noise_tex", tex("noise.jpg"))
 	m.set_shader_parameter("a_scale", scale)
 	m.set_shader_parameter("a_tint", tint)
 	m.set_shader_parameter("roughness", rough)
