@@ -98,10 +98,10 @@ void fragment() {
 	// Moos: kleine Flecken, zuerst in Fugen und auf Vorsprüngen
 	float m1 = texture(noise_tex, fl * 0.27 + vec2(0.71, 0.13)).r;
 	float m2 = texture(noise_tex, fl * 1.3 + vec2(0.53, 0.07)).r;
-	float ort = smoothstep(0.50, 0.70, m1 * 0.6 + m2 * 0.4) * moos;
+	float ort = smoothstep(0.47, 0.66, m1 * 0.6 + m2 * 0.4) * moos;
 	float mo = smoothstep(0.66, 0.84, ort * 0.72 + orh.a * 0.55) * step(0.01, ort);
-	vec3 gruen = mix(vec3(0.024, 0.032, 0.012), vec3(0.072, 0.084, 0.030), clamp(m2 * 0.7 + dot(a, vec3(0.6)), 0.0, 1.0));
-	ALBEDO = mix(ALBEDO, gruen * mix(vec3(1.0), a_tint.rgb * 1.2, 0.8), mo * 0.88);
+	vec3 gruen = mix(vec3(0.026, 0.038, 0.011), vec3(0.074, 0.101, 0.028), clamp(m2 * 0.7 + dot(a, vec3(0.6)), 0.0, 1.0));
+	ALBEDO = mix(ALBEDO, gruen * mix(vec3(1.0), a_tint.rgb * 1.2, 0.3), mo * 0.88);
 	nw = mix(nw, g, mo * 0.35);
 	AO = mix(1.0, orh.r, max(nah, 0.35));
 	AO_LIGHT_AFFECT = 0.5;
