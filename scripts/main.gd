@@ -620,6 +620,10 @@ func enter_boss(b: Boss):
 	A.play("magic-3", -4, 0.5)
 	A.music("", 1.0)
 	await hud.fade_to(1.0, 0.35)
+	if b.id == "drache" and world.has_method("arena_theme"):
+		# Schattenkluft-Look (Blender-Landschaft, Aschesturm, leuchtende Schattenadern) gilt
+		# fuer Intro und Kampf; der Phasenwechsel entfaellt beim Drachen (nur eine Phase).
+		world.arena_theme("kluft")
 	_hold_outsiders(true)
 	player.global_position = world.arena_entry
 	player.face_now(b.global_position - player.global_position)

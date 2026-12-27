@@ -172,6 +172,7 @@ const THEME_SKY: = {
 	"dream": [0.55, Color(0.75, 0.55, 1.0), Color(0.1, 0.04, 0.22), 0.6, 0.0],
 	"blizzard": [0.95, Color(0.75, 0.84, 1.0), Color(0.18, 0.24, 0.4), 6.0, 0.0],
 	"inferno": [0.86, Color(1.0, 0.38, 0.06), Color(0.1, 0.02, 0.01), 3.0, 0.0],
+	"kluft": [0.86, Color(0.78, 0.8, 0.82), Color(0.16, 0.175, 0.195), 1.5, 1.0],
 }
 
 static func make_sky(o: Dictionary) -> Sky:

@@ -204,19 +204,29 @@ func _update():
 		return
 	var f = clamp(t / dur, 0.0, 1.0)
 	var e = lerp(f, f * f * (3.0 - 2.0 * f), 0.7)
-	var pos: Vector3 = _pt(s.a).lerp(_pt(s.get("b", s.a)), e)
-	var look: Vector3 = _pt(s.la).lerp(_pt(s.get("lb", s.la)), e)
-	var h: float = s.get("hand", 0.012)
-	var c = total
-	pos += Vector3(sin(c * 0.9) + sin(c * 2.1) * 0.4, sin(c * 1.3 + 1.0) + sin(c * 2.7) * 0.3, sin(c * 0.7 + 2.0)) * h
-	cam.global_position = pos
-	if pos.distance_to(look) > 0.05:
-		cam.look_at(look, Vector3.UP if abs((look - pos).normalized().y) < 0.99 else Vector3.FORWARD)
-	cam.fov = lerp(float(s.get("fov", 50)), float(s.get("fov2", s.get("fov", 50))), e)
+	var pos: Vector3 = Vector3.ZERO
+	var look: Vector3 = Vector3.ZERO
+	if s.has("camfn"):
+		# Freie Kamerafahrt: die Funktion setzt Position, Ausrichtung und Brennweite selbst (z. B. Blender-Pfad).
+		(s["camfn"] as Callable).call(t, cam)
+	else:
+		pos = _pt(s.a).lerp(_pt(s.get("b", s.a)), e)
+		look = _pt(s.la).lerp(_pt(s.get("lb", s.la)), e)
+		var h: float = s.get("hand", 0.012)
+		var c = total
+		pos += Vector3(sin(c * 0.9) + sin(c * 2.1) * 0.4, sin(c * 1.3 + 1.0) + sin(c * 2.7) * 0.3, sin(c * 0.7 + 2.0)) * h
+		cam.global_position = pos
+		if pos.distance_to(look) > 0.05:
+			cam.look_at(look, Vector3.UP if abs((look - pos).normalized().y) < 0.99 else Vector3.FORWARD)
+		cam.fov = lerp(float(s.get("fov", 50)), float(s.get("fov2", s.get("fov", 50))), e)
 	cam.current = true
 	# Tiefenunschärfe: dezent, Schärfe liegt auf dem Blickziel.
 	var k: float = s.get("dof", 1.0)
-	var fd: float = _pt(s.focus).distance_to(pos) if s.has("focus") else pos.distance_to(look)
+	var fd: float = 8.0
+	if s.has("camfn"):
+		fd = _pt(s.focus).distance_to(cam.global_position) if s.has("focus") else 12.0
+	else:
+		fd = _pt(s.focus).distance_to(pos) if s.has("focus") else pos.distance_to(look)
 	attr.dof_blur_far_enabled = k > 0.0 and Gfx.v("g_dof") >= 1
 	attr.dof_blur_near_enabled = attr.dof_blur_far_enabled and fd > 1.2
 	attr.dof_blur_amount = BLUR * k
@@ -226,6 +236,20 @@ func _update():
 	attr.dof_blur_near_transition = fd * 0.35
 	label.modulate.a = clamp(min(t / 0.7, (dur - t) / 0.5), 0.0, 1.0)
 	sub.modulate.a = clamp(min((t - 0.5) / 0.7, (dur - t) / 0.5), 0.0, 1.0)
+	# Titel mit eigenem Zeitfenster: [[von, bis, Titel, Untertitel], ...]
+	if s.has("titles"):
+		label.text = ""
+		sub.text = ""
+		label.modulate.a = 0.0
+		sub.modulate.a = 0.0
+		for tt in s["titles"]:
+			if t >= float(tt[0]) and t <= float(tt[1]):
+				label.text = tt[2]
+				sub.text = tt[3] if tt.size() > 3 else ""
+				var a = clamp(min((t - float(tt[0])) / 0.8, (float(tt[1]) - t) / 0.7), 0.0, 1.0)
+				label.modulate.a = a
+				sub.modulate.a = a
+				break
 	var b = 0.0
 	if s.has("in"):
 		b = max(b, 1.0 - t / float(s["in"]))
