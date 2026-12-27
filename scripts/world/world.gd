@@ -325,6 +325,8 @@ func cylinder_col(pos: Vector3, r: float, h: float):
 static var aged: = {}
 func _age(root: Node):
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh == Lib.fass_mesh:
+			continue  # behält seine eigenen Farben
 		for i in mi.mesh.get_surface_count():
 			var src = mi.mesh.surface_get_material(i)
 			if src == null:
@@ -346,7 +348,12 @@ func dungeon(n: String, pos: Vector3, yaw: = 0.0, s: = 0.75, collide: = 0.0) -> 
 	m.position = pos
 	m.rotation.y = yaw
 	m.scale = Vector3.ONE * s
-	_age(m)
+	if Lib.FASS.has(n):
+		# Das neue Fass bringt eigene Farben mit und ist schlanker als das alte
+		if n in ["barrel_large", "barrel_small"]:
+			collide = minf(collide, Lib.fass_mesh.get_aabb().size.x * 0.5 * Lib.FASS[n] * s + 0.03)
+	else:
+		_age(m)
 	if collide > 0:
 		cylinder_col(pos, collide, 1.2)
 	return m
@@ -887,6 +894,34 @@ func hw(n: String, pos: Vector3, yaw: = 0.0, s: = 1.0, collide: = 0.0, tint: = C
 	if collide > 0.0:
 		cylinder_col(pos, collide, 2.0)
 	return m
+
+# Sitzbank (assets/bank/Bank_100.glb) mit eigenen Texturen und einer Kollision in Bankform.
+# Die Sperre ist wie bei anderen Requisiten 2 m hoch, damit niemand auf der Bank landet.
+static var bench_mesh: Mesh = null
+func bench(pos: Vector3, yaw: = 0.0, s: = 1.0) -> Node3D:
+	if bench_mesh == null:
+		var src = Lib.model("res://assets/bank/Bank_100.glb")
+		bench_mesh = (src if src is MeshInstance3D else src.find_children("*", "MeshInstance3D", true, false)[0]).mesh
+		src.free()
+	var mi = MeshInstance3D.new()
+	mi.mesh = bench_mesh
+	deco.add_child(mi)
+	mi.position = pos
+	mi.rotation.y = yaw
+	mi.scale = Vector3.ONE * s
+	var bb = bench_mesh.get_aabb()
+	var sb = StaticBody3D.new()
+	sb.name = "bank_kol"
+	var cs = CollisionShape3D.new()
+	var sh = BoxShape3D.new()
+	sh.size = Vector3(bb.size.x * s, 2.0, bb.size.z * s)
+	cs.shape = sh
+	cs.position.y = 1.0
+	sb.add_child(cs)
+	nav.add_child(sb, true)
+	sb.position = pos
+	sb.rotation.y = yaw
+	return mi
 
 func deco_box(c: Vector3, size: Vector3, mat: String, rot: = Vector3.ZERO) -> Node3D:
 	return box(c, size, mat, rot, false)
@@ -1574,7 +1609,7 @@ func optimize():
 		n.material_override = key[1]
 		n.cast_shadow = key[3]
 		var tall: float = mesh.get_aabb().size.y
-		if tall < 1.3:
+		if tall < 1.3 and mesh != Lib.fass_mesh:
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		deco.add_child(n)
 	# Ferne Lichter und Partikel ausblenden

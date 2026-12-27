@@ -74,3 +74,6 @@ Rens Blitzgeist, Phase 1 (assets/music/geist1.ogg): "Die stille Klinge im Sturm"
   musescore-general-soundfont-small. Bordun, Trommelschläge, Sturm und Hall im Skript berechnet.
   Copyright © 2018-2021 S. Christian Collins; © 2014-2017 Michael Cowgill; © 2000-2002, 2008 Frank Wen.
   Lizenztext: https://opensource.org/license/mit
+
+Sitzbank (assets/bank/Bank_100.glb): vom Nutzer bereitgestelltes Modell mit eigenen Texturen.
+Fass (assets/fass/Fass_100.glb): vom Nutzer bereitgestelltes Modell mit eigenen Texturen.
