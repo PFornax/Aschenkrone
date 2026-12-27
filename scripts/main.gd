@@ -295,6 +295,10 @@ func enter_area(area: String, spawn: String):
 		var where: = "Über dem Flüsterwald steht ein Gewitter, das nicht weiterzieht." if G.flag("boss_klinge") else "Über dem Flüsterwald zieht ein Gewitter auf. Die stille Klinge wartet noch."
 		get_tree().create_timer(5.0).timeout.connect(func(): hud.subtitle(where, 6.0))
 	world.respawn()
+	if player.state == "sit":
+		player.set_state("idle")
+		player.rig.restart("Sword_Idle", 0.0)
+	player.rest.abort()
 	var sp = world.spawns.get(spawn, world.spawns.values()[0])
 	player.global_position = sp[0]
 	player.yaw = sp[1]
@@ -330,6 +334,47 @@ func travel(area: String, spawn: String, rest: = false):
 	G.save_game()
 
 
+# Übergang zu Fuß: mitten im Gang wird das Nachbargebiet geladen und die Spielfigur
+# samt Kamera punktgespiegelt in denselben Gang dort gesetzt (siehe links.gd)
+func walk_through(link: Dictionary):
+	if busy or player == null or player.dead or world == null or world.area != link.area:
+		return
+	busy = true
+	var q: = Links.local_pos(link.mouth, link.yaw, player.global_position)
+	if not Links.inside(q) or q.x <= Links.MID.x + 0.3:
+		busy = false
+		return
+	var to: Array = link.to
+	var turn: float = to[2] + PI - link.yaw
+	var mirrored: = Vector3(2.0 * Links.MID.x - q.x, q.y, 2.0 * Links.MID.y - q.z)
+	var at: = Links.world_pos(to[1], to[2], mirrored)
+	var rot: = Basis(Vector3.UP, turn)
+	var focus_off: Vector3 = rot * (cam_rig.focus - player.global_position)
+	player.lock = null
+	_build_world(to[0])
+	G.S.area = to[0]
+	G.set_flag("way_" + to[0])
+	world.respawn()
+	player.global_position = at
+	player.yaw = wrapf(player.yaw + turn, -PI, PI)
+	player.rig.rotation.y = wrapf(player.rig.rotation.y + turn, -PI, PI)
+	player.velocity = rot * player.velocity
+	player.fall_start = at.y
+	player.was_floor = true
+	safe_pos = at
+	_spawn_drop()
+	cam_rig.yaw = wrapf(cam_rig.yaw + turn, -PI, PI)
+	cam_rig.yaw_goal = null
+	cam_rig.focus = at + focus_off
+	cam_rig._apply(1.0)
+	cam_rig.cam.current = true
+	world._physics_process(0.0)
+	A.music(Areas.MUSIC[to[0]])
+	G.save_game()
+	await get_tree().physics_frame
+	busy = false
+	hud.banner(Areas.NAMES[to[0]], "", 3.5)
+
 func use_bonfire(id: String):
 	if busy:
 		return
@@ -345,12 +390,10 @@ func use_bonfire(id: String):
 	_rest()
 	menus.on_close = func():
 		if player and not player.dead:
-			player.grace = 1.5
-			player.set_state("idle")
-			player.rig.restart("Sword_Idle", 0.3)
+			player.rest.stand()
 	menus.bonfire(id)
 	player.set_state("sit")
-	player.rig.restart("Sitting_Enter", 0.3)
+	player.rest.start(id)
 	A.play("campfire-1", -4)
 
 func _rest():
@@ -771,7 +814,9 @@ func boss_defeated(b: Boss):
 	set_control(false)
 	player.lock = null
 	A.music("", 0.6)
-	A.play("victory", 0, 1.0, 0.0)
+	# Der Blitzgeist braucht keine Fanfare: sein letzter Schlag friert sofort ein
+	if b.id != "geist":
+		A.play("victory", 0, 1.0, 0.0)
 	var info = Boss.info(b.id)
 	G.set_flag(info.get("flag", "boss_" + b.id))
 	world.open_passages()
@@ -788,9 +833,13 @@ func boss_defeated(b: Boss):
 		G.set_flag("tutorial_done")
 	Quests.sync()
 	G.save_game()
-	Engine.time_scale = 0.25
-	await get_tree().create_timer(1.2, true, false, true).timeout
-	Engine.time_scale = 1.0
+	if b.id == "geist":
+		Engine.time_scale = 1.0
+		await get_tree().process_frame
+	else:
+		Engine.time_scale = 0.25
+		await get_tree().create_timer(1.2, true, false, true).timeout
+		Engine.time_scale = 1.0
 	cine.play(Cutscenes.boss_death(b))
 	await cine.finished
 	Cutscenes.clear()

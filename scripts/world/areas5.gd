@@ -166,7 +166,6 @@ static func _torhof(w: World):
 	_wall(w, false, -11, -10, 14, [], 0.0, 12.0, PALE, 1.8)
 	_wall(w, true, 14, -11, 13, [], 0.0, 12.0, PALE, 1.8)
 	_wall(w, false, 13, -10, 14, [[5.0, 12.0]], 0.0, 12.0, PALE, 1.8, 7.5)
-	w.portal(Vector3(0, 0, -7.5), 0.0, "Aschenhort", "hub", "start", [], "crypt_arch")
 	w.spawn("k_start", Vector3(0, 0.1, -2.5), 0.0)
 	w.bonfire("k_tor", Vector3(7.2, 0, 1.2), "Tor der Schattenkluft")
 	for s in [-1.0, 1.0]:

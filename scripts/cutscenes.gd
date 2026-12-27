@@ -1,6 +1,8 @@
 class_name Cutscenes
 # Alle Zwischensequenzen als Listen von Einstellungen für Cinematic.play().
 
+const BM = preload("res://scripts/bosses/bmodels.gd")
+
 static var stages: Array = []
 static var cut_snd: Array = []
 
@@ -11,6 +13,7 @@ static func _st(look: String) -> Stage:
 	return s
 
 static var keys: Array = []
+static var undo: Array = [] # stellt nach einer Sequenz den Spielzustand wieder her
 
 static func _key(b, e: float):
 	var l = OmniLight3D.new()
@@ -22,6 +25,9 @@ static func _key(b, e: float):
 	keys.append(l)
 
 static func clear():
+	for f in undo:
+		f.call()
+	undo = []
 	for l in keys:
 		if is_instance_valid(l):
 			l.queue_free()
@@ -581,6 +587,7 @@ static func boss_intro(b) -> Array:
 		"prinz": return _intro_prinz(b)
 		"koenig": return _intro_koenig(b)
 		"klinge": return _intro_klinge(b)
+		"geist": return _intro_geist(b)
 		"zwillinge": return _intro_zwillinge(b)
 		"wendel": return _intro_wendel(b)
 		"drache": return _intro_drache(b)
@@ -764,6 +771,7 @@ static func boss_phase(b, transform: Callable) -> Array:
 		"prinz": return _phase_prinz(b, transform)
 		"koenig": return _phase_sonne(b, transform) if b.phase >= 2 else _phase_koenig(b, transform)
 		"klinge": return _phase_klinge(b, transform)
+		"geist": return _phase_geist_drei(b, transform) if b.phase >= 2 else _phase_geist(b, transform)
 		"zwillinge": return _phase_zwillinge(b, transform)
 	return [_hit(b, "roar-2", 0.7, []), _morph(b, transform, "ash", 2.2, 4.2), _new_form(b, [])]
 
@@ -1242,14 +1250,13 @@ static func boss_death(b) -> Array:
 				c = "Du hast den Jungen gesehen. Am Ende. Hat er das Schwert weggelegt?"
 			lines = [["Ren", c], ["Ren", "Sag Sayo, sie muss nicht mehr auf mich warten."]]
 			last = [["Elsbeth", "Zwischen den Lampen wird es still. Jemand wird den Schrein wieder fegen müssen."]]
-		"geist":
-			lines = [["Ren", "Der Sturm lässt los."], ["Ren", "Geh hindurch. Oben wartet, was ich nicht halten konnte."]]
-			last = [["Elsbeth", "Der Blitz fährt zurück in den Himmel und lässt ihn offen stehen. Dahinter ist Land."]]
 		"zwillinge":
 			lines = [["Sternwächter", "Ist sie ... untergegangen?"], ["Sternwächter", "Schreib auf, Bruder: Abend."]]
 			last = [["Elsbeth", "Zwei Männer, die nicht wegsehen durften, schließen endlich die Augen."]]
 	if b.id == "klinge":
 		return _death_klinge(b, lines, last)
+	if b.id == "geist":
+		return _death_geist(b)
 	if b.id == "mutter":
 		return _death_mutter(b, lines, last)
 	var out = [
@@ -1367,7 +1374,7 @@ static func _death_klinge(b, lines: Array, last: Array) -> Array:
 		{"a": mid.a, "b": high.a, "la": mid.la, "lb": high.la, "t": 5.5, "fov": 56, "out": 1.0, "say": last},
 	]
 
-static func _dissolve(b, p0: Vector3):
+static func _dissolve(b, p0: Vector3, breit: = true):
 	var m: = ShaderMaterial.new()
 	m.shader = load("res://assets/shaders/aufloesen.gdshader")
 	m.set_shader_parameter("base_y", p0.y - 0.1)
@@ -1383,7 +1390,10 @@ static func _dissolve(b, p0: Vector3):
 	A.play("wind-1", 2, 1.3)
 	A.play("magic-1", -2, 0.5)
 	# Drei Funkenstroeme: kleine dichte, groessere Flocken und ein hoher Zug
-	for spec in [[520, 0.05, 6.0, 0.6, 1.3], [160, 0.12, 7.0, 0.3, 0.8], [90, 0.3, 8.0, 1.2, 1.9]]:
+	var zuege: = [[520, 0.05, 6.0, 0.6, 1.3], [160, 0.12, 7.0, 0.3, 0.8], [90, 0.3, 8.0, 1.2, 1.9]]
+	if not breit: # nah an der Kamera wären die großen Flocken nur helle Scheiben
+		zuege = [[420, 0.03, 5.0, 0.6, 1.1], [90, 0.055, 6.0, 0.3, 0.8]]
+	for spec in zuege:
 		var p: = Fx.particles(Color(0.93, 0.96, 1.0, 0.95), spec[0], spec[1], spec[2])
 		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 		p.emission_box_extents = Vector3(0.8, 0.25, 0.8)
@@ -1406,6 +1416,550 @@ static func _dissolve(b, p0: Vector3):
 	var lt: = l.create_tween()
 	lt.tween_property(l, "light_energy", 4.0, 2.5)
 	lt.tween_property(l, "light_energy", 0.0, 4.0)
+
+# ---------------------------------------------------------------- Rens Blitzgeist
+
+# Kamera relativ zur Arena (dem Eingang zugewandt ist -z)
+static func _ar(x: float, y: float, z: float) -> Vector3:
+	return G.main.world.arena_center + Vector3(x, y, z)
+
+static func _blitze(at: Callable, n: int, radius: float, col: Color) -> Callable:
+	return func():
+		var p: Vector3 = at.call()
+		for i in n:
+			var q: = p + Vector3(sin(i * TAU / n), 0, cos(i * TAU / n)) * radius
+			Fx.bolt(G.main.fx_root, q + Vector3(randf_range(-4, 4), 32.0, randf_range(-4, 4)), q, col)
+		A.play("thunder-1", 4, randf_range(0.7, 1.0))
+
+static func _intro_geist(b) -> Array:
+	var R: = "Ren"
+	var p: Vector3 = b.global_position
+	var col: = Color(0.6, 0.8, 1.0)
+	b.rig.visible = false
+	b.aura.visible = false
+	var da: = func():
+		b.rig.visible = true
+		b.aura.visible = true
+		b.rig.restart("Fixing_Kneeling", 0.0, 0.2)
+		G.main.cine.flash(Color(0.8, 0.9, 1.0), 0.05, 0.08, 0.7, 0.9)
+		_blitze(func(): return p, 1, 0.0, col).call()
+		Fx.burst(G.main.fx_root, p + Vector3(0, 1.0, 0), col, 160, 10.0, 0.11, 1.4)
+		Fx.shockwave(G.main.fx_root, p, 18.0, 0.0, null, col, 14.0)
+	return [
+		# der Himmel über der Scheibe
+		{"a": _ar(-14, 3, -22), "b": _ar(-6, 5, -18), "la": _ar(0, 30, 10), "lb": _ar(0, 20, 12), "t": 4.5, "in": 1.2, "fov": 64, "dof": 0.0,
+			"call": func(): A.music("cs_trauer", 1.0),
+			"cues": [[1.2, _blitze(func(): return _ar(0, 0, 0), 3, 24.0, col)], [3.0, _blitze(func(): return _ar(0, 0, 0), 5, 30.0, col)]],
+			"say": [[R, "Du bist mir bis hierher gefolgt."]]},
+		{"a": _ar(17, 2.2, -9), "b": _ar(14, 3.0, 7), "la": _ar(0, 2, 2), "lb": p + Vector3(0, 1.2, 0), "t": 5.5, "fov": 52, "dof": 0.15,
+			"cues": [[0.8, _blitze(func(): return p, 6, 9.0, col)], [2.2, _blitze(func(): return p, 4, 5.0, col)], [3.4, da]],
+			"say": [[R, "Alles, was ich nie in den Kampf getragen habe, hat der Sturm behalten."]]},
+		_bs(b, [-0.5, 1.5, 0.3], [0.2, 1.25, 0.5], 0.5, 0.75, 6.0, {"fov": 40,
+			"cues": [[2.6, _anim(b, "Sword_Idle", 0.9, 0.5)], [2.8, _snd("drawKnife1", 4, 0.8)]],
+			"say": [[R, "Die Stille. Die Schatten. Den Zorn."], [R, "Du hast die stille Klinge gesehen. Jetzt sieh den Rest."]]}),
+		_over(b, 2.6, {"call": _anim(b, "Sword_Regular_A", 0.15, 0.25), "say": []}),
+		_bs(b, [-0.3, 1.8, 0.3], [-0.05, 3.2, 0.9], 0.8, 0.7, 4.6, {"text": _info(b).name, "sub": _info(b).title, "fov": 52, "out": 0.4,
+			"call": func():
+				b.rig.visible = true
+				b.aura.visible = true
+				A.music(_info(b).music, 0.5)
+				A.play("thunder-1", 6, 0.6)
+				b.rig.restart("Sword_Heavy_D", 0.15, 0.5),
+			"cues": [[0.7, _blitze(func(): return p, 8, 6.0, col)], [0.75, _shake(0.07)], [1.7, _shake(0.012)]]}),
+	]
+
+static func _phase_geist(b, tr: Callable) -> Array:
+	var R: = "Ren"
+	var col: = Color(0.75, 0.55, 1.0)
+	return [
+		_hit(b, "hurt-1", 0.9, [[R, "Ein Schwert. Du glaubst, ich hätte nur eines."]]),
+		_bs(b, [-0.5, 1.6, 0.4], [-0.15, 1.3, 0.6], 0.55, 0.7, 4.0, {"fov": 42,
+			"call": _anim(b, "Fixing_Kneeling", 0.4, 0.3),
+			"cues": [[1.0, _blitze(func(): return b.global_position, 5, 4.0, col)], [2.4, _blitze(func(): return b.global_position, 7, 7.0, col)]],
+			"say": [[R, "Hundert Schüler. Tausend Nächte. Jeder Schritt steht noch hier."]]}),
+		_morph(b, tr, "leaves", 1.6, 3.2),
+		_new_form(b, [[R, "Zähl sie, wenn du kannst."]], {"cues": [[0.5, _blitze(func(): return b.global_position, 8, 8.0, col)]]}),
+	]
+
+static func _phase_geist_drei(b, tr: Callable) -> Array:
+	var R: = "Ren"
+	var col: = Color(1.0, 0.45, 0.5)
+	return [
+		_bs(b, [0.45, 1.5, 0.3], [0.25, 1.2, 0.4], 0.5, 0.45, 4.2, {"call": func():
+				b.rig.restart("Hit_Knockback", 0.15, 0.3)
+				A.play("hurt-2", 3, 0.7),
+			"say": [[R, "Nein. Noch ... hält der Himmel."]]}),
+		# hinauf ins Auge
+		{"a": _live(b, 0.2, 2.6, 0.4), "la": _live_e(b, 0.8), "lb": _ar(0, 34, 8), "t": 4.6, "fov": 62, "dof": 0.0,
+			"cues": [[0.6, _blitze(func(): return _ar(0, 0, 0), 8, 22.0, col)], [1.8, func():
+				AreasAuge.sturm(G.main.world, 3)
+				A.play("bell-3", 4, 0.4)], [2.6, _blitze(func(): return b.global_position, 3, 0.4, col)], [3.4, _blitze(func(): return b.global_position, 9, 6.0, col)]],
+			"say": [[R, "Wenn ich falle, fällt er mit mir. Also falle ich nicht."]]},
+		_morph(b, tr, "nova", 1.8, 3.6),
+		_new_form(b, [[R, "Ein Schlag noch. Überlebe ihn."]], {"cues": [[0.4, _blitze(func(): return b.global_position, 10, 10.0, col)], [0.45, _shake(0.08)], [1.6, _shake(0.012)]]}),
+	]
+
+# ---------- Rens Blitzgeist: der letzte Schlag ----------
+# Standbild in Schwarzweiß, der Schnitt durchs Bild, der Durchzug, Blitze hinauf ins Auge,
+# der Himmel reißt auf, Ren pflanzt die Klinge, seine Schatten legen sich zur Ruhe.
+
+# Das eingefrorene Bild (bild) wird zu Tusche auf Papier und von einem Hieb zerteilt:
+# schnitt 0..1 zieht den Strich, spalt schiebt die Hälften auseinander, da blendet alles aus.
+const TUSCHE: = """
+shader_type canvas_item;
+render_mode unshaded;
+uniform sampler2D bild : repeat_disable, filter_linear;
+uniform float dunkel = 0.2;
+uniform float hell = 0.45;
+uniform float schnitt = 0.0;
+uniform float spalt = 0.0;
+uniform float da = 1.0;
+void fragment() {
+	vec2 asp = vec2(SCREEN_PIXEL_SIZE.y / SCREEN_PIXEL_SIZE.x, 1.0);
+	vec2 p = (UV - 0.5) * asp;
+	vec2 d = normalize(vec2(1.0, -0.36));
+	float s = dot(p, vec2(-d.y, d.x));
+	float l = dot(p, d);
+	float vorn = mix(-1.1, 1.1, schnitt);
+	float an = step(l, vorn) * step(0.001, schnitt);
+	vec2 versatz = d / asp * sign(s) * spalt * 0.03 + vec2(-d.y, d.x) / asp * sign(s) * spalt * 0.012;
+	vec2 uv = UV - versatz;
+	vec3 c = texture(bild, uv).rgb;
+	float g = dot(c, vec3(0.299, 0.587, 0.114));
+	vec3 druck = mix(vec3(0.012, 0.012, 0.018), vec3(0.78, 0.79, 0.82), smoothstep(dunkel, hell, g));
+	float breit = 0.0045 * smoothstep(0.0, 0.5, vorn - l) * smoothstep(1.05, 0.2, abs(l)) + 0.0008;
+	float fuge = smoothstep(breit * 3.5, breit * 1.5, abs(s)) * an;
+	druck = mix(druck, vec3(0.0), fuge * 0.85);
+	druck = mix(druck, vec3(0.93, 0.95, 1.0), smoothstep(breit, breit * 0.3, abs(s)) * an * (1.0 - spalt * 0.6));
+	COLOR = vec4(druck, da);
+}
+"""
+
+# Hält das zuletzt gezeichnete Bild fest; die Grauschwellen richten sich nach seiner Helligkeit.
+static func _standbild(lage: CanvasLayer, tm: ShaderMaterial):
+	if DisplayServer.get_name() == "headless":
+		return
+	var img: Image = G.main.get_viewport().get_texture().get_image()
+	if img == null or img.is_empty():
+		return
+	var klein: Image = img.duplicate()
+	klein.resize(64, 36)
+	var werte: Array = []
+	for y in range(5, 31):
+		for x in 64:
+			werte.append(klein.get_pixel(x, y).get_luminance())
+	werte.sort()
+	var lo: float = werte[int(werte.size() * 0.55)]
+	tm.set_shader_parameter("dunkel", lo)
+	tm.set_shader_parameter("hell", maxf(lo + 0.08, werte[int(werte.size() * 0.86)]))
+	tm.set_shader_parameter("bild", ImageTexture.create_from_image(img))
+	lage.visible = true
+
+const STRAHL: = """
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+uniform vec3 farbe : source_color = vec3(1.0, 0.76, 0.5);
+uniform float staerke = 0.0;
+void fragment() {
+	float rand = pow(abs(dot(normalize(NORMAL), normalize(VIEW))), 2.5);
+	float hoehe = smoothstep(1.0, 0.55, UV.y * 2.0) * smoothstep(0.0, 0.12, UV.y * 2.0);
+	ALBEDO = farbe;
+	ALPHA = rand * hoehe * staerke;
+}
+"""
+
+static func _sturm_an(an: bool):
+	var w = G.main.world
+	if w == null:
+		return
+	if w.has_meta("auge") and is_instance_valid(w.get_meta("auge")):
+		w.get_meta("auge").process_mode = Node.PROCESS_MODE_INHERIT if an else Node.PROCESS_MODE_DISABLED
+	_wetter(1.0 if an else 0.0)
+
+static func _wetter(tempo: float):
+	var w = G.main.world
+	if w != null and w.weather != null:
+		for c in w.weather.get_children():
+			if c is CPUParticles3D or c is GPUParticles3D:
+				c.speed_scale = tempo
+
+static func _setze(mat: ShaderMaterial, name: String, bis: float, t: float, host: Node):
+	var tw: = host.create_tween()
+	tw.tween_method(func(v): mat.set_shader_parameter(name, v), float(mat.get_shader_parameter(name)), bis, maxf(t, 0.01))
+
+# Kamerafahrt auf einem Kreisbogen um c (Winkel, Abstand, Höhe jeweils von/bis)
+static func _kreis(c: Vector3, w0: float, w1: float, r0: float, r1: float, h0: float, h1: float) -> Callable:
+	return func():
+		var cine = G.main.cine
+		var f: float = clampf(cine.t / cine.dur, 0.0, 1.0)
+		f = f * f * (3.0 - 2.0 * f)
+		var w: float = lerpf(w0, w1, f)
+		return c + Vector3(sin(w), 0, cos(w)) * lerpf(r0, r1, f) + Vector3(0, lerpf(h0, h1, f), 0)
+
+# Ein Schattenbild Rens, das niederkniet und vergeht
+static func _schatten(b, pos: Vector3, blick: Vector3, anim: String, tempo: float, ab: float):
+	var root: = Node3D.new()
+	G.main.fx_root.add_child(root)
+	keys.append(root)
+	root.global_position = pos
+	root.rotation.y = atan2(blick.x - pos.x, blick.z - pos.z)
+	var r: = Rig.new(false)
+	root.add_child(r)
+	r.scale = Vector3.ONE * b.scl
+	r.outfit(b.d.outfit, b.d.get("override", {}), Lib.named("leather_dark"))
+	var mat: = Fx.flat(Color(0.22, 0.34, 0.62, 0.0))
+	var meshes: = r.find_children("*", "MeshInstance3D", true, false)
+	for mi in meshes:
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	r.play(anim, 0.0, tempo)
+	mat.albedo_color.a = 0.0
+	var tw: = root.create_tween()
+	tw.tween_interval(ab)
+	tw.tween_property(mat, "albedo_color:a", 0.1, 0.9)
+	tw.tween_interval(2.6)
+	tw.tween_callback(func():
+		var p: = Fx.particles(Color(0.75, 0.85, 1.0, 0.8), 50, 0.035, 2.4)
+		p.one_shot = true
+		p.explosiveness = 0.5
+		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		p.emission_box_extents = Vector3(0.3, 0.8, 0.3)
+		p.gravity = Vector3(0.1, 0.9, 0)
+		p.initial_velocity_min = 0.05
+		p.initial_velocity_max = 0.4
+		p.spread = 180
+		root.add_child(p)
+		p.position.y = 0.9)
+	tw.tween_property(mat, "albedo_color:a", 0.0, 1.6)
+
+# Herbstblätter und Lichtstaub, die nach oben treiben
+static func _blaetter(at: Vector3, dauer: float):
+	for spec in [[Color(0.85, 0.2, 0.12, 0.95), 150, 0.085, false, "leaf.png"], [Color(1.0, 0.66, 0.55, 0.95), 90, 0.06, false, "leaf.png"], [Color(1.0, 0.8, 0.55, 0.7), 60, 0.018, true, "soft.png"]]:
+		var p: = Fx.particles(spec[0], spec[1], spec[2], 5.0, spec[3], spec[4])
+		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+		p.emission_sphere_radius = 0.7
+		p.direction = Vector3.UP
+		p.spread = 70.0
+		p.initial_velocity_min = 0.3
+		p.initial_velocity_max = 1.4
+		p.gravity = Vector3(0.35, 0.45, 0.15)
+		p.angular_velocity_min = -120.0
+		p.angular_velocity_max = 120.0
+		G.main.fx_root.add_child(p)
+		p.global_position = at
+		keys.append(p)
+		p.create_tween().tween_property(p, "emitting", false, 0.01).set_delay(dauer)
+
+# Erstes Licht: Strahlen aus dem Riss und ein warmer Schein von oben
+static func _erstes_licht(c: Vector3):
+	var sh: = Shader.new()
+	sh.code = STRAHL
+	var mat: = ShaderMaterial.new()
+	mat.shader = sh
+	mat.set_shader_parameter("staerke", 0.0)
+	var root: = Node3D.new()
+	G.main.fx_root.add_child(root)
+	keys.append(root)
+	root.global_position = c
+	for s in [[-9.0, 6.0, 1.9, 0.0], [3.0, 13.0, 3.0, 0.2], [11.0, -4.0, 1.3, -0.15], [-3.0, -12.0, 1.0, 0.1], [-15.0, -2.0, 2.4, 0.25], [7.0, 4.0, 0.7, -0.1]]:
+		var m: = CylinderMesh.new()
+		m.top_radius = s[2] * 0.45
+		m.bottom_radius = s[2]
+		m.height = 42.0
+		m.radial_segments = 20
+		m.cap_top = false
+		m.cap_bottom = false
+		var mi: = MeshInstance3D.new()
+		mi.mesh = m
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(mi)
+		mi.position = Vector3(s[0], 19.0, s[1])
+		mi.rotation = Vector3(-0.22, 0.0, s[3])
+	_setze(mat, "staerke", 0.16, 4.5, root)
+	var sun: = DirectionalLight3D.new()
+	sun.light_color = Color(1.0, 0.72, 0.48)
+	sun.light_energy = 0.0
+	root.add_child(sun)
+	sun.rotation = Vector3(-0.75, 0.5, 0.0)
+	sun.create_tween().tween_property(sun, "light_energy", 0.75, 5.0)
+
+static func _kranz_bricht(b):
+	for n in b.attach_nodes:
+		if not is_instance_valid(n):
+			continue
+		for mi in n.find_children("*", "MeshInstance3D", true, false):
+			if mi.visible and mi.material_override in [Lib.mats.get("ren_trommel"), Lib.mats.get("ren_trommel_matt")]:
+				Fx.burst(G.main.fx_root, mi.global_position, Color(1.0, 0.62, 0.3), 10, 3.0, 0.03, 1.2, true, -4.0)
+				mi.visible = false
+
+# Die Glut in ihm lässt nach (eigene Kopie, das Material ist geteilt)
+static func _erlischt(b, glut: float, ton: Color, t: float):
+	var haut = b.rig.body.material_override
+	if not haut is StandardMaterial3D:
+		return
+	if not haut.has_meta("eigen"):
+		haut = haut.duplicate()
+		haut.set_meta("eigen", true)
+		b.rig.body.material_override = haut
+	var tw: Tween = b.create_tween().set_parallel()
+	tw.tween_property(haut, "emission_energy_multiplier", glut, t)
+	tw.tween_property(haut, "albedo_color", ton, t)
+
+static func _death_geist(b) -> Array:
+	var main = G.main
+	var pl = main.player
+	var w = main.world
+	var R: = "Ren"
+	var col: = Color(0.75, 0.86, 1.0)
+	var C: Vector3 = w.arena_center
+	# Bühne: weit genug vom Rand, die Spielfigur landet sicher auf der Scheibe
+	var off: Vector3 = b.global_position - C
+	off.y = 0
+	var P: Vector3 = C + off.limit_length(w.arena_radius - 11.0)
+	var F: Vector3 = pl.global_position - b.global_position
+	F.y = 0
+	F = F.normalized() if F.length() > 0.3 else Vector3(0, 0, -1)
+	var Q: = F.cross(Vector3.UP)
+	var up: = func(y: float) -> Vector3: return Vector3(0, y, 0)
+	var auge: Vector3 = C + Vector3(0, 34.0, 8.0)
+	var s0: Vector3 = P + F * 2.3 # Ansatz des letzten Hiebs
+	var s1: Vector3 = P - F * 4.2 # wo er ausläuft
+	var wf: float = atan2(F.x, F.z)
+
+	var lage: = CanvasLayer.new()
+	lage.layer = 19
+	var rect: = ColorRect.new()
+	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sh: = Shader.new()
+	sh.code = TUSCHE
+	var tm: = ShaderMaterial.new()
+	tm.shader = sh
+	for k in ["schnitt", "spalt"]:
+		tm.set_shader_parameter(k, 0.0)
+	tm.set_shader_parameter("da", 1.0)
+	rect.material = tm
+	lage.add_child(rect)
+	lage.visible = false
+	main.add_child(lage)
+	keys.append(lage)
+
+	var waffe_weg: = func():
+		if is_instance_valid(b) and b.rig.weapon:
+			b.rig.weapon.visible = false
+
+	var stand: = func():
+		b.set_physics_process(false)
+		pl.set_physics_process(false)
+		pl.velocity = Vector3.ZERO
+		pl.set_state("idle")
+		pl.rig.set_trail(false)
+		pl.rig.position = Vector3.ZERO
+		pl.rig.show_flask(false)
+		# die Trommeln glimmen nur noch, sonst sind sie im Standbild ein weißer Fleck
+		for n in b.attach_nodes:
+			if is_instance_valid(n):
+				for mi in n.find_children("*", "MeshInstance3D", true, false):
+					if mi.material_override == Lib.mats.get("ren_trommel"):
+						mi.material_override = Lib.emat("ren_trommel_matt", Color(0.5, 0.36, 0.2), 0.35)
+		b.global_position = P
+		b.rig.position = Vector3.ZERO
+		b.rig.visible = true
+		b.face_now(F)
+		b.rig.restart("Sword_Regular_A", 0.0, 1.0)
+		b.rig.ap.seek(b.rig.length("Sword_Regular_A") * 0.34, true)
+		b.rig.ap.speed_scale = 0.0
+		pl.global_position = s0
+		pl.face_now(-F)
+		pl.rig.restart("Sword_Dash", 0.0, 1.0)
+		pl.rig.ap.seek(0.17, true)
+		pl.rig.ap.speed_scale = 0.0
+		# ein noch laufendes Anheben (Verwandlung) darf ihn nicht in der Luft halten
+		lage.create_tween().tween_method(func(_v):
+			if is_instance_valid(b):
+				b.rig.position = Vector3.ZERO, 0.0, 1.0, 120.0)
+		A.music("", 0.2)
+		_sturm_an(false)
+		A.play("impactBell_heavy_000", 4, 0.45)
+
+	undo.append(func():
+		_sturm_an(true)
+		Engine.time_scale = 1.0
+		if is_instance_valid(pl):
+			pl.global_position = Vector3(s1.x, C.y, s1.z)
+			pl.velocity = Vector3.ZERO
+			pl.fall_start = C.y
+			pl.rig.position = Vector3.ZERO
+			pl.rig.set_trail(false)
+			pl.face_now(P - s1)
+			pl.set_state("idle")
+			pl.rig.restart("Sword_Idle", 0.2)
+			pl.set_physics_process(true)
+		if G.main.cam_rig:
+			G.main.cam_rig.yaw = atan2(P.x - s1.x, P.z - s1.z) + PI)
+
+	return [
+		# 1) Die Zeit steht. Tusche auf Papier, dann geht der Hieb durchs ganze Bild.
+		{"a": P + F * 0.6 + Q * 5.4 + up.call(0.85), "b": P + F * 0.6 + Q * 4.6 + up.call(0.95), "la": P + F * 0.8 + up.call(1.15),
+			"t": 3.0, "fov": 42, "dof": 0.0, "hand": 0.0, "call": stand,
+			"cues": [
+				[0.25, func(): _standbild(lage, tm)],
+				[1.35, func():
+					_setze(tm, "schnitt", 1.0, 0.16, lage)
+					A.play("knifeSlice2", 10, 0.55)
+					A.play("drawKnife1", 6, 0.5)],
+				[1.75, func():
+					_setze(tm, "spalt", 1.0, 0.9, lage)
+					A.play("impactMetal_heavy_000", 4, 0.5)
+					A.play("impactPunch_heavy_000", 6, 0.45)],
+			]},
+		# 2) Der Durchzug: hindurch, und dann Stille.
+		{"a": P - F * 1.0 + Q * 8.2 + up.call(1.0), "b": P - F * 1.3 + Q * 7.4 + up.call(1.15), "la": P - F * 0.9 + up.call(1.05),
+			"t": 4.2, "fov": 46, "dof": 0.2, "hand": 0.003,
+			"call": func():
+				# die Hälften gleiten weiter auseinander und geben das lebende Bild frei
+				_setze(tm, "spalt", 3.0, 0.7, lage)
+				_setze(tm, "da", 0.0, 0.55, lage),
+			"cues": [
+				[0.55, func():
+					b.rig.ap.speed_scale = 1.6
+					pl.rig.ap.speed_scale = 1.4
+					pl.rig.set_trail(true, col)
+					var tw: Tween = pl.create_tween()
+					for i in 7:
+						var q: Vector3 = s0.lerp(s1, (i + 1) / 7.0)
+						tw.tween_property(pl, "global_position", q, 0.026)
+						if i % 2 == 1:
+							tw.tween_callback(func(): Fx.afterimage(main.fx_root, pl.rig, Color(0.14, 0.2, 0.36)))
+					A.play("knifeSlice", 8, 0.7)
+					A.play("wind-2", 2, 1.4)],
+				[0.68, func():
+					_slash(P + up.call(1.15), F, 9.0, col, 0.24)
+					Fx.burst(main.fx_root, P + up.call(1.2), col, 70, 8.0, 0.045, 0.7)
+					A.play("impactMetal_heavy_001", 6, 1.5)],
+				[1.3, func():
+					pl.rig.set_trail(false)
+					pl.rig.restart("Fixing_Kneeling", 0.35, 0.1)
+					b.rig.restart("Sword_Idle", 0.5, 0.08)],
+				[2.6, func():
+					_wetter(0.35)
+					_slash(P + up.call(1.15), Q, 1.3, Color(1.0, 0.3, 0.3), -0.5)
+					Fx.burst(main.fx_root, P + up.call(1.2), Color(0.6, 0.8, 1.0), 90, 4.0, 0.035, 1.4, true, 2.0)
+					A.play("impactGlass_heavy_000", 0, 0.5)
+					b.rig.restart("Hit_Chest", 0.05, 0.3)
+					_kranz_bricht(b)],
+			]},
+		# 3) Ren. Der Sturm beginnt, ihn zu verlassen.
+		{"a": P + F * 3.0 + Q * 1.3 + up.call(1.5), "b": P + F * 2.2 + Q * 0.9 + up.call(1.55), "la": P + up.call(1.4), "lb": P + up.call(1.45),
+			"t": 6.0, "fov": 38, "dof": 0.7,
+			"call": func():
+				_sturm_an(true)
+				_wetter(0.5)
+				lage.visible = false
+				_kranz_bricht(b)
+				_erlischt(b, 0.12, Color(0.2, 0.14, 0.18), 1.6)
+				for c in b.aura.get_children():
+					c.queue_free()
+				b.rig.restart("Sword_Idle", 0.4, 0.2)
+				pl.rig.restart("Sword_Idle", 0.6, 0.25)
+				A.play("wind-1", -2, 0.55),
+			"cues": [[1.6, func():
+				# die Geisterklingen zerspringen, in der Rechten bleibt nur sein Stahl
+				for n in b.rig.hand_l.find_children("*", "MeshInstance3D", true, false):
+					Fx.burst(main.fx_root, n.global_position, Color(0.6, 0.8, 1.0), 30, 2.0, 0.03, 1.2)
+					n.visible = false
+				if b.rig.weapon:
+					Fx.burst(main.fx_root, b.rig.weapon.global_position, Color(0.6, 0.8, 1.0), 40, 2.0, 0.03, 1.2)
+				BM.weapon(b.rig, "ren_katana", 1.05)
+				A.play("impactGlass_heavy_000", -2, 0.8)
+				A.play("magic-1", -4, 0.6)]],
+			"say": [[R, "Ah. Da ist sie wieder. Die Stille."], [R, "Du hast nicht einmal gezögert. Gut."]]},
+		# 4) Alles, was der Sturm behalten hat, fährt zurück in den Himmel.
+		{"a": P + F * 5.4 + Q * 2.6 + up.call(0.4), "b": P + F * 7.6 + Q * 3.6 + up.call(0.3), "la": P + up.call(1.5), "lb": P.lerp(auge, 0.22),
+			"t": 5.2, "fov": 66, "dof": 0.0,
+			"call": func():
+				b.rig.restart("Hit_Knockback", 0.2, 0.12)
+				_wetter(1.0),
+			"cues": [
+				[0.5, func():
+					Fx.bolt(main.fx_root, auge, P + up.call(1.2), col)
+					A.play("thunder-1", 2, 1.1)
+					_shake(0.03).call()],
+				[1.4, func():
+					Fx.bolt(main.fx_root, auge + Vector3(6, 0, -4), P + up.call(1.4), col)
+					Fx.bolt(main.fx_root, auge + Vector3(-7, 0, 3), P + up.call(1.0), col)
+					A.play("thunder-1", 4, 0.85)],
+				[2.1, func():
+					Fx.bolt(main.fx_root, auge, P + up.call(1.3), col)
+					A.play("thunder-1", 2, 1.3)],
+				[2.7, func():
+					for i in 5:
+						var a: = i * TAU / 5.0
+						Fx.bolt(main.fx_root, auge + Vector3(cos(a), 0, sin(a)) * 9.0, P + Vector3(cos(a) * 0.4, 1.2, sin(a) * 0.4), col)
+					Fx.burst(main.fx_root, P + up.call(1.3), col, 140, 9.0, 0.05, 1.6, true, 6.0)
+					main.cine.flash(Color(0.7, 0.8, 1.0), 0.06, 0.05, 0.6, 0.35)
+					A.play("thunder-1", 8, 0.55)
+					_shake(0.08).call()],
+				[3.6, _shake(0.012)],
+			]},
+		# 5) Der Sturm reißt auf. Erstes Licht.
+		{"a": C + Vector3(-F.x * 4.0, 0.7, -16.0), "b": C + Vector3(-F.x * 3.0, 1.1, -20.0), "la": C + Vector3(0, 22.0, 6.0), "lb": C + Vector3(0, 11.0, 4.0),
+			"t": 6.5, "fov": 66, "dof": 0.0, "hand": 0.004,
+			"call": func():
+				AreasAuge.sturm(w, 0)
+				_erstes_licht(C)
+				_wetter(0.45)
+				A.play("bell-2", 2, 0.45)
+				A.play("wind-2", 0, 0.6),
+			"cues": [[1.6, func(): A.music("cs_trauer", 3.0)], [2.2, _snd("magic-5", -6, 0.5)]]},
+		# 6) Er pflanzt die Klinge und kniet. Die tausend Schatten legen sich zur Ruhe.
+		{"a": _kreis(P, wf - 1.15, wf + 0.35, 5.2, 3.6, 2.0, 1.15), "la": P + F * 0.35 + up.call(0.95), "lb": P + F * 0.3 + up.call(0.85),
+			"t": 8.5, "fov": 44, "dof": 0.5,
+			"call": func():
+				_wetter(0.3)
+				waffe_weg.call()
+				var klinge = BM.mesh("ren_katana")
+				var lang: float = klinge.get_aabb().end.y * 1.2
+				klinge.scale = Vector3.ONE * 1.2
+				klinge.rotation = Vector3(PI + 0.06, wf + PI / 2.0, 0.03)
+				main.fx_root.add_child(klinge)
+				klinge.global_position = P + F * 0.75 + up.call(lang + 0.35)
+				keys.append(klinge)
+				var tw: Tween = klinge.create_tween()
+				tw.tween_property(klinge, "global_position:y", P.y + lang - 0.16, 0.22).set_ease(Tween.EASE_IN)
+				tw.tween_callback(func():
+					A.play("impactMining_000", -2, 0.8)
+					A.play("impactMetal_light_001", 2, 0.7)
+					Fx.burst(main.fx_root, P + F * 0.75 + up.call(0.1), Color(1.0, 0.8, 0.55), 24, 2.5, 0.03, 0.7))
+				b.face_now(F)
+				b.rig.restart("Fixing_Kneeling", 0.9, 0.12)
+				# die Glut in ihm erlischt: er ist wieder er selbst
+				_erlischt(b, 0.04, Color(0.17, 0.17, 0.21), 3.0)
+				for i in 7:
+					var a: float = wf + 0.55 + i * (TAU - 1.1) / 6.0
+					var q: Vector3 = P + Vector3(sin(a), 0, cos(a)) * (6.0 + (i % 2) * 1.6)
+					_schatten(b, q, P, "Fixing_Kneeling", 0.1, 0.5 + i * 0.3),
+			"say": [[R, "Der Himmel ... hält jetzt auch ohne mich."], [R, "Sag Sayo, ich habe die Lampe gesehen."]]},
+		# 7) Er verweht in Blättern und Licht.
+		{"a": P - F * 6.6 + Q * 1.5 + up.call(1.9), "b": P - F * 5.8 + Q * 1.2 + up.call(1.75), "la": P + up.call(1.1), "lb": P + up.call(2.6),
+			"focus": P, "t": 6.0, "fov": 46, "dof": 0.45,
+			"call": func():
+				pl.global_position = s1
+				pl.face_now(F)
+				pl.rig.restart("Sword_Idle", 0.0, 0.3),
+			"cues": [[0.9, func():
+				_dissolve(b, b.global_position, false)
+				_blaetter(P + up.call(0.8), 3.8)]]},
+		# 8) Stille. Nur die Klinge bleibt.
+		{"a": P + F * 3.6 - Q * 1.6 + up.call(0.8), "b": P + F * 8.5 - Q * 3.0 + up.call(4.6), "la": P + F * 0.7 + up.call(0.9), "lb": P - F * 1.0 + up.call(2.2),
+			"t": 7.0, "fov": 48, "dof": 0.3, "out": 1.8, "hand": 0.004,
+			"call": func():
+				b.rig.visible = false
+				_wetter(0.25),
+			"cues": [[0.6, _snd("bell-2", -6, 0.4)]],
+			"say": [["Elsbeth", "Zum ersten Mal seit dem Tag ohne Sonne hört der Regen nicht auf zu fallen. Aber er ist nur noch Regen."]]},
+	]
 
 # ---------------------------------------------------------------- Todesstoss
 

@@ -92,7 +92,7 @@ func _end(direct = null):
 		var col: Color = o.get("color", Color(1, 0.5, 0.1))
 		Fx.burst(get_parent(), global_position, col, 60, 7.0, 0.14, 0.6)
 		Fx.pulse(get_parent(), global_position + Vector3(0, 0.05, 0), o.explode * 1.25, Color(col.r, col.g, col.b, 0.9), 0.38)
-		Fx.fire(get_parent(), global_position, clampf(o.explode * 0.5, 0.6, 1.6), col, true)
+		Fx.burn_out(Fx.fire(get_parent(), global_position, clampf(o.explode * 0.5, 0.6, 1.6), col, true), 2.0)
 		A.at("impactSoft_heavy_000", global_position, 4, 0.6)
 		var owner_actor = o.get("owner")
 		if owner_actor != null and is_instance_valid(owner_actor):

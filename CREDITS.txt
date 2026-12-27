@@ -66,3 +66,10 @@ Schattendrache (Modell, Animationen, Texturen) und Ton der Introsequenz:
   "Schattendrache_Komplett", vom Nutzer bereitgestellte Dateien (Schattendrache.glb, Schattendrache_Ton.wav).
   Verwendet in der Schattenkluft und im Bosskampf gegen den Schattendrachen.
 
+
+Rens Blitzgeist, Phase 1 (assets/music/geist1.ogg): "Die stille Klinge im Sturm", eigens für dieses Spiel komponiert
+  (tools/music/geist_p1.py; keine fremden Melodien). Klänge: SoundFont "MuseScore_General" von S. Christian Collins,
+  beruht auf Fluid (R3) GM von Frank Wen; MIT-Lizenz (Teile CC0 bzw. gemeinfrei), bezogen als Debian/Ubuntu-Paket
+  musescore-general-soundfont-small. Bordun, Trommelschläge, Sturm und Hall im Skript berechnet.
+  Copyright © 2018-2021 S. Christian Collins; © 2014-2017 Michael Cowgill; © 2000-2002, 2008 Frank Wen.
+  Lizenztext: https://opensource.org/license/mit

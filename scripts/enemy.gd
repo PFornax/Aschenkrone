@@ -688,7 +688,7 @@ func deflected():
 		return
 	var k: = 0.55
 	if is_in_group("boss"):
-		k = {"glocke": 0.15, "mutter": 0.14, "frost": 0.13, "prinz": 0.12, "koenig": 0.11, "klinge": 0.13, "zwillinge": 0.12, "wendel": 0.17}.get(get("id"), 0.14)
+		k = {"glocke": 0.15, "mutter": 0.14, "frost": 0.13, "prinz": 0.12, "koenig": 0.11, "klinge": 0.13, "geist": 0.1, "zwillinge": 0.12, "wendel": 0.17}.get(get("id"), 0.14)
 	elif d.get("miniboss", false):
 		k = 0.2
 	elif d.get("parry_resist", 0) > 0 or max_poise >= 90:

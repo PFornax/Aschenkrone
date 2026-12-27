@@ -280,7 +280,7 @@ func bonfire(id: String):
 		{"text": "Flaschen aufteilen", "cb": func(): flasks(id), "desc": "Ladungen zwischen Lebens- und Manaflaschen verteilen."}, 
 		{"text": "Inventar", "cb": func(): inventory( func(): bonfire(id)), "desc": "Waffen, Schild, Rüstung, Talisman, Zauber und Gegenstände."}, 
 		{"text": "Aufstehen", "cb": func(): close()}, 
-	], func(): close(), "Runen: %d" % G.S.runes, 0.24, false, 0.15, 400)
+	], func(): close(), "Runen: %d" % G.S.runes, 0.89, false, 0.0, 320)
 
 func level_up(id: String):
 	_begin(0.4)

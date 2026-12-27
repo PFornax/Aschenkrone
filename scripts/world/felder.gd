@@ -153,7 +153,6 @@ static func _sonne(w: World):
 # ---------------------------------------------------------------- Hauptweg
 
 static func _start(w: World):
-	w.portal(Vector3(0, 0, -7.5), 0.0, "Aschenhort", "hub", "start")
 	w.spawn("f_start", Vector3(0, 0.1, -2.5), 0.0)
 	w.bonfire("f_rand", Vector3(4.5, 0, 1), "Feldrand")
 	w.note("f1", Vector3(-4, 0, 4))

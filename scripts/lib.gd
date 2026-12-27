@@ -257,6 +257,7 @@ static func armor_piece(n: String, sk: Skeleton3D, override: = {}) -> MeshInstan
 	var d = armor[n]
 	var mi = MeshInstance3D.new()
 	mi.name = n
+	mi.set_meta("piece", n)  # der Knotenname ändert sich beim Umziehen
 	mi.mesh = d.mesh
 	var src: Skin = d.skin
 	var sn = Skin.new()

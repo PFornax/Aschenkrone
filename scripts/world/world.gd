@@ -32,6 +32,7 @@ var hints: = []
 func _init(a: String):
 	area = a
 	seed_rng.seed = hash(a)
+	cuts = Links.cuts(a)
 	nav = NavigationRegion3D.new()
 	add_child(nav)
 	deco = Node3D.new()
@@ -210,6 +211,8 @@ func _process(_d):
 
 
 func box(center: Vector3, size: Vector3, mat: String, rot: = Vector3.ZERO, collide: = true, visible_mesh: = true) -> Node3D:
+	if _carve(center, size, mat, rot, collide, visible_mesh):
+		return Node3D.new()
 	mat = ground_name(mat)
 	var root: Node3D
 	if collide:
@@ -236,6 +239,8 @@ func box(center: Vector3, size: Vector3, mat: String, rot: = Vector3.ZERO, colli
 
 # Gebiete ersetzen die Standardböden durch ihren eigenen (flora.gd)
 func ground_name(mat: String) -> String:
+	if raw_mats:
+		return mat
 	return Flora.AREA_GROUND.get(area, {}).get(mat, mat)
 
 
@@ -631,98 +636,92 @@ func gate_and_lever(id: String, gate_pos: Vector3, gate_yaw: float, lever_pos: V
 		G.save_game()
 
 
-func portal(pos: Vector3, yaw: float, label: String, to_area: String, to_spawn: String, need: = [], frame: = "arch"):
-	if frame != "":
-		prop(frame, pos, yaw)
-	var glow = box(pos + Vector3(0, 2.3, 0), Vector3(3.8, 4.6, 0.06), "iron", Vector3(0, yaw, 0), false)
-	var ok = true
-	var unknown = false
-	for f in need:
-		if f.begins_with("way_"):
-			unknown = not _met(f.substr(4))
-		elif not G.flag(f):
-			ok = false
-	var sealed = not ok
-	ok = ok and not unknown
-	var m = Fx.flat(Color(0.55, 0.75, 1.0, 0.3) if ok else Color(0.05, 0.05, 0.06, 0.95), ok)
-	glow.get_child(0).material_override = m
-	if ok:
-		var sparks = Fx.particles(Color(0.6, 0.8, 1.0), 40, 0.05, 1.8)
-		sparks.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-		sparks.emission_box_extents = Vector3(1.8, 2.2, 0.1)
-		sparks.gravity = Vector3(0, 0.4, 0)
-		sparks.position = pos + Vector3(0, 2.3, 0)
-		sparks.rotation.y = yaw
-		deco.add_child(sparks)
-	else:
-		prop("portcullis", pos + Basis(Vector3.UP, yaw) * Vector3(0, 0, 0.3), yaw)
-		var fogp = Fx.particles(Color(0.35, 0.36, 0.42, 0.2), 30, 0.9, 3.0, false, "smoke.png")
-		fogp.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-		fogp.emission_box_extents = Vector3(1.8, 0.8, 0.5)
-		fogp.gravity = Vector3(0, 0.15, 0)
-		fogp.preprocess = 3.0
-		fogp.position = pos + Basis(Vector3.UP, yaw) * Vector3(0, 0.6, 0.8)
-		deco.add_child(fogp)
-	box(pos + Vector3(0, 2.5, 0), Vector3(4.0, 5.0, 0.3), "iron", Vector3(0, yaw, 0), true, false)
-	var title = "Reisen: " + label
-	if not ok:
-		title = ("Versiegelt: " if sealed else "Unbekannter Weg: ") + label
-	var n = Interactable.new(title, Callable(), 1.0)
-	add_child(n)
-	n.position = pos + Basis(Vector3.UP, yaw) * Vector3(0, 0, 0.9)
-	n.action = func():
-		if ok:
-			var back = _way_back() if to_area == "hub" else []
-			if back.is_empty():
-				G.main.travel(to_area, to_spawn)
-			else:
-				G.main.menus.dialog("Wegweiser", ["Wohin führt dich dein Weg?"], Callable(), [
-					[label, func(): _take(to_area, to_spawn)],
-					["Zurück: " + back[0], func(): _take(back[1], back[2])],
-					["Bleiben", func(): G.main.menus.close()]])
-		else:
-			G.main.hud.subtitle("Die Siegel fehlen. Bezwinge erst die Hüter der Sonnenkrone." if sealed else "Diesen Weg kennst du noch nicht. Erreiche das Gebiet erst zu Fuß.", 3.0)
-			A.play("error_004", -6)
+# Gänge zu den Nachbargebieten (siehe links.gd)
+var cuts: = []
+var raw_mats: = false	# Gänge sehen in jedem Gebiet gleich aus
+var gates: = []
+var tunnel_env: = {}
 
-# Rückweg durch den Durchgang, durch den man das Gebiet zu Fuß erreicht
-const BACK: = {"riss": ["Der Flüsterwald", "wald", "w_riss", "boss_geist"],
-	"gruft": ["Die Gefallene Vorstadt", "vorstadt", "v_tief", "boss_glocke"], "mond": ["Die Weinende Gruft", "gruft", "g_tief", "boss_mutter"],
-	"sturm": ["Die Hundert-Tage-Felder", "felder", "f_tief", "boss_prinz"], "wald": ["Die Gefallene Vorstadt", "vorstadt", "v_markt", "boss_glocke"],
-	"gipfel": ["Der Mondscheingarten", "mond", "m_sterne", "boss_frost"]}
-
-func _way_back() -> Array:
-	var b: Array = BACK.get(area, [])
-	return b if not b.is_empty() and G.flag(b[3]) else []
-
-func _take(to_area: String, to_spawn: String):
-	G.main.menus.close()
-	G.main.travel(to_area, to_spawn)
-
-# Ein Gebiet gilt als bekannt, wenn man dort war oder ein Glutmal entfacht hat
-func _met(a: String) -> bool:
-	return G.flag("way_" + a) or G.S.bonfires.any(func(b): return G.main.BONFIRES.has(b) and G.main.BONFIRES[b][0] == a)
-
-# Durchgang, der sich erst mit einer Flagge (meist ein besiegter Boss) auftut
-var pending_passages: = []
-
-func passage(flag: String, pos: Vector3, yaw: float, label: String, to_area: String, to_spawn: String, back_spawn: String):
-	spawn(back_spawn, pos + Basis(Vector3.UP, yaw) * Vector3(0, 0.1, 2.2), yaw)
-	pending_passages.append([flag, pos, yaw, label, to_area, to_spawn])
-	open_passages()
-
-func arena_passage(boss_id: String, label: String, to_area: String, to_spawn: String, back_spawn: String, flag: = ""):
-	var a: Dictionary = arenas[boss_id]
-	var d: Vector3 = a.center - a.entry
-	d.y = 0
-	d = d.normalized()
-	passage(flag if flag != "" else "boss_" + boss_id, a.center + d * (a.radius - 3.5), atan2(-d.x, -d.z), label, to_area, to_spawn, back_spawn)
-
+# Ein Tor in einem abgetragenen Gang verschwindet, sobald seine Bedingung erfüllt ist
 func open_passages():
-	for e in pending_passages.duplicate():
-		if G.flag(e[0]):
-			pending_passages.erase(e)
-			portal(e[1], e[2], e[3], e[4], e[5])
+	for e in gates.duplicate():
+		if Links.is_open(e[0]) and is_instance_valid(e[1]):
+			gates.erase(e)
+			var g: Node3D = e[1]
+			var tw: = g.create_tween()
+			tw.tween_property(g, "position:y", g.position.y - Links.H - 0.5, 2.5)
+			tw.tween_callback(g.queue_free)
+			A.at("creak1", g.position, 4, 0.6)
 
+func in_cut(p: Vector3) -> bool:
+	for c in cuts:
+		if c.has_point(p):
+			return true
+	return false
+
+# Achsparallelen Quader um die Gänge herum zerlegen; liefert false, wenn nichts zu schneiden ist
+func _carve(center: Vector3, size: Vector3, mat: String, rot: Vector3, collide: bool, visible_mesh: bool) -> bool:
+	if cuts.is_empty() or absf(rot.x) > 0.01 or absf(rot.z) > 0.01:
+		return false
+	var q: = fposmod(rot.y, PI / 2.0)
+	if q > 0.02 and q < PI / 2.0 - 0.02:
+		return false
+	var s: = size
+	if absf(sin(rot.y)) > 0.7:
+		s = Vector3(size.z, size.y, size.x)
+	var box_: = AABB(center - s / 2.0, s)
+	for c in cuts:
+		if not box_.intersects(c.grow(-0.01)):
+			continue
+		var i: AABB = box_.intersection(c)
+		var lo: = box_.position
+		var hi: = box_.end
+		var parts: = [[lo, Vector3(i.position.x, hi.y, hi.z)], [Vector3(i.end.x, lo.y, lo.z), hi],
+			[Vector3(i.position.x, lo.y, lo.z), Vector3(i.end.x, hi.y, i.position.z)], [Vector3(i.position.x, lo.y, i.end.z), Vector3(i.end.x, hi.y, hi.z)],
+			[Vector3(i.position.x, lo.y, i.position.z), Vector3(i.end.x, i.position.y, i.end.z)], [Vector3(i.position.x, i.end.y, i.position.z), Vector3(i.end.x, hi.y, i.end.z)]]
+		for p in parts:
+			var d: Vector3 = p[1] - p[0]
+			if d.x > 0.05 and d.y > 0.05 and d.z > 0.05:
+				box((p[0] + p[1]) / 2.0, d, mat, Vector3.ZERO, collide, visible_mesh)
+		return true
+	return false
+
+# Im Gang gleicht sich die Stimmung an ein neutrales Dunkel an und die Spielfigur wechselt das Gebiet
+func _physics_process(_delta):
+	var p = G.main.player
+	if p == null or env == null or not G.main.in_game:
+		return
+	var f: = 0.0
+	var deep: = false
+	for l in Links.of(area):
+		var q: = Links.local_pos(l.mouth, l.yaw, p.global_position)
+		if not Links.inside(q):
+			continue
+		f = clampf((q.z - 1.0) / 8.0, 0.0, 1.0)
+		deep = q.z > 9.0
+		if q.x > Links.MID.x + 0.3 and q.z > 9.0 and q.z < 17.0:
+			G.main.walk_through.call_deferred(l)
+	_tunnel_mood(f)
+	# tief im Gang spiegelt nichts mehr den Himmel des Gebiets
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED if deep else Environment.REFLECTION_SOURCE_BG
+
+const DARK: = {"ambient_light_color": Color(0.6, 0.52, 0.45), "ambient_light_energy": 2.5, "fog_light_color": Color(0.05, 0.045, 0.045), "fog_density": 0.012,
+	"tonemap_exposure": 1.3, "adjustment_saturation": 0.6, "glow_intensity": 0.6, "volumetric_fog_density": 0.012, "volumetric_fog_albedo": Color(0.3, 0.3, 0.3), "volumetric_fog_emission": Color(0.05, 0.045, 0.045)}
+
+func _tunnel_mood(f: float):
+	if f <= 0.0 and tunnel_env.is_empty():
+		return
+	if tunnel_env.is_empty():
+		for k in DARK:
+			tunnel_env[k] = env.get(k)
+		tunnel_env["sun"] = sun.light_energy
+	for k in DARK:
+		env.set(k, lerp(tunnel_env[k], DARK[k], f))
+	sun.light_energy = lerpf(tunnel_env.sun, 0.0, f)
+	if weather:
+		weather.visible = f < 0.3
+	if f <= 0.0:
+		tunnel_env = {}
 
 # Gewitter über einer Lichtung: hier wartet etwas
 func thunder_spot(c: Vector3, r: float):
@@ -1127,11 +1126,18 @@ func arena(c: Vector3, r: float, from_z: float, style: Dictionary = {}):
 	var R = r + 1.0
 	var half = asin((door / 2.0 + 0.6) / R)
 	disc_floor(c, r + 2.0, style.get("floor", "cobble"), 2.0)
-	var n = int(ceil(TAU * R / 4.5))
-	var span = TAU - 2.0 * half
-	for i in n:
-		var a0 = PI + half + span * i / n
-		var a1 = PI + half + span * (i + 1) / n
+	var exit: = Links.of(area).any(func(l): return l.yaw == 0.0 and absf(l.mouth.x - c.x) < 0.1 and absf(l.mouth.z - (c.z + R)) < 2.5)
+	var arcs: = [[PI + half, TAU - 2.0 * half]]
+	if exit:
+		arcs = [[PI + half, PI - 2.0 * half], [half, PI - 2.0 * half]]
+	var segs: = []
+	for arc in arcs:
+		var m: = int(ceil(arc[1] * R / 4.5))
+		for k in m:
+			segs.append([arc[0] + arc[1] * k / m, arc[0] + arc[1] * (k + 1) / m])
+	for i in segs.size():
+		var a0: float = segs[i][0]
+		var a1: float = segs[i][1]
 		var am = (a0 + a1) / 2.0
 		var d = Vector3(sin(am), 0, cos(am))
 		var chord = 2.0 * R * sin((a1 - a0) / 2.0)
@@ -1180,6 +1186,12 @@ func arena(c: Vector3, r: float, from_z: float, style: Dictionary = {}):
 		prop("pillar_tall", Vector3(c.x + s * (door / 2.0 + 0.5), c.y, zd + 1.0), 0.0, Vector3(0.9, h / 11.0, 0.9))
 		brazier(Vector3(c.x + s * (door / 2.0 + 1.6), c.y, zd + 3.0), style.get("torch", Color(1.0, 0.45, 0.1)))
 	_high(Vector3(c.x, c.y + 6.0 + (h - 6.0) / 2.0, zd), Vector3(door + 0.4, h - 6.0, 1.8), mat)
+	if exit:
+		var zn = c.z + R * cos(half)
+		for sd in [-1.0, 1.0]:
+			box(Vector3(c.x + sd * (door / 2.0 + 0.8), c.y + h / 2.0 - 1.0, zn), Vector3(1.6, h + 2.0, 2.0), mat)
+			brazier(Vector3(c.x + sd * (door / 2.0 + 1.6), c.y, zn - 3.0), style.get("torch", Color(1.0, 0.45, 0.1)))
+		_high(Vector3(c.x, c.y + 6.0 + (h - 6.0) / 2.0, zn), Vector3(door + 0.4, h - 6.0, 1.8), mat)
 	# Gang
 	var len_ = zd + 1.6 - from_z
 	floor_(c.x - door / 2.0 - 0.3, from_z, c.x + door / 2.0 + 0.3, zd + 1.6, c.y - 0.01, style.get("floor", "cobble"), 1.0)
@@ -1191,8 +1203,11 @@ func arena(c: Vector3, r: float, from_z: float, style: Dictionary = {}):
 # Kollision außerhalb des Navigationsnetzes (Stürze, Decken)
 func _high(c: Vector3, size: Vector3, mat: String):
 	var b = box(c, size, mat)
-	nav.remove_child(b)
-	add_child(b)
+	if b.get_parent() == nav:
+		nav.remove_child(b)
+		add_child(b)
+	else:
+		b.free()
 
 # Urwaldriese mit Wurzeln, Moos und Krone (Modell: Radius 1, Höhe 10)
 func trunk(pos: Vector3, r: float, h: float, collide: = false):
