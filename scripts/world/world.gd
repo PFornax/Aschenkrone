@@ -453,14 +453,16 @@ func house(x0: float, z0: float, x1: float, z1: float, h: float, y: = 0.0, mat: 
 
 
 func torch(pos: Vector3, col: = Color(1.0, 0.5, 0.15), s: = 0.7):
-	box(pos + Vector3(0, -0.45, 0), Vector3(0.1, 0.9, 0.1), "iron", Vector3.ZERO, false)
-	Fx.fire(deco, pos, s, col, true)
+	# Wandfackel aus Blender (tools/blender/fackelhalter.py): Feuerkorb mit Glutbett und Krone, Schaft mit Spitze nach unten
+	var k = 0.8 + 0.4 * s
+	prop("fackel", pos, rf(0.0, TAU), Vector3.ONE * k)
+	Fx.fire(deco, pos + Vector3(0, -0.06 * k, 0), s, col, true)
 
 func brazier(pos: Vector3, col: = Color(1.0, 0.45, 0.1)):
-	box(pos + Vector3(0, 0.45, 0), Vector3(0.25, 0.9, 0.25), "iron", Vector3.ZERO, false)
-	box(pos + Vector3(0, 1.0, 0), Vector3(0.8, 0.25, 0.8), "iron", Vector3.ZERO, false)
-	cylinder_col(pos, 0.4, 1.2)
-	Fx.fire(deco, pos + Vector3(0, 1.25, 0), 1.3, col, true)
+	# Neue Feuerschale aus Blender (tools/blender/fackelhalter.py): Krone auf der Schale, Glutbett, Steinplatte
+	prop("fackelhalter", pos, rf(0.0, TAU))
+	cylinder_col(pos, 0.5, 1.2)
+	Fx.fire(deco, pos + Vector3(0, 1.06, 0), 1.3, col, true)
 
 func lantern(pos: Vector3, col: = Color(1.0, 0.65, 0.3), energy: = 2.2):
 	prop("lantern", pos)
@@ -1955,10 +1957,10 @@ func flame_puzzle(id: String, spots: Array, order: Array, names: Array, msg: Str
 	var fires: Array = []
 	for i in spots.size():
 		var p: Vector3 = spots[i]
-		box(p + Vector3(0, 0.45, 0), Vector3(0.3, 0.9, 0.3), "stone", Vector3.ZERO, false)
-		box(p + Vector3(0, 1.0, 0), Vector3(0.9, 0.22, 0.9), "stone_dark", Vector3.ZERO, false)
-		cylinder_col(p, 0.45, 1.2)
-		var f = Fx.fire(self, p + Vector3(0, 1.25, 0), 1.0, col, true)
+		# Dieselbe Feuerschale wie ueberall im Level (tools/blender/fackelhalter.py)
+		prop("fackelhalter", p, rf(0.0, TAU))
+		cylinder_col(p, 0.5, 1.2)
+		var f = Fx.fire(self, p + Vector3(0, 1.06, 0), 1.0, col, true)
 		f.set_meta("hide_in_theme", true)
 		f.visible = false
 		fires.append(f)

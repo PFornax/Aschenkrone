@@ -248,6 +248,11 @@ static func _load_props():
 		for c in s.find_children("*", "MeshInstance3D", true, false):
 			props["breaking_wheel" if String(c.name) == "breaking" else String(c.name)] = c.mesh
 		s.free()
+	# Fackelhalter (Feuerschale) und Wandfackel, tools/blender/fackelhalter.py
+	var fh = load("res://assets/models/fackelhalter.glb").instantiate()
+	for c in fh.find_children("*", "MeshInstance3D", true, false):
+		props[String(c.name)] = c.mesh
+	fh.free()
 	# Eigenes Glutmal mit gebackenen Texturen statt des alten aus props.glb
 	var g = load("res://assets/models/glutmal/glutmal.gltf").instantiate()
 	props["bonfire"] = g.find_children("*", "MeshInstance3D", true, false)[0].mesh
