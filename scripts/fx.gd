@@ -295,6 +295,20 @@ static func _free_later(n: Node, t: float):
 	tw.tween_interval(t)
 	tw.tween_callback(n.queue_free)
 
+# Brandstelle nach einer Weile erlöschen lassen
+static func burn_out(f: Node3D, after: float):
+	var tw: = f.create_tween()
+	tw.tween_interval(after + randf() * 0.8)
+	tw.tween_callback(func():
+		for c in f.get_children():
+			if c is CPUParticles3D:
+				c.emitting = false
+			elif c is OmniLight3D:
+				c.set_script(null) # sonst flackert es gegen das Ausblenden an
+				c.create_tween().tween_property(c, "light_energy", 0.0, 1.2))
+	tw.tween_interval(2.5)
+	tw.tween_callback(f.queue_free)
+
 static func fire(parent: Node, pos: Vector3, scale: = 1.0, col: = Color(1.0, 0.45, 0.08), light: = true) -> Node3D:
 	var root = Node3D.new()
 	parent.add_child(root)

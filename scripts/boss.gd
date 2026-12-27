@@ -442,19 +442,6 @@ func finish():
 
 # Parierfenster: ein goldener Ring zieht sich um den Boss zusammen.
 # Wenn er sich schliesst, trifft der Schlag.
-func glint():
-	super.glint()
-	var at: = global_position + Vector3(0, 0.12, 0)
-	var r: = radius + 3.0
-	for y in [0.12, height * 0.55]:
-		var m: = Fx.ring_mat(Color(1.0, 0.85, 0.35, 0.95), 1, 3.0, 0.88, 0.05 if y < 0.5 else 0.028)
-		var ring: = Fx.ring_plane(G.main.fx_root, m, global_position + Vector3(0, y, 0), 1.0 / 0.88)
-		ring.scale = Vector3(r, 1.0, r)
-		var tw: = ring.create_tween()
-		tw.tween_property(ring, "scale", Vector3(radius + 0.4, 1.0, radius + 0.4), TELL_T)
-		tw.tween_callback(ring.queue_free)
-	A.at("impactBell_heavy_000", at, -10, 2.6, 0.01)
-
 func deflected():
 	if not broken:
 		_parry_flash()
