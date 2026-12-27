@@ -16,6 +16,8 @@ var combo: = 0
 var sprinting: = false
 var iframes: = 0.0
 const BLOCK_POSE: = 0.2
+# Anteil der Ausdauerkosten, der bei einem normalen Block (Parade verpasst) anfaellt
+const BLOCK_STAM: = 0.3
 const SPAM_FACTOR: = [1.0, 0.45, 0.15, 0.03]
 const SPAM_RECOVER: = 1.0
 var deflect_age: = 99.0
@@ -1035,7 +1037,7 @@ func receive_hit(from, dmg: float, poise_dmg: float, parryable: bool, info: = {}
 	if state == "block" and front and not info.get("unblockable", false):
 		var sh = G.SHIELDS[G.S.shield]
 		var guard: float = max(sh.block, 0.55)
-		use_stam(dmg * (1.05 - guard) * 0.9 + poise_dmg * 0.55)
+		use_stam((dmg * (1.05 - guard) * 0.9 + poise_dmg * 0.55) * BLOCK_STAM)
 		damage_raw(dmg * (1.0 - guard) * (1.0 - G.defense()))
 		A.at("impactMetal_medium_000", global_position, 3, 0.9)
 		Fx.burst(G.main.fx_root, global_position + Vector3(0, 1.2, 0) + forward() * 0.6, Color(1.0, 0.8, 0.5), 14, 4.0, 0.04, 0.3)
