@@ -771,7 +771,7 @@ func inventory(back: Callable, pause: = false):
 		if key == inv_sel:
 			focus = card
 	if ids.is_empty():
-		_label(grid, "Hier ist noch nichts.", 18, Color(0.6, 0.58, 0.5))
+		_label(grid, "Hier ist noch nichts.", 18, Color(0.6, 0.58, 0.5)).autowrap_mode = TextServer.AUTOWRAP_OFF
 	else:
 		_detail(detail, inv_tab, inv_sel)
 
