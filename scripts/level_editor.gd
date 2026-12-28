@@ -99,6 +99,8 @@ var old_window := {}
 
 
 func _ready():
+	# Der Editor ist durchgehend deutsch, auch wenn das Spiel auf Englisch steht
+	auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	G.editor_test = {}
 	G.S = {}
 	G.new_game("ritter")
@@ -168,6 +170,8 @@ func _apply_scale():
 		s = DisplayServer.screen_get_scale()
 		if s <= 1.01:
 			s = DisplayServer.screen_get_dpi() / 96.0
+		# Große Bildschirme ohne Windows-Skalierung (z. B. 1440p bei 100 %): etwas größer
+		s = maxf(s, snappedf(DisplayServer.screen_get_size().y / 1080.0, 0.25))
 		s = clampf(s, 1.0, 2.0)
 	ui_scale = s
 	get_window().content_scale_factor = s
