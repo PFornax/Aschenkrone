@@ -11,6 +11,7 @@ var S: = {}
 var main = null
 var cfg: = {"sens": 1.0, "music": 0.7, "sfx": 0.85, "quality": 2, "invert_y": false, "cam_turn": true, "fullscreen": true, "dev": false, "god": false, "res": "native", "brightness": 1.0, "dev_show": false, "preset": "hoch", "lang": "de"}
 var autotest: = false
+var editor_test: = {}	# Probelauf aus dem Level-Editor: {area, pos, yaw, god}; speichert nicht
 # Zeitweilige Stärkungen durch Gegenstände (Sekunden).
 var buffs: = {"atk": 0.0, "def": 0.0, "stam": 0.0, "heal": 0.0}
 
@@ -227,7 +228,7 @@ func add_runes(n: int):
 
 
 func save_game():
-	if S.is_empty() or autotest:
+	if S.is_empty() or autotest or not editor_test.is_empty():
 		return
 	var f = FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:

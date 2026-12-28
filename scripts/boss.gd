@@ -2,6 +2,7 @@ class_name Boss
 extends Enemy
 
 const BM = preload("res://scripts/bosses/bmodels.gd")
+const LevelEdits = preload("res://scripts/world/level_edits.gd")
 const KITS: = {
 	"glocke": preload("res://scripts/bosses/glocke.gd"),
 	"mutter": preload("res://scripts/bosses/mutter.gd"),
@@ -60,6 +61,8 @@ static func H(an: String, hit: Array, extra: = {}) -> Dictionary:
 		a["p"] = [1, 2]
 	return a
 
+static var over: = {}	# Änderungen aus dem Level-Editor je Boss
+
 static func info(bid: String) -> Dictionary:
 	var t = {
 		# name, title, p2name, music, music2, runes, col, roar, card_sfx, bonfire, bonfire_title, glut, weapon, side
@@ -88,6 +91,14 @@ static func info(bid: String) -> Dictionary:
 		r.phases = 3
 		r["p3name"] = "Ren, Herz des Sturms"
 		r["music3"] = "boss7b"
+	var o: Dictionary = over.get(bid, {})
+	for k in ["name", "runes", "glut"]:
+		if o.has(k):
+			r[k] = o[k]
+	if o.has("name"):
+		r.p2name = o.name
+		if r.has("p3name"):
+			r.p3name = o.name
 	return r
 
 func init_boss(bid: String):
@@ -99,6 +110,7 @@ func init_boss(bid: String):
 	d.merge(kit.stats(), true)
 	d["name"] = info(bid).name
 	d["attacks"] = kit.attacks(self)
+	LevelEdits.tune(d, over.get(bid, {}))
 
 func attack_pool() -> Array:
 	var frei: bool = kit.has_method("erlaubt")

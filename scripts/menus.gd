@@ -26,6 +26,7 @@ var _nav_t: = 0.0
 var _last_list: = ""
 var _last_row: = 0
 var help_pad: = false
+var rename: = {}		# umbenannte NPCs (Level-Editor): alter Name -> neuer Name
 
 const GOLD: = Color(0.72, 0.6, 0.36)
 
@@ -560,6 +561,9 @@ func _process(delta):
 
 # Gespräch: Zeilen nacheinander, am Ende Antworten [[Text, Callable], ...].
 func dialog(speaker: String, lines: Array, done: = Callable(), choices: Array = []):
+	for k in rename:
+		if speaker == k or speaker == G.t(k):
+			speaker = G.t(rename[k])
 	_begin(0.1)
 	back_cb = Callable()
 	var pc = PanelContainer.new()

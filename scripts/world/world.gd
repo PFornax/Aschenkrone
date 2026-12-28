@@ -1,6 +1,8 @@
 class_name World
 extends Node3D
 
+const LevelEdits = preload("res://scripts/world/level_edits.gd")
+
 
 var area: = ""
 var kill_y: = -30.0
@@ -31,8 +33,21 @@ var reactors: = {}
 var open_ids: = {}
 var hints: = []
 
-func _init(a: String):
+# ---- Level-Editor (siehe level_edits.gd)
+var edits: Dictionary = {}		# geladene Änderungsdatei
+var editor: = false				# im Level-Editor gebaut: nichts überspringen, Knoten merken
+var ents: Dictionary = {}		# Kennung -> {type, id, p, yaw, props, nodes}
+var forced: Dictionary = {}		# Werte für ein gerade erzeugtes eigenes Objekt
+var env_opts: Dictionary = {}
+var cutscenes: Dictionary = {}
+var weather_kinds: Array = []	# vom Gebietscode gewähltes Wetter
+var waiting: Dictionary = {}	# Gegner, die erst durch ein Event erscheinen
+
+func _init(a: String, edit_data: Dictionary = {}, in_editor: = false):
 	area = a
+	edits = edit_data
+	editor = in_editor
+	cutscenes = edits.get("cutscenes", {})
 	seed_rng.seed = hash(a)
 	cuts = Links.cuts(a)
 	nav = NavigationRegion3D.new()
@@ -42,16 +57,101 @@ func _init(a: String):
 	deco.name = "deco"
 	add_child(deco)
 
+# Meldet ein Spielobjekt an und legt die Änderungen aus dem Editor darüber.
+# Rückgabe leer = im Editor gelöscht, nicht erzeugen.
+func _ent(type: String, id: String, pos: Vector3, yaw: float, props: Dictionary) -> Dictionary:
+	var key: = "%s:%s" % [type, id]
+	var n: = 2
+	while ents.has(key):
+		key = "%s:%s#%d" % [type, id, n]
+		n += 1
+	var e: = {"type": type, "id": id, "p": pos, "yaw": yaw, "props": props.duplicate(true), "nodes": []}
+	ents[key] = e
+	var r: = {"key": key, "p": pos, "yaw": yaw, "props": props.duplicate(true), "over": {}}
+	var ov: Dictionary = {}
+	if not forced.is_empty():
+		ov = forced
+		e["custom"] = true
+	elif not editor:
+		if key in edits.get("removed_entities", []):
+			return {}
+		ov = edits.get("overrides", {}).get(key, {})
+	if ov.has("p"):
+		r.p = LevelContent.v3(ov.p, pos)
+	if ov.has("r"):
+		r.yaw = LevelContent.v3(ov.r).y
+	for k in ov.get("props", {}):
+		r.props[k] = ov.props[k]
+		r.over[k] = ov.props[k]
+	return r
+
+# Knoten merken, die zu einem Spielobjekt gehören (nur im Editor gebraucht)
+func _mark() -> Array:
+	return [get_child_count(), nav.get_child_count(), deco.get_child_count()]
+
+func _capture(key: String, mark: Array) -> void:
+	if not ents.has(key):
+		return
+	var roots: = [self, nav, deco]
+	for i in 3:
+		var root: Node = roots[i]
+		for k in range(mark[i], root.get_child_count()):
+			var c: = root.get_child(k)
+			if c is Node3D and c != nav and c != deco:
+				c.set_meta("ent", key)
+				ents[key].nodes.append(c)
+
+func set_weather(kind: String) -> void:
+	if weather:
+		for c in weather.get_children():
+			c.queue_free()
+	if kind != "none" and kind != "":
+		make_weather(kind, true)
+
+func spawn_waiting(id: String) -> void:
+	for spec in waiting.get(id, []):
+		_make_enemy(spec)
+
+func _make_enemy(spec: Array) -> void:
+	var over: Dictionary = spec[3] if spec.size() > 3 else {}
+	var type: String = String(over.get("kind", spec[0]))
+	if EnemyData.get_type(type).is_empty():
+		push_warning(G.t("Unbekannter Gegnertyp: ") + type)
+		return
+	var e: Enemy = DogEnemy.new() if type == "dog" else Enemy.new()
+	e.init_type(type)
+	LevelEdits.tune_enemy(e, over)
+	e.position = spec[1]
+	e.yaw = spec[2]
+	add_child(e)
+	enemies.append(e)
+
 func rf(a: float, b: float) -> float:
 	return seed_rng.randf_range(a, b)
 
 
 func environment(o: Dictionary):
+	env_opts = o.duplicate(true)
+	var eo: Dictionary = edits.get("env", {})
+	for k in eo:
+		var v = eo[k]
+		if k in ["top", "hor", "bottom", "amb", "sun", "fog"]:
+			o[k] = Color.from_string(String(v), o.get(k, Color.WHITE))
+		elif k == "sun_rot":
+			o[k] = LevelContent.v3(v)
+		elif k != "weather" and k != "sky_image":
+			o[k] = float(v)
 	var we = WorldEnvironment.new()
 	we.name = "WorldEnvironment"
 	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = Gfx.make_sky(o)
+	var pano: = LevelContent.load_texture(String(eo.get("sky_image", "")))
+	if pano:
+		var ps: = PanoramaSkyMaterial.new()
+		ps.panorama = pano
+		env.sky = Sky.new()
+		env.sky.sky_material = ps
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = o.amb
 	env.ambient_light_energy = o.get("amb_e", 0.9) * 1.25
@@ -132,7 +232,12 @@ func moon(pos: Vector3, r: float, col: Color):
 	add_child(mi)
 	mi.position = pos
 
-func make_weather(kind: String):
+func make_weather(kind: String, forced_: = false):
+	# Ein im Editor gewähltes Wetter ersetzt das aus dem Gebietscode
+	if not forced_ and String(edits.get("env", {}).get("weather", "")) != "":
+		return
+	if not forced_:
+		weather_kinds.append(kind)
 	if weather == null:
 		weather = Node3D.new()
 		weather.name = "Weather"
@@ -655,6 +760,12 @@ func spawn(id: String, pos: Vector3, yaw: = 0.0):
 	spawns[id] = [pos, yaw]
 
 func bonfire(id: String, pos: Vector3, title: String):
+	var r: = _ent("bonfire", id, pos, 0.0, {"title": title})
+	if r.is_empty():
+		return
+	pos = r.p
+	title = r.props.title
+	var m: = _mark()
 	prop("bonfire", pos)
 	var fire = Fx.fire(deco, pos + Vector3(0, 0.25, 0), 0.85, Color(1.0, 0.55, 0.12), true)
 	cylinder_col(pos, 0.35, 0.6)
@@ -664,14 +775,25 @@ func bonfire(id: String, pos: Vector3, title: String):
 	it.position = pos
 	bonfire_nodes[id] = {"pos": pos, "title": title, "fire": fire}
 	spawns[id] = [pos + Vector3(0, 0.1, -1.6), 0.0]
-	fire.visible = G.S.bonfires.has(id)
+	fire.visible = editor or G.S.bonfires.has(id)
+	_capture(r.key, m)
 
 func light_bonfire(id: String):
-	if bonfire_nodes.has(id):
+	if bonfire_nodes.has(id) and is_instance_valid(bonfire_nodes[id].fire):
 		bonfire_nodes[id].fire.visible = true
 
 func enemy(type: String, pos: Vector3, yaw: = PI):
-	enemy_list.append([type, pos, yaw])
+	var r: = _ent("enemy", "%s@%.1f,%.1f,%.1f" % [type, pos.x, pos.y, pos.z], pos, yaw, {"kind": type})
+	if r.is_empty():
+		return
+	var spec: = [type, r.p, r.yaw, r.over]
+	if String(r.props.get("spawn", "start")) == "event":
+		var id: String = forced.get("id", ents[r.key].id)
+		if not waiting.has(id):
+			waiting[id] = []
+		waiting[id].append(spec)
+	else:
+		enemy_list.append(spec)
 
 func respawn():
 	for e in enemies:
@@ -680,19 +802,14 @@ func respawn():
 			e.queue_free()
 	enemies.clear()
 	for spec in enemy_list:
-		if EnemyData.get_type(spec[0]).is_empty():
-			push_warning(G.t("Unbekannter Gegnertyp: ") + spec[0])
-			continue
-		var e: Enemy = DogEnemy.new() if spec[0] == "dog" else Enemy.new()
-		e.init_type(spec[0])
-		e.position = spec[1]
-		e.yaw = spec[2]
-		add_child(e)
-		enemies.append(e)
+		_make_enemy(spec)
 
 func item(id: String, pos: Vector3, kind: String, value, label: String):
-	if G.flag("item_" + id):
+	var r: = _ent("item", id, pos, 0.0, {"items": [{"kind": kind, "value": value, "label": label}]})
+	if r.is_empty() or (not editor and G.flag("item_" + id)):
 		return
+	pos = r.p
+	var m: = _mark()
 	var n = Interactable.new()
 	add_child(n)
 	n.position = pos
@@ -711,14 +828,27 @@ func item(id: String, pos: Vector3, kind: String, value, label: String):
 	n.add_child(l)
 	n.action = func():
 		G.set_flag("item_" + id)
-		G.main.give(kind, value, label)
+		_give_all(r.props.items)
 		n.remove_from_group("interact")
 		n.queue_free()
+	_capture(r.key, m)
+
+func _give_all(items: Array):
+	for it in items:
+		var label: String = it.get("label", "")
+		G.main.give(String(it.kind), it.get("value", 1), label if label != "" else LevelContent.item_label(it))
 
 func chest(id: String, pos: Vector3, yaw: float, kind: String, value, label: String):
-	var opened = G.flag("item_" + id)
+	var r: = _ent("chest", id, pos, yaw, {"items": [{"kind": kind, "value": value, "label": label}]})
+	if r.is_empty():
+		return
+	pos = r.p
+	yaw = r.yaw
+	var m: = _mark()
+	var opened = not editor and G.flag("item_" + id)
 	var c = dungeon("chest_gold", pos, yaw, 0.7, 0.55)
 	if opened:
+		_capture(r.key, m)
 		return
 	var n = Interactable.new("Truhe öffnen", Callable(), 0.6)
 	add_child(n)
@@ -732,10 +862,11 @@ func chest(id: String, pos: Vector3, yaw: float, kind: String, value, label: Str
 	n.action = func():
 		G.set_flag("item_" + id)
 		A.at("creak1", pos, 4)
-		G.main.give(kind, value, label)
+		_give_all(r.props.items)
 		Fx.burst(G.main.fx_root, pos + Vector3(0, 1, 0), Color(1.0, 0.8, 0.3), 40, 2.0, 0.05, 1.2, true, 1.0)
 		n.remove_from_group("interact")
 		n.queue_free()
+	_capture(r.key, m)
 
 
 func figure(pos: Vector3, yaw: float, outfit: Array, anim: String, override: = {}, body: = "cloth", female: = false, weapon: = "", scl: = 1.0) -> Rig:
@@ -908,12 +1039,17 @@ func thunder_spot(c: Vector3, r: float):
 	glow(c + Vector3(0, 6, 0), Color(0.55, 0.7, 1.0), 2.5, 24.0)
 
 func fog(pos: Vector3, width: float, boss_id: String, boss_pos: Vector3, center: Vector3, radius: float):
+	var r: = _ent("boss", boss_id, boss_pos, PI, {"boss": boss_id})
+	if r.is_empty():
+		return
+	boss_pos = r.p
+	Boss.over[boss_id] = r.over
 	var a = {"center": center, "radius": radius, "exit": pos + Vector3(0, 0.1, -2.5), "entry": pos + Vector3(0, 0.1, 3.5), "boss": null, "gate": null, "wall": null}
 	arenas[boss_id] = a
 	# Zeiger zeigen zunächst auf die erste (Haupt-)Arena
 	if arenas.size() == 1:
 		_point(a)
-	if G.flag("boss_" + boss_id):
+	if editor or G.flag("boss_" + boss_id):
 		return
 	if Boss.info(boss_id).is_empty():
 		push_warning(G.t("Boss fehlt noch: ") + boss_id)
@@ -921,7 +1057,7 @@ func fog(pos: Vector3, width: float, boss_id: String, boss_pos: Vector3, center:
 	var b = Boss.new()
 	b.init_boss(boss_id)
 	b.position = boss_pos
-	b.yaw = PI
+	b.yaw = r.yaw
 	add_child(b)
 	var gate = Node3D.new()
 	add_child(gate)
@@ -1049,8 +1185,16 @@ static func unit_box() -> BoxMesh:
 		_ubox = BoxMesh.new()
 	return _ubox
 
-func npc(id: String, pos: Vector3, yaw: = 0.0):
-	Npc.spawn(self, id, pos, yaw)
+func npc(id: String, pos: Vector3, yaw: = 0.0, look: = ""):
+	var base: = look if look != "" else id
+	if not Npc.LOOK.has(base):
+		push_warning("Unbekannter NPC: " + base)
+		return
+	var L: Dictionary = Npc.LOOK[base]
+	var r: = _ent("npc", id, pos, yaw, {"look": base, "name": L.name, "hp": L.hp, "scale": L.get("scale", 1.0)})
+	if r.is_empty() or editor:
+		return
+	Npc.spawn(self, id, r.p, r.yaw, r.props, r.over)
 
 # KayKit Halloween Bits (CC0), entsättigt/abgedunkelt
 func hw(n: String, pos: Vector3, yaw: = 0.0, s: = 1.0, collide: = 0.0, tint: = Color(0.42, 0.38, 0.36)) -> Node3D:
@@ -1893,6 +2037,17 @@ func say(text: String, t: = 3.0):
 
 # Sperre, die sich öffnet. look: "gitter", "holz", "stein", "eis" (fährt in den Boden), "feuer"
 func barrier(id: String, pos: Vector3, yaw: float, width: float, h: float, look: = "gitter", beyond: = [], check: = "") -> StaticBody3D:
+	var r: = _ent("door", id, pos, yaw, {"width": width, "height": h, "look": look})
+	if r.is_empty():
+		var none: = StaticBody3D.new()
+		add_child(none)
+		return none
+	pos = r.p
+	yaw = r.yaw
+	width = float(r.props.width)
+	h = float(r.props.height)
+	look = String(r.props.look)
+	var m: = _mark()
 	var g = StaticBody3D.new()
 	g.name = "barrier_" + id
 	add_child(g)
@@ -1950,6 +2105,7 @@ func barrier(id: String, pos: Vector3, yaw: float, width: float, h: float, look:
 				Fx.fire(vis, Vector3(x, 0.2, 0), 2.6, Color(1.0, 0.42, 0.08), i % 5 == 2)
 				piece.call(Vector3(x, 0.15, 0), Vector3(width / n, 0.3, 1.0), Lib.emat("ember_bed", Color(0.75, 0.16, 0.02), 0.6))
 				piece.call(Vector3(x, 0.45, 0), Vector3(2.0, 0.22, 0.22), Lib.world("wood"), Vector3(0, sin(i * 3.1) * 0.8, 0.3))
+	_capture(r.key, m)
 	when_open(id, beyond, func(anim: bool):
 		if look == "feuer":
 			if anim:
@@ -1972,6 +2128,15 @@ func barrier(id: String, pos: Vector3, yaw: float, width: float, h: float, look:
 
 # Hebel oder Winde. Steht dauerhaft; wirkt einmal.
 func lever(id: String, pos: Vector3, msg: String, prompt: = "Hebel ziehen", kind: = "hebel", beyond: = []):
+	var r: = _ent("lever", id, pos, 0.0, {"msg": msg, "prompt": prompt, "look": kind, "once": true, "actions": [{"type": "open_door", "door": id}]})
+	if r.is_empty():
+		return
+	pos = r.p
+	msg = String(r.props.msg)
+	prompt = String(r.props.prompt)
+	kind = String(r.props.look)
+	var m: = _mark()
+	var yaw_: float = r.yaw
 	var post = Node3D.new()
 	post.set_meta("hide_in_theme", true)
 	add_child(post)
@@ -1999,20 +2164,42 @@ func lever(id: String, pos: Vector3, msg: String, prompt: = "Hebel ziehen", kind
 		mk.call(handle, Vector3(0, 0.45, 0), Vector3(0.1, 0.9, 0.1), Lib.named("darksteel"))
 		mk.call(handle, Vector3(0, 0.95, 0), Vector3(0.2, 0.2, 0.2), Lib.named("bronze"))
 		handle.rotation.x = 0.65
+	post.rotation.y = yaw_
 	cylinder_col(pos, 0.3, 1.0)
 	glow(pos + Vector3(0, 2.0, 0), Color(1.0, 0.75, 0.4), 0.9, 5.0)
 	var n = Interactable.new(prompt, Callable(), 0.6)
 	add_child(n)
 	n.position = pos
 	n.name = "lever_" + id
-	when_open(id, beyond, func(anim: bool):
-		n.remove_from_group("interact")
-		var prop_ = "rotation:z" if kind == "winde" else "rotation:x"
-		var val = TAU if kind == "winde" else -0.65
+	_capture(r.key, m)
+	var prop_ = "rotation:z" if kind == "winde" else "rotation:x"
+	var val = TAU if kind == "winde" else -0.65
+	var move: = func(anim: bool):
 		if anim:
 			create_tween().tween_property(handle, prop_, val, 1.6 if kind == "winde" else 0.4)
 		else:
-			handle.set_indexed(prop_, val))
+			handle.set_indexed(prop_, val)
+	if r.over.has("actions"):
+		# Im Editor geänderte Auslöser
+		var flag_: String = "used_" + r.key
+		if bool(r.props.once) and G.flag(flag_):
+			n.remove_from_group("interact")
+			move.call(false)
+			return
+		n.action = func():
+			A.at("creak2", pos, 6, 0.8)
+			move.call(true)
+			if bool(r.props.once):
+				G.set_flag(flag_)
+				n.remove_from_group("interact")
+			if msg != "":
+				say(msg, 4.0)
+			LevelEvents.run(self, r.props.actions)
+			G.save_game()
+		return
+	when_open(id, beyond, func(anim: bool):
+		n.remove_from_group("interact")
+		move.call(anim))
 	n.action = func():
 		A.at("creak2", pos, 6, 0.8)
 		open_obstacle(id, msg)

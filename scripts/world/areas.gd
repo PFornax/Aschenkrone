@@ -4,27 +4,24 @@ const LevelEdits = preload("res://scripts/world/level_edits.gd")
 
 
 static func build(area: String) -> World:
-	var w = World.new(area)
+	Boss.over = {}
+	var w = World.new(area, LevelEdits.load_edits(area))
 	_generate(w, area)
 	LevelEdits.assign_keys(w)
 	LevelEdits.apply(w, area)
+	LevelEdits.spawn_entities(w)
+	if String(w.edits.get("env", {}).get("weather", "")) != "":
+		w.set_weather(String(w.edits.env.weather))
 	CameraWalls.build(w)
 	w.optimize()
 	w.add_child(Gfx.new(w))
 	return w
 
-# Base for the editor workbench: generated area with hand edits applied, but without
-# camera walls, mesh merging and runtime actors (so every object stays selectable).
-static func build_edit_base(area: String) -> World:
-	var w = World.new(area)
-	_generate(w, area)
-	LevelEdits.assign_keys(w)
-	LevelEdits.apply(w, area)
-	return w
-
-# Plain generated area without any hand edits; used to diff the edited scene against it.
-static func build_unedited_base(area: String) -> World:
-	var w = World.new(area)
+# Für den Level-Editor: das reine Gebiet aus dem Code, ohne Änderungen und ohne
+# Zusammenfassen der Meshes; Spielobjekte sind in w.ents vermerkt.
+static func build_for_editor(area: String) -> World:
+	Boss.over = {}
+	var w = World.new(area, {}, true)
 	_generate(w, area)
 	LevelEdits.assign_keys(w)
 	return w

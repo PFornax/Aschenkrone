@@ -1,1005 +1,2308 @@
 extends Node
-# Kleiner Level-Editor (eigenständige Szene: res://level_editor.tscn).
+# Level-Editor (Szene res://level_editor.tscn).
 #
-# Ablauf: Gebiet wählen -> Level wird wie im Spiel aus dem Code gebaut (Areas.build_edit_base)
-# und die gespeicherten Handänderungen (maps/<gebiet>_edits.json) sind schon angewendet.
-# Objekte anklicken und an den Pfeilen verschieben, Größe im rechten Panel ändern, neue
-# Assets aus dem Browser setzen. "Speichern" schreibt nur die Unterschiede zum Generator
-# in maps/<gebiet>_edits.json - genau das Format, das auch das Godot-Dock nutzt. Der
-# Generator-Code bleibt unangetastet, die KI kann normal weiterarbeiten.
+# Das Gebiet wird wie im Spiel aus dem Code gebaut; alle Änderungen liegen als Daten
+# daneben (scripts/editor/ed_doc.gd) und werden in maps/<gebiet>_edits.json gespeichert.
 
 const LevelEdits = preload("res://scripts/world/level_edits.gd")
-const ASSET_ROOT = "res://assets"
-const MODEL_EXTS = ["glb", "gltf", "tscn", "scn", "fbx", "obj", "dae"]
-const KIT_FILES = [
-	"res://assets/models/props.glb",
-	"res://assets/models/props2.glb",
-	"res://assets/models/props3.glb",
-	"res://assets/models/world.glb",
-	"res://assets/models/weapons.glb",
-	"res://assets/models/boss_extra.glb",
-	"res://assets/models/fackelhalter.glb",
-	"res://assets/models/tafeln.glb",
-	"res://assets/models/glutmal/glutmal.gltf",
-]
-const KIT_ALIASES = {"glutmal": "bonfire", "breaking": "breaking_wheel"}
-const AXIS_COLORS = {
-	"x": Color(1.0, 0.28, 0.22),
-	"y": Color(0.32, 0.95, 0.34),
-	"z": Color(0.32, 0.58, 1.0),
-}
+const Doc = preload("res://scripts/editor/ed_doc.gd")
+const Prefs = preload("res://scripts/editor/ed_prefs.gd")
+const T = preload("res://scripts/editor/ed_theme.gd")
+const F = preload("res://scripts/editor/ed_fields.gd")
+const C = preload("res://scripts/editor/ed_catalog.gd")
+const Visuals = preload("res://scripts/editor/ed_visuals.gd")
+const ViewModes = preload("res://scripts/editor/ed_view.gd")
+const Gizmo = preload("res://scripts/editor/ed_gizmo.gd")
+const Inspector = preload("res://scripts/editor/ed_inspector.gd")
+const Dialogs = preload("res://scripts/editor/ed_dialogs.gd")
 
-var area := ""
-var world: World = null
-var camera: Camera3D
-var cam_yaw := 0.0
-var cam_pitch := 0.0
-var cam_speed := 12.0
-var cam_looking := false
-var held_keys := {}   # gedrückte Flugtasten (aus Tastatur-Ereignissen, nicht aus Abfrage)
+const VOLUMES = ["teleport", "event"]
+const ACTORS = ["enemy", "boss", "npc"]
+const FIXED_SCALE = ["bonfire", "chest", "lever", "item", "light"]
 
-var units: Array = []            # [{node, aabb}] direkte Kinder von nav/deco mit Mesh
-var unit_aabb: Dictionary = {}   # Node -> lokale AABB
-var selected: Node3D = null
-var scale_base := Vector3.ONE
+# Das Welt-Skript und einige Spielknoten greifen auf G.main zu; diese Platzhalter
+# verhindern Fehler, solange das Gebiet nur angezeigt wird.
+class CineStub:
+	var running := false
 
-var gizmo: Node3D
-var gizmo_mats: Dictionary = {}
-var hover_axis := ""
-var drag_axis := ""
-var drag_valid := false
-var drag_t0 := 0.0
-var drag_start := Vector3.ZERO
-var drag_origin := Vector3.ZERO
-var drag_dir := Vector3.ZERO
-var sel_center := Vector3.ZERO
-var box_outline: MeshInstance3D
-var outline_mat: StandardMaterial3D
-
-var dirty := false
-var loading := false
-
-# Das Welt-Skript und ein paar Laufzeitknoten greifen auf G.main zu (Spieler, Kamera,
-# HUD). Im Editor gibt es die nicht; diese Platzhalter verhindern Fehler, solange das
-# Gebiet nur angezeigt und bearbeitet wird.
 var player = null
 var cam_rig = null
-var in_game := false
 var hud = null
 var menus = null
 var fx_root: Node3D
+var cine := CineStub.new()
+var busy := false
+var in_game := false
+var BONFIRES := {}
 
+var prefs = Prefs.new()
+var doc = Doc.new()
+var visuals = Visuals.new()
+var view
+var gizmo
+var inspector
+var dialogs
+var thumbs
+
+var world: World = null
+var camera: Camera3D
+var cam_yaw := 0.0
+var cam_pitch := -0.3
+var pivot_dist := 10.0
+var held := {}
+var flying := false
+var orbiting := false
+var panning := false
+
+var selection: Array = []
+var active := ""
+var hidden_ids: Dictionary = {}
+var tool_mode := "move"
+var xf: Dictionary = {}			# laufendes Verschieben/Drehen/Skalieren
+var hitbox_edit := false
+var box_from = null				# Auswahlrahmen: Startpunkt
+var press_pos := Vector2.ZERO
+var right_press := Vector2.ZERO
+var last_click := Vector2(-999, -999)
+var clipboard: Array = []
+var face_cache: Dictionary = {}
+
+var ui_theme: Theme
+var ui_scale := 1.0
 var layer: CanvasLayer
-var menu_root: Control
-var top_title: Label
-var top_status: Label
-var save_btn: Button
-var left_panel: PanelContainer
-var right_panel: PanelContainer
-var sel_name: Label
-var sel_pos: Label
-var sel_scale: Label
-var asset_list: ItemList
-var asset_search: LineEdit
-var asset_cat: OptionButton
-var asset_count: Label
-var asset_entries: Array = []
-var asset_filtered: Array = []
-var asset_categories: Array = []
-var loading_label: Label
-var confirm_switch: ConfirmationDialog
-var confirm_game: ConfirmationDialog
+var root_ui: Control
+var sub: SubViewport
+var sub_box: SubViewportContainer
+var overlay: Control
+var menubar: MenuBar
+var outliner: Tree
+var outliner_search: LineEdit
+var dock: VSplitContainer
+var outliner_box: VBoxContainer
+var status_label: Label
+var info_label: Label
+var modal_label: Label
+var title_label: Label
+var mode_buttons: Array = []
+var tool_buttons: Dictionary = {}
+var start_screen: Control
+var sel_lines: MeshInstance3D
+var sel_mat: StandardMaterial3D
+
+var lines_dirty := true
+var outliner_dirty := false
+var env_dirty := false
+var grid_center := Vector3.INF
+var autosave_t := 0.0
+var loading := false
+var old_window := {}
+
+
+func _ready():
+	G.editor_test = {}
+	G.S = {}
+	G.new_game("ritter")
+	G.main = self
+	prefs.load_file()
+	_setup_window()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	A.music("", 0.2)
+	ui_theme = T.make()
+	fx_root = Node3D.new()
+	LevelContent.reload()
+	BONFIRES = LevelContent.bonfires(preload("res://scripts/main.gd").BASE_BONFIRES)
+	_build_ui()
+	sub.add_child(fx_root)
+	camera = Camera3D.new()
+	camera.near = 0.1
+	sub.add_child(camera)
+	camera.current = true
+	view = ViewModes.new()
+	add_child(view)
+	gizmo = Gizmo.new()
+	gizmo.visible = false
+	sub.add_child(gizmo)
+	sel_mat = StandardMaterial3D.new()
+	sel_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sel_mat.vertex_color_use_as_albedo = true
+	sel_mat.no_depth_test = true
+	sel_mat.disable_fog = true
+	sel_mat.render_priority = 50
+	sel_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sel_lines = MeshInstance3D.new()
+	sel_lines.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sub.add_child(sel_lines)
+	thumbs = Visuals.Thumbs.new()
+	add_child(thumbs)
+	dialogs = Dialogs.new()
+	add_child(dialogs)
+	dialogs.setup(self)
+	doc.changed.connect(_on_doc_changed)
+	tool_mode = "move"
+	apply_prefs()
+	_show_start()
+	var args := OS.get_cmdline_user_args()
+	for a in args:
+		if a.begins_with("--area="):
+			open_area(a.substr(7))
+		elif a.begins_with("--test="):
+			var t = load("res://_t/%s.gd" % a.substr(7)).new()
+			add_child(t)
+
+
+func _setup_window():
+	var w := get_window()
+	old_window = {"mode": w.mode, "scale_mode": w.content_scale_mode, "factor": w.content_scale_factor, "title": w.title}
+	get_tree().auto_accept_quit = false
+	w.title = "Crown of Ashes – Level-Editor"
+	if w.mode != Window.MODE_MAXIMIZED and DisplayServer.get_name() != "headless" and OS.get_cmdline_user_args().is_empty():
+		w.mode = Window.MODE_MAXIMIZED
+	w.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	w.min_size = Vector2i(1100, 650)
+	_apply_scale()
+
+
+func _apply_scale():
+	var s := float(prefs.v("ui_scale"))
+	if s <= 0.1:
+		s = DisplayServer.screen_get_scale()
+		if s <= 1.01:
+			s = DisplayServer.screen_get_dpi() / 96.0
+		s = clampf(s, 1.0, 2.0)
+	ui_scale = s
+	get_window().content_scale_factor = s
 
 
 func _exit_tree():
+	var w := get_window()
+	if not old_window.is_empty():
+		w.content_scale_mode = old_window.scale_mode
+		w.content_scale_factor = old_window.factor
+		w.title = old_window.title
+	get_tree().auto_accept_quit = true
 	if G.main == self:
 		G.main = null
 
 
 func _notification(what):
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
-		held_keys.clear()
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		held.clear()
+	elif what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_guard("Editor beenden?", func(): get_tree().quit())
 
 
-func _ready():
-	get_window().title = "Aschenkrone – Level-Editor"
-	_build_camera()
-	_build_gizmo()
-	_build_outline()
-	_build_ui()
-	_refresh_catalog()
-	_show_menu()
-
-
-# ================================================================ 3D-Aufbau
-
-func _build_camera():
-	camera = Camera3D.new()
-	camera.fov = 65.0
-	camera.near = 0.1
-	camera.far = 1800.0
-	add_child(camera)
-	camera.current = true
-
-
-func _build_gizmo():
-	gizmo = Node3D.new()
-	gizmo.visible = false
-	add_child(gizmo)
-	for key in ["x", "y", "z"]:
-		var mat = StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.albedo_color = AXIS_COLORS[key]
-		mat.no_depth_test = true
-		mat.disable_fog = true
-		mat.render_priority = 5
-		gizmo_mats[key] = mat
-		var axis = Node3D.new()
-		var shaft = MeshInstance3D.new()
-		var sm = CylinderMesh.new()
-		sm.top_radius = 0.035
-		sm.bottom_radius = 0.035
-		sm.height = 0.8
-		sm.radial_segments = 8
-		shaft.mesh = sm
-		shaft.material_override = mat
-		shaft.position = Vector3(0, 0.4, 0)
-		shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		axis.add_child(shaft)
-		var tip = MeshInstance3D.new()
-		var tm = CylinderMesh.new()
-		tm.top_radius = 0.0
-		tm.bottom_radius = 0.14
-		tm.height = 0.3
-		tm.radial_segments = 12
-		tip.mesh = tm
-		tip.material_override = mat
-		tip.position = Vector3(0, 0.95, 0)
-		tip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		axis.add_child(tip)
-		if key == "x":
-			axis.rotation.z = -PI / 2.0
-		elif key == "z":
-			axis.rotation.x = PI / 2.0
-		axis.name = "axis_" + key
-		gizmo.add_child(axis)
-
-
-func _build_outline():
-	outline_mat = StandardMaterial3D.new()
-	outline_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	outline_mat.albedo_color = Color(1.0, 0.9, 0.25)
-	outline_mat.no_depth_test = true
-	outline_mat.disable_fog = true
-	outline_mat.render_priority = 4
-	box_outline = MeshInstance3D.new()
-	box_outline.material_override = outline_mat
-	box_outline.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	box_outline.visible = false
-	add_child(box_outline)
-
-
-# ================================================================ UI
-
-func _label(text: String, size: int = 0, color: Color = Color(1, 1, 1)) -> Label:
-	var l = Label.new()
-	l.text = text
-	l.add_theme_color_override("font_color", color)
-	if size > 0:
-		l.add_theme_font_size_override("font_size", size)
-	return l
-
-
-func _panel_style() -> StyleBoxFlat:
-	var sb = StyleBoxFlat.new()
-	sb.bg_color = Color(0.06, 0.07, 0.1, 0.9)
-	sb.border_color = Color(0.25, 0.28, 0.36, 0.9)
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(6)
-	sb.set_content_margin_all(10)
-	return sb
-
+# ================================================================ Oberfläche
 
 func _build_ui():
 	layer = CanvasLayer.new()
 	add_child(layer)
+	var bg := ColorRect.new()
+	bg.color = T.BG
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(bg)
+	root_ui = VBoxContainer.new()
+	root_ui.theme = ui_theme
+	root_ui.add_theme_constant_override("separation", 0)
+	root_ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(root_ui)
 
-	# ---- Obere Leiste
-	var top = PanelContainer.new()
-	top.add_theme_stylebox_override("panel", _panel_style())
-	top.anchor_left = 0.0
-	top.anchor_right = 1.0
-	top.offset_left = 8.0
-	top.offset_right = -8.0
-	top.offset_top = 8.0
-	top.offset_bottom = 58.0
-	layer.add_child(top)
-	var top_row = HBoxContainer.new()
-	top.add_child(top_row)
-	top_title = _label("Aschenkrone – Level-Editor", 20)
-	top_row.add_child(top_title)
-	var spacer = Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top_row.add_child(spacer)
-	top_status = _label("", 14, Color(0.7, 0.85, 0.7))
-	top_row.add_child(top_status)
-	save_btn = Button.new()
-	save_btn.text = "Speichern"
-	save_btn.tooltip_text = "Änderungen in maps/<gebiet>_edits.json schreiben (Strg+S)"
-	save_btn.pressed.connect(_save)
-	top_row.add_child(save_btn)
-	var switch_btn = Button.new()
-	switch_btn.text = "Level wechseln"
-	switch_btn.pressed.connect(_on_switch_pressed)
-	top_row.add_child(switch_btn)
-	var game_btn = Button.new()
-	game_btn.text = "Zum Spiel"
-	game_btn.tooltip_text = "Level-Editor schließen und das Spiel starten"
-	game_btn.pressed.connect(_on_game_pressed)
-	top_row.add_child(game_btn)
+	# ---- Kopfleiste: Menüs, Titel, Ansicht, Testen
+	var top := PanelContainer.new()
+	root_ui.add_child(top)
+	var bar := HBoxContainer.new()
+	bar.add_theme_constant_override("separation", 6)
+	top.add_child(bar)
+	menubar = MenuBar.new()
+	menubar.flat = false
+	menubar.prefer_global_menu = false
+	bar.add_child(menubar)
+	var sp := Control.new()
+	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.add_child(sp)
+	title_label = F.label("")
+	title_label.add_theme_font_override("font", T.font(650))
+	title_label.clip_text = true
+	title_label.custom_minimum_size.x = 250
+	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	bar.add_child(title_label)
+	var group := ButtonGroup.new()
+	var names := ["Draht", "Schattiert", "Material", "Spiel"]
+	for i in 4:
+		var b := F.button(names[i], set_view.bind(i + 1))
+		b.toggle_mode = true
+		b.button_group = group
+		bar.add_child(b)
+		mode_buttons.append(b)
+	bar.add_child(VSeparator.new())
+	bar.add_child(F.button("▶ Testen", test_here, "Speichern und an dieser Stelle spielen (F5 führt zurück)"))
 
-	# ---- Linkes Panel: Assets
-	left_panel = PanelContainer.new()
-	left_panel.add_theme_stylebox_override("panel", _panel_style())
-	left_panel.anchor_left = 0.0
-	left_panel.anchor_right = 0.0
-	left_panel.anchor_top = 0.0
-	left_panel.anchor_bottom = 1.0
-	left_panel.offset_left = 8.0
-	left_panel.offset_right = 318.0
-	left_panel.offset_top = 66.0
-	left_panel.offset_bottom = -40.0
-	layer.add_child(left_panel)
-	var left_v = VBoxContainer.new()
-	left_panel.add_child(left_v)
-	left_v.add_child(_label("Assets", 18))
-	asset_search = LineEdit.new()
-	asset_search.placeholder_text = "Suchen (Name, Ordner, Pfad) ..."
-	asset_search.clear_button_enabled = true
-	asset_search.text_changed.connect(func(_t): _apply_asset_filter())
-	left_v.add_child(asset_search)
-	asset_cat = OptionButton.new()
-	asset_cat.item_selected.connect(func(_i): _apply_asset_filter())
-	left_v.add_child(asset_cat)
-	asset_count = _label("Lade Assets ...", 13, Color(0.7, 0.73, 0.78))
-	left_v.add_child(asset_count)
-	asset_list = ItemList.new()
-	asset_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	asset_list.custom_minimum_size = Vector2(0, 160)
-	asset_list.item_activated.connect(func(_i): _place_selected_asset())
-	left_v.add_child(asset_list)
-	var place_btn = Button.new()
-	place_btn.text = "In die Szene setzen"
-	place_btn.pressed.connect(_place_selected_asset)
-	left_v.add_child(place_btn)
-	var ahint = _label("Doppelklick oder Knopf setzt das Asset vor die Kamera (bzw. auf die Fläche darunter). Danach mit den Pfeilen verschieben.", 12, Color(0.62, 0.65, 0.7))
-	ahint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	left_v.add_child(ahint)
+	# ---- Mitte: Werkzeuge | 3D-Ansicht | Outliner und Inspektor
+	var mid := HBoxContainer.new()
+	mid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	mid.add_theme_constant_override("separation", 0)
+	root_ui.add_child(mid)
+	var tools := PanelContainer.new()
+	mid.add_child(tools)
+	var tv := VBoxContainer.new()
+	tools.add_child(tv)
+	for t in [["select", "Auswahl", "Nur auswählen"], ["move", "Bewegen", "Pfeile; Taste G"], ["rotate", "Drehen", "Ringe; Taste R"], ["scale", "Skalieren", "Würfel; Taste S"]]:
+		var b := F.button(t[1], set_tool.bind(t[0]), t[2])
+		b.toggle_mode = true
+		b.custom_minimum_size = Vector2(76, 30)
+		tv.add_child(b)
+		tool_buttons[t[0]] = b
+	tv.add_child(HSeparator.new())
+	tv.add_child(F.button("+ Neu", func(): open_add_menu(), "Hinzufügen (Shift+A)"))
+	tv.add_child(F.button("Assets", func(): dialogs.asset_browser(), "Asset-Browser mit Vorschau"))
 
-	# ---- Rechtes Panel: Auswahl
-	right_panel = PanelContainer.new()
-	right_panel.add_theme_stylebox_override("panel", _panel_style())
-	right_panel.anchor_left = 1.0
-	right_panel.anchor_right = 1.0
-	right_panel.offset_left = -312.0
-	right_panel.offset_right = -8.0
-	right_panel.offset_top = 66.0
-	right_panel.offset_bottom = 66.0 + 236.0
-	right_panel.visible = false
-	layer.add_child(right_panel)
-	var right_v = VBoxContainer.new()
-	right_panel.add_child(right_v)
-	right_v.add_child(_label("Auswahl", 18))
-	sel_name = _label("", 14)
-	sel_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	right_v.add_child(sel_name)
-	sel_pos = _label("", 13, Color(0.75, 0.78, 0.84))
-	right_v.add_child(sel_pos)
-	right_v.add_child(HSeparator.new())
-	right_v.add_child(_label("Größe", 15))
-	var scale_row = HBoxContainer.new()
-	var minus = Button.new()
-	minus.text = "−"
-	minus.custom_minimum_size = Vector2(44, 32)
-	minus.pressed.connect(func(): _scale_by(1.0 / 1.1))
-	scale_row.add_child(minus)
-	var plus = Button.new()
-	plus.text = "+"
-	plus.custom_minimum_size = Vector2(44, 32)
-	plus.pressed.connect(func(): _scale_by(1.1))
-	scale_row.add_child(plus)
-	var reset = Button.new()
-	reset.text = "Zurücksetzen"
-	reset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	reset.pressed.connect(_scale_reset)
-	scale_row.add_child(reset)
-	right_v.add_child(scale_row)
-	sel_scale = _label("100 %", 14)
-	right_v.add_child(sel_scale)
-	var shint = _label("Pfeile in der Szene ziehen: verschieben.", 12, Color(0.62, 0.65, 0.7))
-	shint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	right_v.add_child(shint)
+	var split := HSplitContainer.new()
+	split.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mid.add_child(split)
+	sub_box = SubViewportContainer.new()
+	sub_box.stretch = true
+	sub_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sub_box.focus_mode = Control.FOCUS_CLICK
+	split.add_child(sub_box)
+	sub = SubViewport.new()
+	sub.msaa_3d = Viewport.MSAA_2X
+	sub.handle_input_locally = false
+	sub.gui_disable_input = true
+	sub_box.add_child(sub)
+	sub_box.gui_input.connect(_on_view_input)
+	overlay = Control.new()
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.draw.connect(_draw_overlay)
+	sub_box.add_child(overlay)
+	modal_label = F.label("")
+	modal_label.position = Vector2(10, 8)
+	modal_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+	modal_label.add_theme_font_override("font", T.font(600))
+	overlay.add_child(modal_label)
 
-	# ---- Untere Hinweiszeile
-	var bottom = PanelContainer.new()
-	bottom.add_theme_stylebox_override("panel", _panel_style())
-	bottom.anchor_left = 0.0
-	bottom.anchor_right = 1.0
-	bottom.anchor_top = 1.0
-	bottom.anchor_bottom = 1.0
-	bottom.offset_left = 8.0
-	bottom.offset_right = -8.0
-	bottom.offset_top = -36.0
-	bottom.offset_bottom = -6.0
-	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(bottom)
-	var btext = _label("Rechtsklick halten + Maus: umsehen  ·  WASD / Q / E: fliegen  ·  Shift: schneller  ·  Mausrad: Flugtempo  ·  Linksklick: auswählen  ·  Pfeile ziehen: verschieben  ·  Strg+S: speichern", 13, Color(0.8, 0.82, 0.86))
-	btext.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	btext.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bottom.add_child(btext)
+	dock = VSplitContainer.new()
+	dock.custom_minimum_size.x = 390
+	split.add_child(dock)
+	var op := PanelContainer.new()
+	op.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	op.size_flags_stretch_ratio = 0.6
+	dock.add_child(op)
+	outliner_box = VBoxContainer.new()
+	op.add_child(outliner_box)
+	outliner_search = LineEdit.new()
+	outliner_search.placeholder_text = "Szene durchsuchen …"
+	outliner_search.clear_button_enabled = true
+	outliner_search.text_changed.connect(func(_t): refresh_outliner())
+	outliner_box.add_child(outliner_search)
+	outliner = Tree.new()
+	outliner.hide_root = true
+	outliner.select_mode = Tree.SELECT_MULTI
+	outliner.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	outliner.focus_mode = Control.FOCUS_CLICK
+	outliner.multi_selected.connect(func(_i, _c, _s): _outliner_pick.call_deferred())
+	outliner.item_activated.connect(focus_selection)
+	outliner_box.add_child(outliner)
+	var ip := PanelContainer.new()
+	ip.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	dock.add_child(ip)
+	inspector = Inspector.new()
+	ip.add_child(inspector)
+	inspector.setup(self)
 
-	# ---- Ladeanzeige
-	loading_label = _label("Lade ...", 28)
-	loading_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	loading_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	loading_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	loading_label.visible = false
-	loading_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(loading_label)
+	var bottom := PanelContainer.new()
+	root_ui.add_child(bottom)
+	var bh := HBoxContainer.new()
+	bottom.add_child(bh)
+	status_label = F.label("")
+	status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	status_label.clip_text = true
+	bh.add_child(status_label)
+	info_label = F.label("", true)
+	bh.add_child(info_label)
 
-	# ---- Dialog beim Wechsel mit ungespeicherten Änderungen
-	confirm_switch = ConfirmationDialog.new()
-	confirm_switch.title = "Ungespeicherte Änderungen"
-	confirm_switch.dialog_text = "Du hast ungespeicherte Änderungen. Vor dem Wechsel speichern?"
-	confirm_switch.ok_button_text = "Speichern & wechseln"
-	confirm_switch.get_cancel_button().text = "Weiter bearbeiten"
-	confirm_switch.confirmed.connect(_on_switch_confirmed)
-	add_child(confirm_switch)
-	confirm_game = ConfirmationDialog.new()
-	confirm_game.title = "Ungespeicherte Änderungen"
-	confirm_game.dialog_text = "Du hast ungespeicherte Änderungen. Vor dem Spiel speichern?"
-	confirm_game.ok_button_text = "Speichern & spielen"
-	confirm_game.get_cancel_button().text = "Weiter bearbeiten"
-	confirm_game.confirmed.connect(_on_game_confirmed)
-	add_child(confirm_game)
+	refresh_menus()
 
 
-func _build_menu():
-	menu_root = ColorRect.new()
-	menu_root.color = Color(0.055, 0.065, 0.095)
-	menu_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	layer.add_child(menu_root)
-	var center = CenterContainer.new()
+# ---- Menüs
+
+func _menu(name: String, items: Array) -> void:
+	var m := PopupMenu.new()
+	m.name = name
+	menubar.add_child(m)
+	var calls := {}
+	var n := 0
+	for it in items:
+		if it == null:
+			m.add_separator()
+			continue
+		if it[1] is PopupMenu:
+			m.add_child(it[1])
+			m.add_submenu_node_item(it[0], it[1])
+			continue
+		var text_: String = it[0]
+		var combo: String = prefs.combo_of(it[2]) if it.size() > 2 else ""
+		if combo != "":
+			text_ += "    " + combo
+		m.add_item(text_, n)
+		calls[n] = it[1]
+		n += 1
+	m.id_pressed.connect(func(id): calls[id].call())
+
+
+func _submenu(items: Array) -> PopupMenu:
+	var m := PopupMenu.new()
+	for i in items.size():
+		m.add_item(items[i][0], i)
+	m.id_pressed.connect(func(id): items[id][1].call())
+	return m
+
+
+func refresh_menus() -> void:
+	for c in menubar.get_children():
+		menubar.remove_child(c)
+		c.queue_free()
+	var areas: Array = []
+	for a in Areas.NAMES:
+		areas.append([Areas.NAMES[a], switch_area.bind(a)])
+	_menu("Datei", [
+		["Gebiet öffnen", _submenu(areas)],
+		["Speichern", save, "save"], null,
+		["Asset importieren …", func(): dialogs.import_asset(), "import"],
+		["Material importieren …", func(): dialogs.import_material()], null,
+		["Hier testen", test_here, "test"],
+		["Zum Spiel (Hauptmenü)", func(): _guard("Zum Spiel wechseln?", _to_game)],
+		["Editor beenden", func(): _guard("Editor beenden?", func(): get_tree().quit())]])
+	_menu("Bearbeiten", [
+		["Rückgängig", undo, "undo"], ["Wiederholen", redo, "redo"], null,
+		["Kopieren", copy_selection, "copy"], ["Einfügen", paste, "paste"], ["Duplizieren", duplicate_selection, "duplicate"], ["Löschen", delete_selection, "delete"], null,
+		["Alles auswählen", select_all, "select_all"], ["Auswahl aufheben", select.bind([]), "select_none"], null,
+		["Einstellungen …", func(): dialogs.settings()], ["Tastenkürzel …", func(): dialogs.keymap()]])
+	var adds: Array = [["Suchen … (Menü an der Maus)", open_add_menu, "add"], null]
+	var forms: Array = []
+	for s in C.SHAPES:
+		forms.append([s[1], add_shape.bind(s[0])])
+	adds.append(["Grundform", _submenu(forms)])
+	for g in [["Gegner", "enemy", C.enemies()], ["Boss", "boss", C.bosses()], ["NPC", "npc", C.npcs()]]:
+		var list: Array = []
+		for e in g[2]:
+			list.append([e[1], add_entry.bind({"type": g[1], "sub": e[0], "name": e[1]})])
+		adds.append([g[0], _submenu(list)])
+	for e in C.GAMEPLAY:
+		adds.append([e[1], add_entry.bind({"type": e[0], "sub": "", "name": e[1]})])
+	adds.append(null)
+	adds.append(["Asset mit Vorschau …", func(): dialogs.asset_browser(), "assets"])
+	_menu("Hinzufügen", adds)
+	_menu("Objekt", [
+		["Verschieben", start_transform.bind("move"), "move"], ["Drehen", start_transform.bind("rotate"), "rotate"], ["Skalieren", start_transform.bind("scale"), "scale"], null,
+		["Gruppieren", group_selection, "group"], ["Gruppe lösen", ungroup_selection, "ungroup"],
+		["Gruppen-Ursprung: Mitte", set_origin.bind("center")], ["Gruppen-Ursprung: aktives Objekt", set_origin.bind("active")], null,
+		["Hitbox bearbeiten", toggle_hitbox_edit, "edit_hitbox"], ["Auf den Boden setzen", drop_to_floor, "drop"],
+		["Drehung und Größe zurücksetzen", reset_transform], null,
+		["Verstecken", hide_selection, "hide"], ["Alles zeigen", unhide_all, "unhide"], ["Fokussieren", focus_selection, "focus"]])
+	_menu("Ansicht", [
+		["Drahtgitter", set_view.bind(1), "view_wire"], ["Schattiert", set_view.bind(2), "view_solid"], ["Material", set_view.bind(3), "view_material"], ["Wie im Spiel", set_view.bind(4), "view_game"], null,
+		["Raster", toggle_pref.bind("grid"), "toggle_grid"], ["Hitboxen", toggle_pref.bind("hitboxes"), "toggle_hitboxes"], ["Namen", toggle_pref.bind("labels"), "toggle_labels"], ["Event-/Teleport-Boxen", toggle_pref.bind("triggers")], null,
+		["Von oben", look_from.bind("top"), "view_top"], ["Von vorne", look_from.bind("front"), "view_front"], ["Von der Seite", look_from.bind("side"), "view_side"], null,
+		["Einrasten", toggle_pref.bind("snap"), "toggle_snap"], ["Achsen des Objekts (lokal)", toggle_pref.bind("local_axes"), "toggle_local"], null,
+		["Outliner zeigen", toggle_pref.bind("show_outliner")], ["Inspektor zeigen", toggle_pref.bind("show_inspector")]])
+	_menu("Karte", [
+		["Himmel, Wetter, Atmosphäre …", func(): if world: dialogs.atmosphere()],
+		["Glutmal-Reihenfolge …", func(): if world: dialogs.bonfire_order()],
+		["Cutscenes …", func(): if world: dialogs.cutscenes()]])
+	_menu("Hilfe", [["Kurzanleitung", func(): dialogs.help(), "help"]])
+
+
+func _show_start() -> void:
+	start_screen = ColorRect.new()
+	start_screen.color = T.BG
+	start_screen.theme = ui_theme
+	start_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(start_screen)
+	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	menu_root.add_child(center)
-	var v = VBoxContainer.new()
-	v.custom_minimum_size = Vector2(560, 0)
-	v.add_theme_constant_override("separation", 14)
+	start_screen.add_child(center)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
 	center.add_child(v)
-	var title = _label("Aschenkrone – Level-Editor", 34)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(title)
-	var sub = _label("Gebiet wählen", 18, Color(0.75, 0.78, 0.84))
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(sub)
-	var grid = GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 12)
-	grid.add_theme_constant_override("v_separation", 10)
+	var t := F.label("Level-Editor")
+	t.add_theme_font_override("font", T.font(700))
+	t.add_theme_font_size_override("font_size", 28)
+	v.add_child(t)
+	v.add_child(F.label("Gebiet wählen", true))
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
 	v.add_child(grid)
 	for a in Areas.NAMES:
-		var b = Button.new()
-		b.text = String(Areas.NAMES[a])
-		b.custom_minimum_size = Vector2(268, 46)
-		b.pressed.connect(_on_area_button.bind(a))
+		var b := F.button(String(Areas.NAMES[a]), open_area.bind(a))
+		b.custom_minimum_size = Vector2(240, 44)
+		if a == prefs.v("last_area"):
+			b.add_theme_color_override("font_color", T.ACCENT)
 		grid.add_child(b)
-	var hint = _label("Die Level werden weiter aus dem Code gebaut. Deine Änderungen werden getrennt in maps/<gebiet>_edits.json gespeichert.", 13, Color(0.6, 0.63, 0.68))
-	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(hint)
+	v.add_child(F.button("Zurück zum Spiel", _to_game))
 
 
-func _show_menu():
-	if menu_root == null:
-		_build_menu()
-	menu_root.visible = true
-	loading_label.visible = false
-	top_title.text = "Aschenkrone – Level-Editor"
-	top_status.text = ""
-	save_btn.disabled = true
-	right_panel.visible = false
-	_clear_selection()
+func status(text: String) -> void:
+	status_label.text = text
 
 
-# ================================================================ Gebiet laden
+# ================================================================ Gebiet laden und speichern
 
-func _on_area_button(a: String):
-	_open_area(a)
+func switch_area(a: String) -> void:
+	_guard("Gebiet wechseln?", open_area.bind(a))
 
 
-func _open_area(a: String):
-	if loading:
+func open_area(a: String) -> void:
+	if loading or not Areas.NAMES.has(a):
 		return
 	loading = true
+	dialogs.close()
+	cancel_transform()
+	status("Lade %s …" % Areas.NAMES[a])
+	if start_screen:
+		start_screen.visible = false
+	await get_tree().process_frame
+	await get_tree().process_frame
 	_close_world()
-	menu_root.visible = false
-	loading_label.text = "Lade %s ..." % String(Areas.NAMES.get(a, a))
-	loading_label.visible = true
-	await get_tree().process_frame
-	await get_tree().process_frame
-	if G.S.is_empty():
-		G.new_game("ritter")
-	area = a
+	G.S = {}
+	G.new_game("ritter")
 	G.main = self
-	world = Areas.build_edit_base(a)
-	LevelEdits.cleanup_for_editor(world)
-	add_child(world)
-	_freeze_tree(world)
+	LevelContent.reload()
+	MatLib.clear_cache()
+	world = Areas.build_for_editor(a)
+	sub.add_child(world)
+	_freeze(world)
+	doc.load_world(a, world)
+	visuals = Visuals.new()
+	visuals.setup(world)
+	visuals.adopt(doc)
+	view.setup(world, sub)
+	for id in doc.recs.keys():
+		var rec: Dictionary = doc.recs[id]
+		var b = doc.base.get(id)
+		# Nur anfassen, was eine eigene Darstellung braucht oder geändert wurde
+		if b == null or rec != b or (rec.kind == "ent" and not visuals.entries.has(id)):
+			visuals.sync(doc, id)
+	_apply_env()
 	_setup_camera_from_spawn()
-	_build_units()
-	_clear_selection()
-	top_title.text = "Level-Editor: %s" % String(Areas.NAMES.get(a, a))
-	top_status.text = "Änderungen werden nach maps/%s_edits.json gespeichert." % a
-	save_btn.disabled = false
-	loading_label.visible = false
-	dirty = false
+	prefs.put("last_area", a)
+	grid_center = Vector3.INF
+	lines_dirty = true
+	refresh_outliner()
+	inspector.rebuild()
+	_update_title()
+	status("%s geladen. %s öffnet „Hinzufügen“, F1 die Kurzanleitung." % [Areas.NAMES[a], prefs.combo_of("add")])
 	loading = false
 
 
-func _close_world():
-	_clear_selection()
-	units.clear()
-	unit_aabb.clear()
+func _freeze(n: Node) -> void:
+	for c in n.get_children():
+		if c is Timer:
+			c.stop()
+			c.autostart = false
+		Visuals._freeze(c)
+	n.set_process(false)
+	n.set_physics_process(false)
+
+
+func _close_world() -> void:
+	selection.clear()
+	active = ""
+	hidden_ids.clear()
+	hitbox_edit = false
+	face_cache.clear()
+	gizmo.visible = false
+	sel_lines.mesh = null
 	if world != null:
+		view.restore()
+		if view.gfx != null and is_instance_valid(view.gfx) and view.gfx.get_parent() == null:
+			view.gfx.free()
+		for n in [view.studio_light, view.grid, view.lines]:
+			if is_instance_valid(n):
+				n.queue_free()
+		for n in world.find_children("*", "", true, false):
+			for g in [&"interact", &"enemy", &"boss"]:
+				if n.is_in_group(g):
+					n.remove_from_group(g)
+		sub.remove_child(world)
 		world.queue_free()
 		world = null
-	area = ""
-	if G.main == self:
-		G.main = null
+		view.world = null
 
 
-# Laufzeit-Skripte (flackernde Lichter, drehende Teile, Welt-Physik) anhalten. Sonst
-# würden sich Objekte im Editor weiterbewegen und beim Speichern als "verschoben" landen.
-func _freeze_tree(n: Node):
-	for c in n.get_children():
-		c.set_process(false)
-		c.set_physics_process(false)
-		_freeze_tree(c)
+func _apply_env() -> void:
+	env_dirty = false
+	if world == null:
+		return
+	view.restore()
+	if view.gfx != null and is_instance_valid(view.gfx):
+		if view.gfx.get_parent():
+			view.gfx.get_parent().remove_child(view.gfx)
+		view.gfx.queue_free()
+		view.gfx = null
+	for n in ["WorldEnvironment", "Sun"]:
+		var old := world.get_node_or_null(n)
+		if old:
+			world.remove_child(old)
+			old.queue_free()
+	world.edits = {"env": doc.env}
+	world.environment(world.env_opts.duplicate(true))
+	view.game_env = world.get_node("WorldEnvironment").environment
+	var kind := String(doc.env.get("weather", ""))
+	if kind != "":
+		world.set_weather(kind)
+	else:
+		world.set_weather("none")
+		for k in world.weather_kinds:
+			world.make_weather(k, true)
+	view.apply(int(prefs.v("view_mode")))
 
 
-func _setup_camera_from_spawn():
+func queue_env() -> void:
+	env_dirty = true
+
+
+func save() -> bool:
+	if world == null:
+		return false
+	get_viewport().gui_release_focus()
+	cancel_transform()
+	if not doc.save():
+		status("Speichern fehlgeschlagen (siehe Ausgabe).")
+		return false
+	BONFIRES = LevelContent.bonfires(preload("res://scripts/main.gd").BASE_BONFIRES)
+	_update_title()
+	status("Gespeichert: maps/%s_edits.json (%d Änderungen)." % [doc.area, doc.change_count()])
+	return true
+
+
+# Vor dem Verlassen nach ungespeicherten Änderungen fragen
+func _guard(title: String, action: Callable) -> void:
+	get_viewport().gui_release_focus()
+	if world == null or not doc.dirty():
+		action.call()
+		return
+	dialogs.confirm(title, "Es gibt ungespeicherte Änderungen.", "Speichern und weiter", func():
+		if save():
+			action.call(), "Verwerfen", func():
+		doc.saved_revision = doc.revision
+		action.call())
+
+
+func _to_game() -> void:
+	_close_world()
+	G.main = null
+	G.S = {}
+	get_tree().change_scene_to_file("res://main.tscn")
+
+
+func test_here() -> void:
+	if world == null or not save():
+		return
+	var pos := view_point()
+	if camera.global_position.distance_to(pos) > 60.0:
+		pos = camera.global_position
+	var fwd := -camera.global_basis.z
+	G.editor_test = {"area": doc.area, "pos": pos + Vector3(0, 0.2, 0), "yaw": atan2(fwd.x, fwd.z)}
+	_to_game()
+
+
+func _update_title() -> void:
+	if world == null:
+		title_label.text = ""
+		return
+	title_label.text = "%s%s" % ["● " if doc.dirty() else "", Areas.NAMES[doc.area]]
+
+
+# ================================================================ Änderungen
+
+func change(label: String, ids: Array, action: Callable, merge := false) -> void:
+	doc.edit(label, ids, action, merge)
+
+
+func _on_doc_changed(ids: Array, meta: bool) -> void:
+	if world == null:
+		return
+	for id in ids:
+		visuals.sync(doc, id)
+		var rec = doc.recs.get(id)
+		if rec != null and not rec.deleted and view.mode != 4:
+			view.apply(view.mode)
+	_apply_labels()
+	lines_dirty = true
+	outliner_dirty = true
+	if meta and doc.env != world.edits.get("env", {}):
+		queue_env()
+	inspector.update_transform()
+	_update_title()
+
+
+func undo() -> void:
+	if xf.size() > 0:
+		cancel_transform()
+		return
+	get_viewport().gui_release_focus()
+	var l: String = doc.undo()
+	_after_history("Rückgängig: " + l if l != "" else "Nichts rückgängig zu machen.")
+
+
+func redo() -> void:
+	get_viewport().gui_release_focus()
+	var l: String = doc.redo()
+	_after_history("Wiederholt: " + l if l != "" else "Nichts zu wiederholen.")
+
+
+func _after_history(text: String) -> void:
+	selection = selection.filter(func(i): return doc.alive(i))
+	queue_env()
+	refresh_outliner()
+	inspector.rebuild.call_deferred()
+	status(text)
+
+
+# ================================================================ Auswahl
+
+func select(ids: Array, new_active := "") -> void:
+	selection = []
+	for i in ids:
+		if doc.alive(i) and not selection.has(i):
+			selection.append(i)
+	active = new_active if new_active in selection else (selection.back() if not selection.is_empty() else "")
+	hitbox_edit = false
+	lines_dirty = true
+	get_viewport().gui_release_focus()
+	inspector.rebuild.call_deferred()
+	_sync_outliner_selection()
+
+
+func _with_group(id: String, alt: bool) -> Array:
+	var g: Dictionary = doc.group_of(id)
+	if alt or g.is_empty():
+		return [id]
+	return g.members.filter(func(m): return doc.alive(m))
+
+
+func click_select(id: String, shift: bool, alt: bool) -> void:
+	if id == "":
+		if not shift:
+			select([])
+		return
+	var ids := _with_group(id, alt)
+	if not shift:
+		select(ids, id)
+		return
+	var all: Array = selection.duplicate()
+	if id in all and id == active:
+		for i in ids:
+			all.erase(i)
+		select(all)
+	else:
+		for i in ids:
+			if not all.has(i):
+				all.append(i)
+		select(all, id)
+
+
+func select_all() -> void:
+	select(doc.recs.keys().filter(func(i): return doc.alive(i) and not hidden_ids.has(i) and doc.recs[i].type != "collider"))
+
+
+func show_record(id: String) -> void:
+	if doc.alive(id):
+		select([id])
+		focus_selection()
+
+
+# ---- Treffer unter der Maus
+
+func _ray(mouse: Vector2) -> Array:
+	return [camera.project_ray_origin(mouse), camera.project_ray_normal(mouse)]
+
+
+func _faces(mesh: Mesh) -> PackedVector3Array:
+	if not face_cache.has(mesh):
+		face_cache[mesh] = mesh.get_faces()
+	return face_cache[mesh]
+
+
+func _ray_mesh(mi: MeshInstance3D, ro: Vector3, rd: Vector3, best: float) -> float:
+	if mi.mesh == null or not mi.is_visible_in_tree():
+		return best
+	var inv := mi.global_transform.affine_inverse()
+	var o := inv * ro
+	var d := inv.basis * rd
+	var bb := mi.mesh.get_aabb().grow(0.001)
+	if not bb.has_point(o) and bb.intersects_ray(o, d) == null:
+		return best
+	var f := _faces(mi.mesh)
+	for i in range(0, f.size() - 2, 3):
+		var hit = Geometry3D.ray_intersects_triangle(o, d, f[i], f[i + 1], f[i + 2])
+		if hit != null:
+			# Der Parameter entlang d entspricht der Strecke entlang rd
+			var t: float = (hit - o).dot(d) / d.length_squared()
+			if t > 0.0 and t < best:
+				best = t
+	return best
+
+
+static func _ray_box(xform: Transform3D, size: Vector3, ro: Vector3, rd: Vector3) -> float:
+	var inv := xform.affine_inverse()
+	var o := inv * ro
+	var d := inv.basis * rd
+	var box := AABB(-size * 0.5, size)
+	if box.has_point(o):
+		return INF
+	var hit = box.intersects_ray(o, d)
+	if hit == null:
+		return INF
+	return (hit - o).dot(d) / d.length_squared()
+
+
+func _hit_record(id: String, ro: Vector3, rd: Vector3) -> float:
+	var rec: Dictionary = doc.recs[id]
+	var e = visuals.entries.get(id)
+	if e == null:
+		return INF
+	var node: Node3D = e.roots[0] if not e.roots.is_empty() else null
+	if node == null or not is_instance_valid(node):
+		return INF
+	if rec.type in VOLUMES:
+		if not prefs.v("triggers"):
+			return INF
+		return _ray_box(node.global_transform, LevelContent.v3(rec.props.get("size"), Vector3(2, 2, 2)), ro, rd)
+	if rec.type in ACTORS:
+		var c: Vector2 = node.get_meta("capsule", Vector2(0.5, 1.8))
+		return _ray_box(Transform3D(Basis.IDENTITY, node.global_position + Vector3(0, c.y * 0.5, 0)), Vector3(c.x * 1.8, c.y, c.x * 1.8), ro, rd)
+	if rec.type in ["item", "light", "gen_light"]:
+		return _ray_box(Transform3D(Basis.IDENTITY, node.global_position + Vector3(0, 0.1, 0)), Vector3.ONE * 0.45, ro, rd)
+	if rec.type == "collider":
+		if not prefs.v("hitboxes"):
+			return INF
+		for cs in node.find_children("*", "CollisionShape3D", true, false):
+			if cs.shape is BoxShape3D:
+				return _ray_box(cs.global_transform, cs.shape.size, ro, rd)
+		return INF
+	var best := INF
+	for n in e.roots:
+		if is_instance_valid(n):
+			for mi in MatLib.meshes_of(n):
+				best = _ray_mesh(mi, ro, rd, best)
+	return best
+
+
+# Alle Objekte unter der Maus, nächstes zuerst
+func hits_at(mouse: Vector2) -> Array:
+	var r := _ray(mouse)
+	var out: Array = []
+	for id in doc.recs:
+		if not doc.alive(id) or hidden_ids.has(id):
+			continue
+		var t := _hit_record(id, r[0], r[1])
+		if t < INF:
+			out.append([t, id])
+	out.sort_custom(func(a, b): return a[0] < b[0])
+	return out
+
+
+func point_under(mouse: Vector2) -> Vector3:
+	var r := _ray(mouse)
+	var best := INF
+	for h in hits_at(mouse):
+		if not doc.recs[h[1]].type in VOLUMES:
+			best = h[0]
+			break
+	if best < 200.0:
+		return r[0] + r[1] * best
+	if r[1].y < -0.05:
+		var t: float = -r[0].y / r[1].y
+		if t > 0 and t < 80.0:
+			return r[0] + r[1] * t
+	return r[0] + r[1] * 12.0
+
+
+func view_point() -> Vector3:
+	return point_under(sub_box.size * 0.5)
+
+
+func _click(mouse: Vector2, shift: bool, alt: bool) -> void:
+	var hits := hits_at(mouse)
+	var id := ""
+	if not hits.is_empty():
+		id = hits[0][1]
+		# Erneuter Klick an derselben Stelle: das nächste dahinter
+		if not shift and mouse.distance_to(last_click) < 5.0:
+			for i in hits.size():
+				if hits[i][1] == active:
+					id = hits[(i + 1) % hits.size()][1]
+					break
+	last_click = mouse
+	click_select(id, shift, alt)
+	if hits.size() > 1:
+		status("%s  (%d Objekte unter der Maus, nochmal klicken: nächstes)" % [display_name(id), hits.size()])
+	elif id != "":
+		status(display_name(id))
+
+
+func _pick_list(mouse: Vector2) -> void:
+	var hits := hits_at(mouse)
+	if hits.is_empty():
+		return
+	var m := PopupMenu.new()
+	m.theme = ui_theme
+	m.content_scale_factor = ui_scale
+	add_child(m)
+	for i in mini(hits.size(), 25):
+		m.add_item("%s   (%.1f m)" % [display_name(hits[i][1]), hits[i][0]], i)
+	m.id_pressed.connect(func(i): click_select(hits[i][1], false, true))
+	m.popup_hide.connect(func(): m.queue_free.call_deferred())
+	m.popup(Rect2i(Vector2i(get_viewport().get_mouse_position() * ui_scale), Vector2i.ZERO))
+
+
+# ================================================================ Namen und Listen
+
+func display_name(id: String) -> String:
+	if not doc.recs.has(id):
+		return ""
+	var rec: Dictionary = doc.recs[id]
+	if rec.kind == "add":
+		return String(rec.get("name", "Objekt"))
+	if rec.kind == "ent":
+		var p: Dictionary = rec.props
+		match rec.type:
+			"enemy": return String(p.get("name", C.enemy_name(String(p.get("kind", "")))))
+			"boss": return String(p.get("name", Boss.info(String(p.get("boss", ""))).get("name", "Boss")))
+			"npc": return String(p.get("name", id))
+			"bonfire": return "Glutmal „%s“" % p.get("title", "")
+			"item", "chest":
+				var items: Array = p.get("items", [])
+				return "%s: %s" % [C.TYPE_NAMES[rec.type], ", ".join(items.map(func(i): return LevelContent.item_label(i)))]
+		return "%s %s" % [C.TYPE_NAMES.get(rec.type, rec.type), ent_name(id)]
+	var e = visuals.entries.get(id)
+	if e == null or e.roots.is_empty() or not is_instance_valid(e.roots[0]):
+		return C.TYPE_NAMES.get(rec.type, "Objekt")
+	var n: Node3D = e.roots[0]
+	if rec.type == "collider":
+		return "Unsichtbare Wand"
+	if rec.type == "gen_light":
+		return "Licht"
+	if n.scene_file_path != "":
+		return n.scene_file_path.get_file().get_basename()
+	for mi: MeshInstance3D in MatLib.meshes_of(n):
+		var mat := mat_name(mi.material_override)
+		if mi.mesh == Lib_unit_box():
+			return "Block · %s" % mat if mat != "" else "Block"
+		if mi.mesh is PrimitiveMesh:
+			var shape: String = {"PlaneMesh": "Fläche", "QuadMesh": "Fläche", "BoxMesh": "Block", "SphereMesh": "Kugel", "CylinderMesh": "Zylinder", "TorusMesh": "Ring", "CapsuleMesh": "Kapsel", "PrismMesh": "Keil"}.get(mi.mesh.get_class(), "Form")
+			return "%s · %s" % [shape, mat] if mat != "" else shape
+		var mesh_name := _prop_name(mi.mesh)
+		if mesh_name != "":
+			return mesh_name
+		break
+	return String(n.name).trim_prefix("@")
+
+
+func Lib_unit_box() -> Mesh:
+	return World.unit_box()
+
+
+static func _prop_name(mesh: Mesh) -> String:
+	for k in Lib.props:
+		if Lib.props[k] == mesh:
+			return k
+	return mesh.resource_name
+
+
+static func mat_name(m: Material) -> String:
+	if m == null:
+		return ""
+	for k in Lib.mats:
+		if Lib.mats[k] == m:
+			return k
+	return ""
+
+
+# Kurze Kennung eines Spielobjekts ("v_tor", "e123...")
+func ent_name(id: String) -> String:
+	if ":" in id:
+		return id.get_slice(":", 1)
+	# Selbst gesetzte Dinge werden je Art durchgezählt (Tür 1, Tür 2 …)
+	var rec = doc.recs.get(id)
+	if rec == null or not rec.get("custom", false):
+		return id
+	var n := 0
+	for other in doc.recs:
+		if doc.recs[other].type == rec.type and doc.recs[other].get("custom", false) and doc.alive(other):
+			n += 1
+			if other == id:
+				break
+	return str(n)
+
+
+func door_ids() -> Array:
+	var out: Array = []
+	var seen := {}
+	for id in doc.recs:
+		var rec: Dictionary = doc.recs[id]
+		if doc.alive(id) and rec.type == "door":
+			var n := ent_name(id).get_slice("#", 0)
+			if not seen.has(n):
+				seen[n] = true
+				out.append([n, "Tür %s" % n])
+	return out
+
+
+func event_enemies() -> Array:
+	var out: Array = []
+	for id in doc.recs:
+		var rec: Dictionary = doc.recs[id]
+		if doc.alive(id) and rec.type == "enemy" and rec.props.get("spawn", "start") == "event":
+			out.append([ent_name(id), "%s (%.0f, %.0f)" % [display_name(id), rec.p.x, rec.p.z]])
+	return out
+
+
+func all_bonfires() -> Dictionary:
+	var base: Dictionary = preload("res://scripts/main.gd").BASE_BONFIRES
+	var out := LevelContent.bonfires(base)
+	if world != null:
+		for id in doc.recs:
+			var rec: Dictionary = doc.recs[id]
+			if rec.type != "bonfire":
+				continue
+			var n := ent_name(id)
+			if rec.deleted:
+				out.erase(n)
+			else:
+				out[n] = [doc.area, String(rec.props.get("title", "Glutmal"))]
+	var names: Dictionary = doc.game.get("bonfire_names", {})
+	for k in names:
+		if out.has(k):
+			out[k][1] = names[k]
+	var ordered := {}
+	for k in doc.game.get("bonfire_order", []):
+		if out.has(k):
+			ordered[k] = out[k]
+	for k in out:
+		if not ordered.has(k):
+			ordered[k] = out[k]
+	return ordered
+
+
+# Ziele für Teleporter im Gebiet a ("" = dieses)
+func targets_of(a: String, self_id: String) -> Array:
+	if a == "":
+		a = doc.area
+	var out: Array = [["", "Eingang des Gebiets"]]
+	var fires := all_bonfires()
+	for k in fires:
+		if fires[k][0] == a:
+			out.append([k, "Glutmal: %s" % fires[k][1]])
+	if a == doc.area and world != null:
+		for id in doc.recs:
+			if doc.alive(id) and id != self_id and doc.recs[id].type == "teleport":
+				out.append(["tp:" + id, "Teleporter %s" % id])
+	else:
+		for e in LevelContent.read_json(LevelEdits.edits_path(a)).get("entities", []):
+			if e.get("type") == "teleport":
+				out.append(["tp:" + String(e.id), "Teleporter %s" % e.id])
+	return out
+
+
+# ================================================================ Outliner
+
+func refresh_outliner() -> void:
+	outliner_dirty = false
+	if outliner == null:
+		return
+	outliner.clear()
+	var root := outliner.create_item()
+	if world == null:
+		return
+	var q := outliner_search.text.strip_edges().to_lower()
+	var folder := func(parent: TreeItem, title: String, collapsed: bool) -> TreeItem:
+		var f := outliner.create_item(parent)
+		f.set_text(0, title)
+		f.set_custom_color(0, T.DIM)
+		f.set_selectable(0, false)
+		f.collapsed = collapsed and q == ""
+		return f
+	var add := func(parent: TreeItem, id: String) -> bool:
+		var name := display_name(id)
+		if q != "" and not (name + " " + id).to_lower().contains(q):
+			return false
+		var it := outliner.create_item(parent)
+		it.set_text(0, ("(versteckt) " if hidden_ids.has(id) else "") + name)
+		it.set_metadata(0, id)
+		if id in selection:
+			it.select(0)
+		return true
+	var grouped := {}
+	if not doc.groups.is_empty():
+		var gf: TreeItem = folder.call(root, "Gruppen", false)
+		for g in doc.groups:
+			var members: Array = g.members.filter(func(m): return doc.alive(m))
+			if members.is_empty():
+				continue
+			var f: TreeItem = folder.call(gf, "%s (%d)" % [g.name, members.size()], true)
+			f.set_selectable(0, true)
+			f.set_custom_color(0, T.ACCENT)
+			f.set_metadata(0, "group:" + String(g.id))
+			for m in members:
+				grouped[m] = true
+				add.call(f, m)
+	var cats := {}
+	var order := ["bonfire", "npc", "boss", "enemy", "chest", "item", "door", "lever", "event", "teleport", "light", "neu", "object", "gen_light", "collider"]
+	for id in doc.recs:
+		if not doc.alive(id) or grouped.has(id):
+			continue
+		var rec: Dictionary = doc.recs[id]
+		var c: String = "neu" if rec.kind == "add" else rec.type
+		if not cats.has(c):
+			cats[c] = []
+		cats[c].append(id)
+	for c in order:
+		if not cats.has(c):
+			continue
+		var title: String = "Neu gesetzt" if c == "neu" else C.TYPE_NAMES.get(c, c)
+		var f: TreeItem = folder.call(root, "%s (%d)" % [title, cats[c].size()], c in ["object", "gen_light", "collider", "enemy"])
+		var shown := 0
+		for id in cats[c]:
+			# Gebietsobjekte gehen in die Tausende; ohne Suche nur einen Teil zeigen
+			if shown >= 300:
+				var more := outliner.create_item(f)
+				more.set_text(0, "… weitere über die Suche")
+				more.set_selectable(0, false)
+				break
+			if add.call(f, id):
+				shown += 1
+		if f.get_child_count() == 0:
+			f.free()
+
+
+func _sync_outliner_selection() -> void:
+	if outliner == null or outliner.get_root() == null:
+		return
+	outliner.deselect_all()
+	var stack: Array = [outliner.get_root()]
+	while not stack.is_empty():
+		var it: TreeItem = stack.pop_back()
+		var m = it.get_metadata(0)
+		if m != null and String(m) in selection:
+			it.select(0)
+			if String(m) == active:
+				var p := it.get_parent()
+				while p and p != outliner.get_root():
+					p.collapsed = false
+					p = p.get_parent()
+				outliner.scroll_to_item(it)
+		stack.append_array(it.get_children())
+
+
+func _outliner_pick() -> void:
+	var ids: Array = []
+	var it := outliner.get_next_selected(null)
+	while it != null:
+		var m = it.get_metadata(0)
+		if m != null:
+			if String(m).begins_with("group:"):
+				for g in doc.groups:
+					if "group:" + String(g.id) == m:
+						ids.append_array(g.members)
+			else:
+				ids.append(String(m))
+		it = outliner.get_next_selected(it)
+	if ids == selection:
+		return
+	selection = ids.filter(func(i): return doc.alive(i))
+	active = selection.back() if not selection.is_empty() else ""
+	hitbox_edit = false
+	lines_dirty = true
+	inspector.rebuild.call_deferred()
+
+
+# ================================================================ Hinzufügen
+
+func open_add_menu() -> void:
+	if world == null:
+		return
+	var m := sub_box.get_local_mouse_position()
+	var inside := Rect2(Vector2.ZERO, sub_box.size).has_point(m)
+	press_pos = m if inside else sub_box.size * 0.5
+	dialogs.add_menu((sub_box.global_position + press_pos) * ui_scale + Vector2(get_window().position if not get_window().gui_embed_subwindows else Vector2i.ZERO))
+
+
+func add_shape(kind: String) -> void:
+	for s in C.SHAPES:
+		if s[0] == kind:
+			add_entry({"asset": {"shape": kind, "scene": "", "child": ""}, "name": s[1]})
+
+
+func add_entry(e: Dictionary) -> void:
+	if world == null or e.is_empty():
+		return
+	var m := sub_box.get_local_mouse_position()
+	var at: Vector2 = m if Rect2(Vector2.ZERO, sub_box.size).has_point(m) else sub_box.size * 0.5
+	var p := point_under(at)
+	if prefs.v("snap"):
+		p = p.snapped(Vector3.ONE * float(prefs.v("snap_move")))
+	var rec: Dictionary
+	if e.has("asset"):
+		var a: Dictionary = e.asset
+		if a.is_empty():
+			return
+		rec = Doc.record(doc.new_id("a_"), "add", "object", p)
+		for k in ["scene", "child", "shape"]:
+			rec[k] = a.get(k, "")
+		rec["name"] = e.name
+		rec["collision"] = {"box": "box", "plane": "box", "cylinder": "mesh", "sphere": "mesh", "cone": "mesh", "torus": "mesh"}.get(rec.shape, "none")
+		if rec.shape != "":
+			rec.p.y += 0.02 if rec.shape == "plane" else (0.1 if rec.shape == "torus" else 0.5)
+			if rec.shape == "plane":
+				rec.s = Vector3(4, 1, 4)
+	else:
+		var type: String = e.type
+		if type == "boss":
+			for id in doc.recs:
+				if doc.alive(id) and doc.recs[id].type == "boss" and doc.recs[id].props.get("boss") == e.sub:
+					status("Diesen Boss gibt es in diesem Gebiet schon.")
+					return
+		var prefix := "e_" if type != "bonfire" else "g_neu_"
+		rec = Doc.record(doc.new_id(prefix), "ent", type, p)
+		rec.props = C.default_props(type, e.get("sub", ""))
+		rec["custom"] = true
+		if type in VOLUMES:
+			rec.p.y += LevelContent.v3(rec.props.size).y * 0.5
+		elif type == "light":
+			rec.p.y += 2.0
+		elif type == "lever" or type == "door" or type == "boss":
+			var f := camera.global_position - p
+			rec.r.y = snappedf(atan2(f.x, f.z), PI / 2.0)
+			if type == "boss":
+				rec.r.y = 0.0
+	var before: Dictionary = doc.snapshot([rec.id])
+	doc.recs[rec.id] = rec
+	doc.commit("Hinzufügen", before)
+	select([rec.id])
+	status("%s hinzugefügt. %s verschiebt, der Inspektor rechts ändert die Eigenschaften." % [e.name, prefs.combo_of("move")])
+
+
+# ================================================================ Bearbeiten
+
+func delete_selection() -> void:
+	if selection.is_empty():
+		return
+	var ids := selection.duplicate()
+	var run := func():
+		change("Löschen", ids, func():
+			for i in ids:
+				doc.recs[i].deleted = true)
+		select([])
+		status("%d gelöscht. %s holt es zurück." % [ids.size(), prefs.combo_of("undo")])
+	if prefs.v("confirm_delete"):
+		dialogs.confirm("Löschen", "%d Objekt(e) löschen?" % ids.size(), "Löschen", run)
+	else:
+		run.call()
+
+
+# Daten, mit denen sich ein Datensatz neu erzeugen lässt; leer = geht nicht
+func _as_new(id: String) -> Dictionary:
+	var rec: Dictionary = doc.recs[id].duplicate(true)
+	if rec.kind == "add":
+		return rec
+	if rec.kind == "ent":
+		if rec.type == "boss":
+			return {}
+		if not rec.get("custom", false):
+			var full := C.default_props(rec.type, String(rec.props.get("kind", rec.props.get("look", ""))))
+			full.merge(rec.props, true)
+			if rec.type == "door":
+				full = rec.props.duplicate(true)
+			rec.props = full
+		rec["custom"] = true
+		return rec
+	var e = visuals.entries.get(id)
+	if e == null or e.roots.is_empty():
+		return {}
+	var n: Node3D = e.roots[0]
+	var out := Doc.record("", "add", "object", rec.p, rec.r, rec.s)
+	out.mat = rec.mat
+	out["name"] = display_name(id)
+	out["scene"] = ""
+	out["child"] = ""
+	out["shape"] = ""
+	out["collision"] = "none"
+	if n.scene_file_path != "":
+		out.scene = n.scene_file_path
+		return out
+	for mi: MeshInstance3D in MatLib.meshes_of(n):
+		if mi.mesh == World.unit_box():
+			var full_scale: Vector3 = mi.scale * rec.s
+			out.s = full_scale
+			out.shape = "box"
+			out.collision = "box" if n is StaticBody3D else "none"
+			var mat := mat_name(mi.material_override)
+			if out.mat.is_empty() and mat in MatLib.WORLD_MATS + MatLib.NAMED_MATS:
+				out.mat = {"base": mat}
+			return out
+		var prop := _prop_name(mi.mesh)
+		for f in ["props", "props2", "props3", "world", "weapons", "boss_extra"]:
+			var path := "res://assets/models/%s.glb" % f
+			var test := LevelEdits.make_asset(path, prop)
+			if test:
+				test.free()
+				out.scene = path
+				out.child = prop
+				return out
+		break
+	return {}
+
+
+func copy_selection() -> void:
+	clipboard = []
+	for id in selection:
+		var r := _as_new(id)
+		if not r.is_empty():
+			clipboard.append(r)
+	status("%d kopiert." % clipboard.size() if not clipboard.is_empty() else "Diese Auswahl lässt sich nicht kopieren.")
+
+
+func _insert(list: Array, offset: Vector3, label: String) -> void:
+	var ids: Array = []
+	var news: Array = []
+	for r in list:
+		var rec: Dictionary = r.duplicate(true)
+		rec.id = doc.new_id("a_" if rec.kind == "add" else ("g_neu_" if rec.type == "bonfire" else "e_"))
+		rec.p += offset
+		rec.deleted = false
+		ids.append(rec.id)
+		news.append(rec)
+	if ids.is_empty():
+		status("Diese Auswahl lässt sich nicht kopieren.")
+		return
+	var before: Dictionary = doc.snapshot(ids)
+	for rec in news:
+		doc.recs[rec.id] = rec
+	doc.commit(label, before)
+	select(ids)
+
+
+func paste() -> void:
+	if clipboard.is_empty() or world == null:
+		return
+	var center := Vector3.ZERO
+	for r in clipboard:
+		center += r.p
+	center /= clipboard.size()
+	var m := sub_box.get_local_mouse_position()
+	var p := point_under(m if Rect2(Vector2.ZERO, sub_box.size).has_point(m) else sub_box.size * 0.5)
+	p.y += 0.0
+	var low := INF
+	for r in clipboard:
+		low = minf(low, r.p.y)
+	_insert(clipboard, Vector3(p.x - center.x, p.y - low, p.z - center.z), "Einfügen")
+
+
+func duplicate_selection() -> void:
+	var list: Array = []
+	for id in selection:
+		var r := _as_new(id)
+		if not r.is_empty():
+			list.append(r)
+	_insert(list, Vector3.ZERO, "Duplizieren")
+	if not list.is_empty():
+		start_transform("move")
+
+
+func group_selection() -> void:
+	if selection.size() < 2:
+		status("Zum Gruppieren mindestens zwei Objekte auswählen (Shift+Klick oder Rahmen ziehen).")
+		return
+	var ids := selection.duplicate()
+	change("Gruppieren", [], func():
+		for g in doc.groups:
+			g.members = g.members.filter(func(m): return not m in ids)
+		doc.groups = doc.groups.filter(func(g): return not g.members.is_empty())
+		var n := 1
+		while doc.groups.any(func(g): return g.name == "Gruppe %d" % n):
+			n += 1
+		doc.groups.append({"id": doc.new_id("g_"), "name": "Gruppe %d" % n, "members": ids, "origin": _center_of(ids)}))
+	refresh_outliner()
+	inspector.rebuild.call_deferred()
+	status("Gruppiert. Der Ursprung (für Drehen und Skalieren) lässt sich rechts einstellen.")
+
+
+func ungroup_selection() -> void:
+	var ids := selection
+	change("Gruppe lösen", [], func():
+		doc.groups = doc.groups.filter(func(g): return not g.members.any(func(m): return m in ids)))
+	refresh_outliner()
+	inspector.rebuild.call_deferred()
+
+
+func _center_of(ids: Array) -> Vector3:
+	var c := Vector3.ZERO
+	var n := 0
+	for i in ids:
+		if doc.alive(i):
+			c += doc.recs[i].p
+			n += 1
+	return c / maxi(n, 1)
+
+
+func _active_group() -> Dictionary:
+	if active == "" or selection.size() < 2:
+		return {}
+	var g: Dictionary = doc.group_of(active)
+	if g.is_empty() or selection.any(func(i): return not i in g.members):
+		return {}
+	return g
+
+
+func set_origin(how: String) -> void:
+	var g := _active_group()
+	if g.is_empty():
+		status("Dafür zuerst eine Gruppe auswählen.")
+		return
+	var p := _center_of(g.members)
+	if how == "active":
+		p = doc.recs[active].p
+	elif how == "floor":
+		var low := INF
+		for i in g.members:
+			if doc.alive(i):
+				low = minf(low, _world_box(i).position.y)
+		p.y = low
+	change("Ursprung setzen", [], func():
+		for x in doc.groups:
+			if x.id == g.id:
+				x.origin = p)
+	lines_dirty = true
+	inspector.rebuild.call_deferred()
+
+
+func start_origin_move() -> void:
+	if not _active_group().is_empty():
+		start_transform("move", "", false, "origin")
+
+
+func toggle_hitbox_edit() -> void:
+	if hitbox_edit:
+		hitbox_edit = false
+		status("Hitbox-Bearbeitung beendet.")
+		lines_dirty = true
+		return
+	if active == "" or selection.size() != 1 or doc.recs[active].kind == "ent" or not hitbox_of(active).has("size"):
+		status("Hitbox bearbeiten geht für ein einzelnes Objekt mit Box-Kollision (rechts unter „Hitbox“).")
+		return
+	hitbox_edit = true
+	prefs.put("hitboxes", true)
+	lines_dirty = true
+	status("Hitbox-Bearbeitung: %s verschiebt, %s ändert die Größe, %s beendet." % [prefs.combo_of("move"), prefs.combo_of("scale"), prefs.combo_of("edit_hitbox")])
+
+
+# {size, off} im Raum des Objekts (ohne dessen Skalierung bei eigenen Objekten)
+func hitbox_of(id: String) -> Dictionary:
+	var rec: Dictionary = doc.recs[id]
+	var e = visuals.entries.get(id)
+	if e == null or e.roots.is_empty():
+		return {}
+	var n: Node3D = e.roots[0]
+	if rec.kind == "add":
+		if rec.get("collision", "none") != "box":
+			return {} if rec.get("collision", "none") == "none" else {"mesh": true}
+		var bb := LevelEdits.local_aabb(n)
+		return {"size": LevelContent.v3(rec.hit.get("size"), bb.size), "off": LevelContent.v3(rec.hit.get("off"), bb.get_center())}
+	if not (n is StaticBody3D):
+		return {}
+	var base = doc.base.get(id)
+	for cs in n.find_children("*", "CollisionShape3D", true, false):
+		if cs.shape is BoxShape3D:
+			return {"size": LevelContent.v3(rec.hit.get("size"), cs.shape.size), "off": LevelContent.v3(rec.hit.get("off"), cs.position)}
+	return {"other": base != null}
+
+
+func material_sources(id: String) -> Dictionary:
+	var e = visuals.entries.get(id)
+	if e == null or e.roots.is_empty():
+		return {}
+	var rec: Dictionary = doc.recs[id]
+	var meshes := MatLib.meshes_of(e.roots[0])
+	if meshes.is_empty():
+		return {}
+	var mi: MeshInstance3D = meshes[0]
+	var orig: Material = mi.get_meta("orig_mat") if mi.has_meta("orig_mat") else mi.material_override
+	for s in view.swapped:
+		if s[0] == mi:
+			orig = s[1]
+	if orig == null and mi.mesh and mi.mesh.get_surface_count() > 0:
+		orig = mi.mesh.surface_get_material(0)
+	return MatLib.sources(String(rec.mat.get("base", "")), orig)
+
+
+func hide_selection() -> void:
+	if selection.is_empty():
+		return
+	for id in selection:
+		hidden_ids[id] = true
+		var e = visuals.entries.get(id)
+		if e:
+			for n in e.roots:
+				n.visible = false
+	select([])
+	refresh_outliner()
+
+
+func unhide_all() -> void:
+	for id in hidden_ids:
+		var e = visuals.entries.get(id)
+		if e and doc.alive(id):
+			for i in e.roots.size():
+				e.roots[i].visible = e.vis[i]
+	hidden_ids.clear()
+	view.apply(view.mode)
+	refresh_outliner()
+	lines_dirty = true
+
+
+func _world_box(id: String) -> AABB:
+	var rec: Dictionary = doc.recs[id]
+	var e = visuals.entries.get(id)
+	if rec.type in VOLUMES:
+		var size := LevelContent.v3(rec.props.get("size"), Vector3(2, 2, 2))
+		return Transform3D(Basis(Vector3.UP, rec.r.y), rec.p) * AABB(-size * 0.5, size)
+	if rec.type in ACTORS and e:
+		var c: Vector2 = e.roots[0].get_meta("capsule", Vector2(0.5, 1.8))
+		return AABB(rec.p - Vector3(c.x, 0, c.x), Vector3(c.x * 2.0, c.y, c.x * 2.0))
+	var out := AABB()
+	var has := false
+	if e:
+		for n in e.roots:
+			if not is_instance_valid(n):
+				continue
+			for mi: MeshInstance3D in MatLib.meshes_of(n):
+				if mi.mesh == null:
+					continue
+				var bb: AABB = mi.global_transform * mi.mesh.get_aabb()
+				out = out.merge(bb) if has else bb
+				has = true
+			if not has:
+				for cs in n.find_children("*", "CollisionShape3D", true, false):
+					if cs.shape is BoxShape3D:
+						out = cs.global_transform * AABB(-cs.shape.size * 0.5, cs.shape.size)
+						has = true
+	return out if has else AABB(rec.p - Vector3.ONE * 0.3, Vector3.ONE * 0.6)
+
+
+func focus_selection() -> void:
+	if selection.is_empty():
+		return
+	var box := _world_box(selection[0])
+	for i in range(1, selection.size()):
+		box = box.merge(_world_box(selection[i]))
+	var r := clampf(box.size.length() * 0.5, 0.8, 60.0)
+	pivot_dist = r / sin(deg_to_rad(camera.fov * 0.5)) * 1.2
+	camera.global_position = box.get_center() + camera.global_basis.z * pivot_dist
+
+
+func drop_to_floor() -> void:
+	var ids := selection.duplicate()
+	if ids.is_empty():
+		return
+	change("Auf den Boden setzen", ids, func():
+		for id in ids:
+			var box := _world_box(id)
+			var from := Vector3(box.get_center().x, box.position.y + 0.05, box.get_center().z)
+			var best := INF
+			for other in doc.recs:
+				if other in ids or not doc.alive(other) or hidden_ids.has(other):
+					continue
+				if doc.recs[other].kind == "ent" and not doc.recs[other].type in ["door"]:
+					continue
+				var t := _hit_record(other, from, Vector3.DOWN)
+				best = minf(best, t)
+			if best < INF:
+				doc.recs[id].p.y -= best - 0.05)
+
+
+func reset_transform() -> void:
+	var ids := selection.duplicate()
+	change("Zurücksetzen", ids, func():
+		for id in ids:
+			var b = doc.base.get(id)
+			doc.recs[id].r = b.r if b else Vector3.ZERO
+			doc.recs[id].s = b.s if b else Vector3.ONE)
+
+
+# ================================================================ Verschieben, Drehen, Skalieren
+
+func set_tool(t: String) -> void:
+	tool_mode = t
+	for k in tool_buttons:
+		tool_buttons[k].set_pressed_no_signal(k == t)
+
+
+func _pivot() -> Vector3:
+	if hitbox_edit and doc.alive(active):
+		var h := hitbox_of(active)
+		if h.has("off"):
+			var n: Node3D = visuals.entries[active].roots[0]
+			return n.global_transform * h.off
+	var g := _active_group()
+	if not g.is_empty():
+		return g.origin
+	if selection.size() == 1:
+		return doc.recs[active].p
+	return _center_of(selection)
+
+
+func _axes_basis() -> Basis:
+	if (prefs.v("local_axes") or hitbox_edit) and doc.alive(active):
+		return Basis.from_euler(doc.recs[active].r)
+	return Basis.IDENTITY
+
+
+# mode: move/rotate/scale; target: sel/origin/hitbox
+func start_transform(mode: String, axis := "", from_drag := false, target := "") -> void:
+	if world == null or selection.is_empty():
+		return
+	cancel_transform()
+	get_viewport().gui_release_focus()
+	sub_box.grab_focus()
+	if target == "":
+		target = "hitbox" if hitbox_edit else "sel"
+	if target == "hitbox" and mode == "rotate":
+		return
+	if mode == "rotate" and selection.size() == 1 and doc.recs[active].type in VOLUMES + ["light", "item"] and doc.recs[active].type != "teleport" and doc.recs[active].type != "event":
+		return
+	set_tool(mode)
+	var originals := {}
+	for id in selection:
+		var r: Dictionary = doc.recs[id]
+		originals[id] = {"p": r.p, "r": r.r, "s": r.s, "props": r.props.duplicate(true), "hit": r.hit.duplicate(true)}
+	xf = {"mode": mode, "axis": axis, "plane": false, "start": sub_box.get_local_mouse_position(), "pivot": _pivot(),
+		"basis": _axes_basis(), "orig": originals, "before": doc.snapshot(selection), "drag": from_drag, "num": "", "target": target,
+		"hit": hitbox_of(active) if target == "hitbox" else {}, "ctrl": false}
+	var g := _active_group()
+	if not g.is_empty():
+		xf["origin0"] = g.origin
+		xf["group"] = g.id
+	_apply_transform()
+
+
+func _plane_hit(mouse: Vector2, point: Vector3, normal: Vector3):
+	var r := _ray(mouse)
+	return Plane(normal, point).intersects_ray(r[0], r[1])
+
+
+func _axis_t(mouse: Vector2, origin: Vector3, dir: Vector3) -> float:
+	var r := _ray(mouse)
+	var ro: Vector3 = r[0]
+	var rd: Vector3 = r[1]
+	var w0 := origin - ro
+	var dd := dir.dot(rd)
+	var denom := 1.0 - dd * dd
+	if absf(denom) < 0.0001:
+		return 0.0
+	return (w0.dot(rd) * dd - w0.dot(dir)) / denom
+
+
+func _apply_transform() -> void:
+	if xf.is_empty():
+		return
+	var mouse := sub_box.get_local_mouse_position()
+	var pivot: Vector3 = xf.pivot
+	var B: Basis = xf.basis
+	var axis: String = xf.axis
+	var ai := ["x", "y", "z"].find(axis)
+	var avec := B[ai].normalized() if ai >= 0 else Vector3.ZERO
+	var snap: bool = bool(prefs.v("snap")) != bool(xf.ctrl)
+	var num = null
+	if xf.num != "" and xf.num.is_valid_float():
+		num = xf.num.to_float()
+	var info := ""
+	var delta := Vector3.ZERO
+	var rot := Basis.IDENTITY
+	var factor := Vector3.ONE
+	match xf.mode:
+		"move":
+			if num != null:
+				delta = (avec if ai >= 0 else B.x) * num
+			elif ai >= 0 and not xf.plane:
+				delta = avec * (_axis_t(mouse, pivot, avec) - _axis_t(xf.start, pivot, avec))
+			else:
+				var normal := avec if ai >= 0 else camera.global_basis.z
+				var a = _plane_hit(xf.start, pivot, normal)
+				var b = _plane_hit(mouse, pivot, normal)
+				if a != null and b != null:
+					delta = b - a
+					if delta.length() > 500.0:
+						delta = Vector3.ZERO
+			if snap and num == null:
+				var step := float(prefs.v("snap_move"))
+				delta = B * (B.inverse() * delta).snapped(Vector3.ONE * step)
+			var local := B.inverse() * delta
+			info = "Verschieben  %.3f  %.3f  %.3f m" % [local.x, local.y, local.z]
+		"rotate":
+			var ps := camera.unproject_position(pivot)
+			var ang := -((mouse - ps).angle_to((xf.start - ps))) * -1.0
+			ang = (xf.start - ps).angle_to(mouse - ps)
+			var about := camera.global_basis.z
+			if ai >= 0:
+				about = avec
+			# Bildschirmdrehung im Uhrzeigersinn ist positiv; um die Achse zur Kamera dreht man gegen den Uhrzeiger
+			ang = -ang if about.dot(camera.global_position - pivot) > 0.0 else ang
+			if num != null:
+				ang = deg_to_rad(num)
+			elif snap:
+				ang = deg_to_rad(snappedf(rad_to_deg(ang), float(prefs.v("snap_rot"))))
+			rot = Basis(about.normalized(), ang)
+			info = "Drehen  %.1f°" % rad_to_deg(ang)
+		"scale":
+			var ps := camera.unproject_position(pivot)
+			var f := mouse.distance_to(ps) / maxf(xf.start.distance_to(ps), 24.0)
+			if xf.start.distance_to(ps) < 24.0:
+				f = 1.0 + (mouse.x - xf.start.x) / 150.0
+			if num != null:
+				f = num
+			elif snap:
+				f = snappedf(f, float(prefs.v("snap_scale")))
+			f = clampf(f, 0.01, 100.0)
+			if ai < 0:
+				factor = Vector3.ONE * f
+			else:
+				factor = Vector3.ONE * (f if xf.plane else 1.0)
+				factor[ai] = 1.0 if xf.plane else f
+			info = "Skalieren  %.3f  %.3f  %.3f" % [factor.x, factor.y, factor.z]
+	var axis_text := ""
+	if axis != "":
+		axis_text = "   Achse %s" % axis.to_upper() if not xf.plane else "   Ebene ohne %s" % axis.to_upper()
+	modal_label.text = info + axis_text + ("   [%s]" % xf.num if xf.num != "" else "") + "      Klick/Enter: OK · Rechtsklick/Esc: Abbruch · X Y Z: Achse"
+
+	if xf.target == "origin":
+		for g in doc.groups:
+			if g.id == xf.group:
+				g.origin = xf.origin0 + delta
+		return
+	if xf.target == "hitbox":
+		_apply_hitbox(delta, factor)
+		return
+	for id in xf.orig:
+		var o: Dictionary = xf.orig[id]
+		var r: Dictionary = doc.recs[id]
+		match xf.mode:
+			"move":
+				r.p = o.p + delta
+			"rotate":
+				r.p = pivot + rot * (o.p - pivot)
+				var nb := rot * Basis.from_euler(o.r)
+				r.r = nb.orthonormalized().get_euler()
+			"scale":
+				var local: Vector3 = B.inverse() * (o.p - pivot)
+				r.p = pivot + B * (local * factor)
+				if r.type in FIXED_SCALE:
+					continue
+				var obj := Basis.from_euler(o.r)
+				var sf := Vector3.ONE
+				for i in 3:
+					var v := B.inverse() * obj[i]
+					sf[i] = v.x * v.x * factor.x + v.y * v.y * factor.y + v.z * v.z * factor.z
+				if r.type in ACTORS:
+					var u: float = factor[ai] if ai >= 0 and not xf.plane else factor[factor.max_axis_index()]
+					sf = Vector3.ONE * u
+				r.s = o.s * sf
+		visuals.sync(doc, id)
+	if xf.has("group"):
+		for g in doc.groups:
+			if g.id == xf.group:
+				g.origin = xf.origin0 + delta if xf.mode == "move" else xf.origin0
+	lines_dirty = true
+	inspector.update_transform()
+
+
+func _apply_hitbox(delta: Vector3, factor: Vector3) -> void:
+	var id := active
+	var r: Dictionary = doc.recs[id]
+	var h: Dictionary = xf.hit
+	var n: Node3D = visuals.entries[id].roots[0]
+	if xf.mode == "move":
+		r.hit["off"] = LevelContent.arr(h.off + n.global_transform.basis.inverse() * delta)
+		r.hit["size"] = LevelContent.arr(h.size)
+	else:
+		r.hit["size"] = LevelContent.arr((h.size * factor).max(Vector3.ONE * 0.02))
+		r.hit["off"] = LevelContent.arr(h.off)
+	lines_dirty = true
+
+
+func confirm_transform() -> void:
+	if xf.is_empty():
+		return
+	var names := {"move": "Verschieben", "rotate": "Drehen", "scale": "Skalieren"}
+	# Größe von Spielobjekten in ihre Eigenschaften übernehmen
+	for id in xf.orig:
+		var r: Dictionary = doc.recs[id]
+		if r.kind != "ent" or r.s.is_equal_approx(Vector3.ONE):
+			continue
+		var s: Vector3 = r.s.abs()
+		match r.type:
+			"enemy", "boss":
+				r.props["size"] = snappedf(float(r.props.get("size", 1.0)) * s.x, 0.01)
+			"npc":
+				r.props["scale"] = snappedf(float(r.props.get("scale", 1.0)) * s.x, 0.01)
+			"teleport", "event":
+				r.props["size"] = LevelContent.arr(LevelContent.v3(r.props.get("size"), Vector3(2, 2, 2)) * s)
+			"door":
+				r.props["width"] = snappedf(float(r.props.get("width", 4.0)) * s.x, 0.01)
+				r.props["height"] = snappedf(float(r.props.get("height", 4.0)) * s.y, 0.01)
+		r.s = Vector3.ONE
+	var before: Dictionary = xf.before
+	var label: String = names[xf.mode]
+	xf = {}
+	modal_label.text = ""
+	doc.commit(label, before)
+	inspector.rebuild.call_deferred()
+
+
+func cancel_transform() -> void:
+	if xf.is_empty():
+		return
+	var before: Dictionary = xf.before
+	xf = {}
+	modal_label.text = ""
+	doc._restore(before)
+	for id in before.recs:
+		visuals.sync(doc, id)
+	lines_dirty = true
+	inspector.update_transform()
+
+
+func _transform_key(e: InputEventKey) -> bool:
+	var code := e.keycode
+	if code in [KEY_X, KEY_Y, KEY_Z]:
+		var a: String = {KEY_X: "x", KEY_Y: "y", KEY_Z: "z"}[code]
+		if xf.axis == a and xf.plane == e.shift_pressed:
+			xf.axis = ""
+			xf.plane = false
+		else:
+			xf.axis = a
+			xf.plane = e.shift_pressed
+	elif code == KEY_ESCAPE:
+		cancel_transform()
+		return true
+	elif code in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
+		confirm_transform()
+		return true
+	elif code == KEY_BACKSPACE:
+		xf.num = xf.num.left(-1)
+	elif code == KEY_CTRL or code == KEY_META:
+		xf.ctrl = e.pressed
+	else:
+		var ch := char(e.unicode) if e.unicode > 0 else ""
+		if ch != "" and ch in "0123456789.,-":
+			xf.num = xf.num + ("." if ch == "," else ch)
+		else:
+			var a: String = prefs.action_of(e)
+			if a in ["move", "rotate", "scale"]:
+				var drag: bool = xf.drag
+				cancel_transform()
+				start_transform(a, "", drag)
+				return true
+	_apply_transform()
+	return true
+
+
+# ================================================================ Kamera
+
+func _setup_camera_from_spawn() -> void:
 	var pos := Vector3(0, 4, 10)
 	var yaw := 0.0
 	if world.spawns.size() > 0:
 		var sp = world.spawns.values()[0]
-		if sp is Array and sp.size() >= 2:
-			pos = sp[0]
-			yaw = sp[1]
+		pos = sp[0]
+		yaw = sp[1] + PI
 	cam_yaw = yaw
-	cam_pitch = -0.22
-	var fwd = Vector3(-sin(cam_yaw), 0, -cos(cam_yaw))
-	camera.global_position = pos - fwd * 7.0 + Vector3(0, 4.0, 0)
+	cam_pitch = -0.6
 	camera.rotation = Vector3(cam_pitch, cam_yaw, 0)
-	cam_speed = 12.0
+	# Schräg von oben auf den Startpunkt, aber nicht durch eine Wand oder Decke hindurch
+	var target := pos + Vector3(0, 1.0, 0)
+	var back := camera.global_basis.z
+	var dist := 14.0
+	for id in doc.recs:
+		if doc.alive(id) and not doc.recs[id].type in VOLUMES and doc.recs[id].kind != "ent":
+			var t := _hit_record(id, target, back)
+			if t > 0.3 and t < dist + 0.5:
+				dist = maxf(t - 0.5, 3.0)
+	pivot_dist = dist
+	camera.global_position = target + back * dist
 
 
-# ================================================================ Einheiten & Auswahl
-
-func _local_aabb(unit: Node3D) -> Variant:
-	var has := false
-	var out := AABB()
-	if unit is MeshInstance3D and unit.mesh != null:
-		out = unit.mesh.get_aabb()
-		has = true
-	for mi in unit.find_children("*", "MeshInstance3D", true, false):
-		if not (mi is MeshInstance3D) or mi.mesh == null:
-			continue
-		var xf := Transform3D.IDENTITY
-		var p: Node = mi
-		while p != unit and p != null:
-			if p is Node3D:
-				xf = p.transform * xf
-			p = p.get_parent()
-		var bb: AABB = xf * mi.mesh.get_aabb()
-		if not has:
-			out = bb
-			has = true
-		else:
-			out = out.merge(bb)
-	if not has:
-		return null
-	return out
+func _orbit(rel: Vector2) -> void:
+	var pivot := camera.global_position - camera.global_basis.z * pivot_dist
+	_look(rel)
+	camera.global_position = pivot + camera.global_basis.z * pivot_dist
 
 
-func _build_units():
-	units.clear()
-	unit_aabb.clear()
+func _look(rel: Vector2) -> void:
+	var k := 0.0055 * float(prefs.v("look_sens"))
+	cam_yaw -= rel.x * k
+	cam_pitch = clampf(cam_pitch - rel.y * k * (-1.0 if prefs.v("invert_y") else 1.0), -1.55, 1.55)
+	camera.rotation = Vector3(cam_pitch, cam_yaw, 0)
+
+
+func _pan(rel: Vector2) -> void:
+	var k := pivot_dist * 0.0016
+	camera.global_position += camera.global_basis.x * (-rel.x * k) + camera.global_basis.y * (rel.y * k)
+
+
+func _zoom(f: float) -> void:
+	var pivot := camera.global_position - camera.global_basis.z * pivot_dist
+	pivot_dist = clampf(pivot_dist * f, 0.4, 500.0)
+	camera.global_position = pivot + camera.global_basis.z * pivot_dist
+
+
+func look_from(where: String) -> void:
+	var pivot := camera.global_position - camera.global_basis.z * pivot_dist
+	if not selection.is_empty():
+		pivot = _pivot()
+	match where:
+		"top":
+			cam_yaw = 0.0
+			cam_pitch = -1.55
+		"front":
+			cam_yaw = 0.0
+			cam_pitch = 0.0
+		"side":
+			cam_yaw = PI / 2.0
+			cam_pitch = 0.0
+	camera.rotation = Vector3(cam_pitch, cam_yaw, 0)
+	camera.global_position = pivot + camera.global_basis.z * pivot_dist
+
+
+func camera_shot() -> Array:
+	var p := camera.global_position
+	return [LevelContent.arr(p), LevelContent.arr(p - camera.global_basis.z * 8.0)]
+
+
+func fly_to(from, to) -> void:
+	var p := LevelContent.v3(from)
+	var l := LevelContent.v3(to)
+	if p.distance_to(l) < 0.1:
+		return
+	camera.look_at_from_position(p, l)
+	cam_yaw = camera.rotation.y
+	cam_pitch = camera.rotation.x
+	pivot_dist = p.distance_to(l)
+
+
+# ================================================================ Ansicht und Einstellungen
+
+func set_view(m: int) -> void:
+	prefs.put("view_mode", m)
+	for i in mode_buttons.size():
+		mode_buttons[i].set_pressed_no_signal(i == m - 1)
+	if world != null:
+		view.apply(m)
+		_apply_labels()
+
+
+func toggle_pref(k: String) -> void:
+	prefs.put(k, not bool(prefs.v(k)))
+	apply_prefs()
+	var names := {"grid": "Raster", "hitboxes": "Hitboxen", "labels": "Namen", "triggers": "Event-/Teleport-Boxen", "snap": "Einrasten", "local_axes": "Lokale Achsen", "show_outliner": "Outliner", "show_inspector": "Inspektor"}
+	status("%s: %s" % [names.get(k, k), "an" if prefs.v(k) else "aus"])
+
+
+func apply_prefs() -> void:
+	_apply_scale()
+	camera.fov = float(prefs.v("fov"))
+	camera.far = float(prefs.v("far"))
+	outliner_box.get_parent().visible = bool(prefs.v("show_outliner"))
+	inspector.get_parent().visible = bool(prefs.v("show_inspector"))
+	dock.visible = bool(prefs.v("show_outliner")) or bool(prefs.v("show_inspector"))
+	for i in mode_buttons.size():
+		mode_buttons[i].set_pressed_no_signal(i == int(prefs.v("view_mode")) - 1)
+	set_tool(tool_mode)
+	grid_center = Vector3.INF
+	lines_dirty = true
+	_apply_labels()
+
+
+func _apply_labels() -> void:
+	if world == null or visuals.root == null:
+		return
+	for t in visuals.root.find_children("*", "Label3D", true, false):
+		t.visible = bool(prefs.v("labels"))
+	for id in doc.recs:
+		if doc.recs[id].type in VOLUMES and doc.alive(id) and visuals.entries.has(id):
+			visuals.entries[id].roots[0].visible = bool(prefs.v("triggers")) and not hidden_ids.has(id)
+
+
+func refresh_lines() -> void:
+	lines_dirty = true
+
+
+func _rebuild_lines() -> void:
+	lines_dirty = false
 	if world == null:
 		return
-	for grp in ["nav", "deco"]:
-		var root = world.get_node_or_null(grp)
-		if root == null:
-			continue
-		for c in root.get_children():
-			if not (c is Node3D) or not c.visible:
+	var segs: Array = []
+	if prefs.v("hitboxes"):
+		var owner_of := {}
+		for id in visuals.entries:
+			for n in visuals.entries[id].roots:
+				owner_of[n] = id
+		for cs in world.find_children("*", "CollisionShape3D", true, false):
+			var p: Node = cs
+			while p != null and p != world and not owner_of.has(p):
+				p = p.get_parent()
+			var id: String = owner_of.get(p, "")
+			if id != "" and (not doc.alive(id) or hidden_ids.has(id) or doc.recs[id].hit.get("none", false) or not doc.recs[id].hit.is_empty()):
 				continue
-			var aabb = _local_aabb(c)
-			if aabb == null:
+			var col := Color(0.3, 1.0, 0.45, 0.55)
+			if id in selection:
+				col = Color(1.0, 0.95, 0.3, 0.95)
+			view.shape_lines(segs, cs, col)
+		for id in doc.recs:
+			if not doc.alive(id) or hidden_ids.has(id):
 				continue
-			units.append({"node": c, "aabb": aabb})
-			unit_aabb[c] = aabb
+			var rec: Dictionary = doc.recs[id]
+			var col := Color(1.0, 0.95, 0.3, 1.0) if id in selection else Color(0.3, 1.0, 0.45, 0.6)
+			if rec.type in ACTORS and visuals.entries.has(id):
+				var c: Vector2 = visuals.entries[id].roots[0].get_meta("capsule", Vector2(0.42, 1.8))
+				view.cylinder_lines(segs, Transform3D(Basis.IDENTITY, rec.p + Vector3(0, c.y * 0.5, 0)), c.x, c.y, Color(1.0, 0.35, 0.3, 0.8))
+			elif rec.kind == "add" or (rec.kind == "obj" and not rec.hit.is_empty() and not rec.hit.get("none", false)):
+				var h := hitbox_of(id)
+				if h.has("size") and visuals.entries.has(id):
+					var n: Node3D = visuals.entries[id].roots[0]
+					view.box_lines(segs, n.global_transform * Transform3D(Basis.IDENTITY, h.off), h.size, col)
+				elif h.has("mesh"):
+					var box := _world_box(id)
+					view.box_lines(segs, Transform3D(Basis.IDENTITY, box.get_center()), box.size, col)
+	view.set_lines(segs)
+	_rebuild_selection_lines()
 
 
-func _unit_global_aabb(node: Node3D) -> AABB:
-	var a: AABB = unit_aabb.get(node, AABB())
-	return node.global_transform * a
-
-
-func _pick_unit(ray_o: Vector3, ray_d: Vector3, max_d: float = 1800.0) -> Dictionary:
-	var best = {}
-	var best_d = max_d
-	for u in units:
-		var n: Node3D = u.node
-		if not is_instance_valid(n) or not n.is_inside_tree() or not n.is_visible_in_tree():
+func _rebuild_selection_lines() -> void:
+	var segs: Array = []
+	for i in mini(selection.size(), 150):
+		var id: String = selection[i]
+		if not doc.alive(id):
 			continue
-		var ga: AABB = n.global_transform * u.aabb
-		var hit = ga.intersects_segment(ray_o, ray_o + ray_d * best_d)
-		if hit != null:
-			var d = ray_o.distance_to(hit)
-			if d < best_d:
-				best_d = d
-				best = {"node": n, "pos": hit, "dist": d}
-	return best
-
-
-func _select(node: Node3D):
-	selected = node
-	if node == null or not is_instance_valid(node) or not unit_aabb.has(node):
-		_clear_selection()
+		var rec: Dictionary = doc.recs[id]
+		var col := Color(1.0, 0.62, 0.1) if id == active else Color(0.95, 0.42, 0.1, 0.8)
+		if rec.type in VOLUMES:
+			view.box_lines(segs, Transform3D(Basis(Vector3.UP, rec.r.y), rec.p), LevelContent.v3(rec.props.get("size"), Vector3(2, 2, 2)), col)
+		else:
+			var box := _world_box(id).grow(0.02)
+			view.box_lines(segs, Transform3D(Basis.IDENTITY, box.get_center()), box.size, col)
+		if rec.type == "boss":
+			var c: Vector3 = rec.p
+			var r := float(rec.props.get("radius", 0.0))
+			if r > 0.0:
+				view.cylinder_lines(segs, Transform3D(Basis.IDENTITY, c + Vector3(0, 1, 0)), r, 2.0, Color(1.0, 0.3, 0.3, 0.6))
+		if rec.type == "teleport" and rec.props.has("pos") and rec.props.get("area", "") == "":
+			var to := LevelContent.v3(rec.props.pos)
+			segs.append([rec.p, to, Color(0.2, 0.9, 1.0)])
+			view.cylinder_lines(segs, Transform3D(Basis.IDENTITY, to + Vector3(0, 0.9, 0)), 0.4, 1.8, Color(0.2, 0.9, 1.0))
+	for id in doc.recs:
+		if prefs.v("triggers") and doc.alive(id) and doc.recs[id].type in VOLUMES and not id in selection and not hidden_ids.has(id):
+			var rec: Dictionary = doc.recs[id]
+			view.box_lines(segs, Transform3D(Basis(Vector3.UP, rec.r.y), rec.p), LevelContent.v3(rec.props.get("size"), Vector3(2, 2, 2)), Color(0.2, 0.9, 1.0, 0.6) if rec.type == "teleport" else Color(1.0, 0.62, 0.15, 0.6))
+	var g := _active_group()
+	if not g.is_empty():
+		var o: Vector3 = g.origin
+		for a in [Vector3.RIGHT, Vector3.UP, Vector3.BACK]:
+			segs.append([o - a * 0.35, o + a * 0.35, Color.WHITE])
+	if segs.is_empty():
+		sel_lines.mesh = null
 		return
-	scale_base = node.scale
-	right_panel.visible = true
-	gizmo.visible = true
-	box_outline.visible = true
-	_refresh_selection_panel()
-
-
-func _clear_selection():
-	selected = null
-	hover_axis = ""
-	drag_axis = ""
-	if gizmo != null:
-		gizmo.visible = false
-	if box_outline != null:
-		box_outline.visible = false
-	if right_panel != null:
-		right_panel.visible = false
-
-
-func _refresh_selection_panel():
-	if selected == null or not is_instance_valid(selected):
-		return
-	sel_name.text = String(selected.name)
-	var p = selected.global_position
-	sel_pos.text = "Position: %.2f / %.2f / %.2f" % [p.x, p.y, p.z]
-	var f = 1.0
-	if absf(scale_base.x) > 0.0001:
-		f = selected.scale.x / scale_base.x
-	sel_scale.text = "Größe: %d %%  (Faktor %.2f)" % [roundi(f * 100.0), selected.scale.x]
-
-
-func _scale_by(f: float):
-	if selected == null or not is_instance_valid(selected):
-		return
-	var s = selected.scale * f
-	s = Vector3(clampf(s.x, 0.02, 60.0), clampf(s.y, 0.02, 60.0), clampf(s.z, 0.02, 60.0))
-	selected.scale = s
-	dirty = true
-	_refresh_selection_panel()
-
-
-func _scale_reset():
-	if selected == null or not is_instance_valid(selected):
-		return
-	selected.scale = scale_base
-	dirty = true
-	_refresh_selection_panel()
-
-
-# ================================================================ Gizmo & Umriss
-
-func _axis_dir(a: String) -> Vector3:
-	if a == "x":
-		return Vector3.RIGHT
-	if a == "y":
-		return Vector3.UP
-	return Vector3.BACK  # +Z
-
-
-func _update_gizmo():
-	if selected == null or not is_instance_valid(selected) or not unit_aabb.has(selected):
-		gizmo.visible = false
-		box_outline.visible = false
-		return
-	var ga = _unit_global_aabb(selected)
-	sel_center = ga.get_center()
-	gizmo.global_position = sel_center
-	var dist = camera.global_position.distance_to(sel_center)
-	var length = clampf(dist * 0.13, 0.6, 30.0)
-	gizmo.scale = Vector3.ONE * length
-	for key in gizmo_mats:
-		var c: Color = AXIS_COLORS[key]
-		if drag_axis == key or (drag_axis == "" and hover_axis == key):
-			c = c.lerp(Color.WHITE, 0.6)
-		gizmo_mats[key].albedo_color = c
-	_rebuild_outline(ga)
-
-
-func _rebuild_outline(ga: AABB):
-	var b = ga.grow(0.05)
-	var x0 = b.position.x
-	var y0 = b.position.y
-	var z0 = b.position.z
-	var x1 = b.end.x
-	var y1 = b.end.y
-	var z1 = b.end.z
-	var pts = [
-		Vector3(x0, y0, z0), Vector3(x1, y0, z0),
-		Vector3(x1, y0, z0), Vector3(x1, y0, z1),
-		Vector3(x1, y0, z1), Vector3(x0, y0, z1),
-		Vector3(x0, y0, z1), Vector3(x0, y0, z0),
-		Vector3(x0, y1, z0), Vector3(x1, y1, z0),
-		Vector3(x1, y1, z0), Vector3(x1, y1, z1),
-		Vector3(x1, y1, z1), Vector3(x0, y1, z1),
-		Vector3(x0, y1, z1), Vector3(x0, y1, z0),
-		Vector3(x0, y0, z0), Vector3(x0, y1, z0),
-		Vector3(x1, y0, z0), Vector3(x1, y1, z0),
-		Vector3(x1, y0, z1), Vector3(x1, y1, z1),
-		Vector3(x0, y0, z1), Vector3(x0, y1, z1),
-	]
-	var im = ImmediateMesh.new()
-	im.surface_begin(Mesh.PRIMITIVE_LINES, outline_mat)
-	for p in pts:
-		im.surface_add_vertex(p)
+	var im := ImmediateMesh.new()
+	im.surface_begin(Mesh.PRIMITIVE_LINES, sel_mat)
+	for s in segs:
+		im.surface_set_color(s[2])
+		im.surface_add_vertex(s[0])
+		im.surface_set_color(s[2])
+		im.surface_add_vertex(s[1])
 	im.surface_end()
-	box_outline.mesh = im
-	box_outline.visible = true
-
-
-func _dist_point_segment_2d(p: Vector2, a: Vector2, b: Vector2) -> float:
-	var ab = b - a
-	var l2 = ab.length_squared()
-	if l2 < 0.0001:
-		return p.distance_to(a)
-	var t = clampf((p - a).dot(ab) / l2, 0.0, 1.0)
-	return p.distance_to(a + ab * t)
-
-
-func _axis_at(screen_pos: Vector2) -> String:
-	if selected == null or not is_instance_valid(selected) or not gizmo.visible:
-		return ""
-	var origin = gizmo.global_position
-	var length = gizmo.scale.x
-	var best = ""
-	var best_d = 16.0
-	for key in ["x", "y", "z"]:
-		var tip = origin + _axis_dir(key) * length
-		if camera.is_position_behind(origin) or camera.is_position_behind(tip):
-			continue
-		var a = camera.unproject_position(origin)
-		var b = camera.unproject_position(tip)
-		var d = _dist_point_segment_2d(screen_pos, a, b)
-		if d < best_d:
-			best_d = d
-			best = key
-	return best
-
-
-func _closest_t_on_axis(origin: Vector3, dir: Vector3, ray_o: Vector3, ray_d: Vector3) -> float:
-	var w0 = origin - ray_o
-	var dd = dir.dot(ray_d)
-	var denom = 1.0 - dd * dd
-	if absf(denom) < 0.0001:
-		return 0.0
-	return ((w0.dot(ray_d)) * dd - w0.dot(dir)) / denom
-
-
-func _start_drag(axis: String, screen_pos: Vector2):
-	drag_axis = axis
-	drag_dir = _axis_dir(axis)
-	drag_origin = sel_center
-	drag_start = selected.global_position
-	var ro = camera.project_ray_origin(screen_pos)
-	var rd = camera.project_ray_normal(screen_pos)
-	drag_t0 = _closest_t_on_axis(drag_origin, drag_dir, ro, rd)
-	drag_valid = true
-
-
-func _drag_to(screen_pos: Vector2):
-	if not drag_valid or selected == null or not is_instance_valid(selected):
-		return
-	var ro = camera.project_ray_origin(screen_pos)
-	var rd = camera.project_ray_normal(screen_pos)
-	var t = _closest_t_on_axis(drag_origin, drag_dir, ro, rd)
-	var delta = t - drag_t0
-	selected.global_position = drag_start + drag_dir * delta
-	dirty = true
-	_refresh_selection_panel()
-
-
-# ================================================================ Asset-Browser
-
-func _scan_models(dir_path: String, out: Array):
-	var d = DirAccess.open(dir_path)
-	if d == null:
-		return
-	d.list_dir_begin()
-	var fn = d.get_next()
-	while fn != "":
-		if fn.begins_with("."):
-			fn = d.get_next()
-			continue
-		var full = dir_path.path_join(fn)
-		if d.current_is_dir():
-			_scan_models(full, out)
-		else:
-			if fn.get_extension().to_lower() in MODEL_EXTS:
-				out.append(full)
-		fn = d.get_next()
-	d.list_dir_end()
-
-
-func _refresh_catalog():
-	asset_entries.clear()
-	var files: Array = []
-	_scan_models(ASSET_ROOT, files)
-	files.sort()
-	var kit_set = {}
-	for k in KIT_FILES:
-		if ResourceLoader.exists(k):
-			kit_set[k] = true
-	for path in files:
-		var rel = String(path).trim_prefix(ASSET_ROOT + "/")
-		var dir = rel.get_base_dir()
-		var base = rel.get_file().get_basename()
-		var category = "assets" if dir == "." or dir == "" else dir
-		if kit_set.has(path):
-			var ps = load(path) as PackedScene
-			if ps != null:
-				var src = ps.instantiate()
-				var added = false
-				for c in src.get_children():
-					if c is Node3D:
-						var cname = String(c.name)
-						var fname = KIT_ALIASES.get(cname, cname)
-						if String(fname) == "":
-							continue
-						asset_entries.append({"kind": "child", "path": path, "child": cname, "name": fname, "category": "Requisiten", "base": base})
-						added = true
-				src.free()
-				if added:
-					continue
-		asset_entries.append({"kind": "scene", "path": path, "name": base, "category": category, "base": base})
-	asset_categories.clear()
-	for e in asset_entries:
-		if not asset_categories.has(e.category):
-			asset_categories.append(e.category)
-	asset_categories.sort()
-	asset_cat.clear()
-	asset_cat.add_item("Alle Kategorien")
-	for c in asset_categories:
-		asset_cat.add_item(c)
-	asset_cat.select(0)
-	_apply_asset_filter()
-
-
-func _apply_asset_filter():
-	if asset_list == null:
-		return
-	var q = asset_search.text.strip_edges().to_lower()
-	var cat = ""
-	if asset_cat.selected > 0 and asset_cat.selected - 1 < asset_categories.size():
-		cat = asset_categories[asset_cat.selected - 1]
-	asset_list.clear()
-	asset_filtered.clear()
-	for e in asset_entries:
-		if cat != "" and e.category != cat:
-			continue
-		if q != "":
-			var hay = (String(e.name) + " " + String(e.category) + " " + String(e.path) + " " + String(e.base)).to_lower()
-			if not hay.contains(q):
-				continue
-		asset_filtered.append(e)
-		var idx = asset_list.add_item("%s   ·   %s" % [e.name, e.category])
-		asset_list.set_item_metadata(idx, e)
-		asset_list.set_item_tooltip(idx, String(e.path) + ("  →  " + String(e.child) if e.kind == "child" else ""))
-	asset_count.text = "%d von %d Assets" % [asset_filtered.size(), asset_entries.size()]
-
-
-func _place_selected_asset():
-	if world == null:
-		return
-	var sel = asset_list.get_selected_items()
-	if sel.is_empty():
-		top_status.text = "Bitte zuerst ein Asset in der Liste auswählen."
-		return
-	var e: Dictionary = asset_filtered[sel[0]]
-	var scene_path = String(e.path)
-	var child = String(e.child) if e.kind == "child" else ""
-	var node = LevelEdits.make_asset(scene_path, child)
-	if node == null:
-		top_status.text = "Asset konnte nicht geladen werden: %s" % scene_path
-		return
-	node.set_meta("edit_added", {"scene": scene_path, "child": child})
-	node.name = String(e.name)
-	var deco = world.get_node_or_null("deco")
-	if deco == null:
-		node.free()
-		return
-	deco.add_child(node)
-	var ro = camera.global_position
-	var rd = -camera.global_basis.z
-	var pick = _pick_unit(ro, rd, 80.0)
-	var spot = ro + rd * 12.0
-	if not pick.is_empty():
-		spot = pick.pos
-	node.global_position = spot
-	_build_units()
-	_select(node)
-	dirty = true
-	top_status.text = "%s gesetzt. Mit den Pfeilen verschieben, Größe rechts ändern." % e.name
-
-
-# ================================================================ Speichern / Wechseln
-
-func _save() -> bool:
-	if world == null or area == "":
-		return false
-	var ok = LevelEdits.save_edits_from_world(area, world)
-	if not ok:
-		top_status.text = "Speichern fehlgeschlagen (siehe Ausgabe)."
-		return false
-	dirty = false
-	var d = LevelEdits.load_edits(area)
-	top_status.text = "Gespeichert: %d verschoben, %d gelöscht, %d neu." % [
-		(d.get("moved", {}) as Dictionary).size(),
-		(d.get("removed", []) as Array).size(),
-		(d.get("added", []) as Array).size(),
-	]
-	return true
-
-
-func _on_switch_pressed():
-	if world == null:
-		_show_menu()
-		return
-	if dirty:
-		confirm_switch.popup_centered(Vector2i(460, 160))
-		return
-	_back_to_menu()
-
-
-func _on_switch_confirmed():
-	_save()
-	_back_to_menu()
-
-
-func _back_to_menu():
-	_close_world()
-	_show_menu()
-
-
-func _on_game_pressed():
-	if world != null and dirty:
-		confirm_game.popup_centered(Vector2i(460, 160))
-		return
-	_return_to_game()
-
-
-func _on_game_confirmed():
-	if _save():
-		_return_to_game()
-
-
-func _return_to_game():
-	_close_world()
-	get_tree().paused = false
-	get_tree().change_scene_to_file("res://main.tscn")
+	sel_lines.mesh = im
 
 
 # ================================================================ Eingabe
 
-func _unhandled_key_input(event: InputEvent):
-	if not (event is InputEventKey):
+func _on_view_input(e: InputEvent) -> void:
+	if world == null:
 		return
-	var k: InputEventKey = event
-	if k.pressed and not k.echo and k.ctrl_pressed and k.keycode == KEY_S:
-		_save()
+	if e is InputEventMouseButton:
+		var mb := e as InputEventMouseButton
+		if mb.pressed:
+			sub_box.grab_focus()
+		match mb.button_index:
+			MOUSE_BUTTON_LEFT:
+				_left(mb)
+			MOUSE_BUTTON_RIGHT:
+				if mb.pressed:
+					if not xf.is_empty():
+						cancel_transform()
+						return
+					right_press = mb.position
+					flying = true
+					Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+					held.clear()
+				elif flying:
+					flying = false
+					held.clear()
+					Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+					Input.warp_mouse(sub_box.global_position + right_press)
+					if press_time_short(mb) and camera.global_position == fly_start:
+						_pick_list(right_press)
+				if mb.pressed:
+					fly_start = camera.global_position
+					fly_rot = camera.rotation
+					right_time = Time.get_ticks_msec()
+			MOUSE_BUTTON_MIDDLE:
+				orbiting = mb.pressed and not mb.shift_pressed
+				panning = mb.pressed and mb.shift_pressed
+			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
+				if not mb.pressed:
+					return
+				var up := mb.button_index == MOUSE_BUTTON_WHEEL_UP
+				if flying:
+					prefs.put("fly_speed", clampf(float(prefs.v("fly_speed")) * (1.2 if up else 1.0 / 1.2), 1.0, 100.0))
+					status("Flugtempo %.0f m/s" % prefs.v("fly_speed"))
+				else:
+					_zoom(0.88 if up else 1.0 / 0.88)
+	elif e is InputEventMouseMotion:
+		var mm := e as InputEventMouseMotion
+		if flying:
+			_look(mm.relative)
+		elif orbiting:
+			_orbit(mm.relative)
+		elif panning:
+			_pan(mm.relative)
+		elif not xf.is_empty():
+			xf.ctrl = mm.ctrl_pressed or mm.meta_pressed
+			_apply_transform()
+		elif box_from != null:
+			overlay.queue_redraw()
+	elif e is InputEventPanGesture:
+		if e.shift_pressed:
+			_pan(-e.delta * 12.0)
+		elif e.ctrl_pressed or e.meta_pressed:
+			_zoom(1.0 + e.delta.y * 0.04)
+		else:
+			_orbit(-e.delta * 6.0)
+	elif e is InputEventMagnifyGesture:
+		_zoom(1.0 / e.factor)
+
+
+var fly_start := Vector3.ZERO
+var fly_rot := Vector3.ZERO
+var right_time := 0
+
+
+func press_time_short(_mb) -> bool:
+	return Time.get_ticks_msec() - right_time < 280 and camera.rotation.distance_to(fly_rot) < 0.02
+
+
+func _left(mb: InputEventMouseButton) -> void:
+	var mouse := mb.position
+	if mb.pressed:
+		if not xf.is_empty():
+			var h: String = gizmo.handle_at(camera, mouse)
+			if h != "" and h != "xyz" and not xf.drag and xf.axis == "":
+				# Achse anklicken, dann mit der Maus bewegen
+				xf.axis = h
+				xf.start = mouse
+				_apply_transform()
+			else:
+				confirm_transform()
+			return
+		if mb.alt_pressed and hits_at(mouse).is_empty():
+			orbiting = true
+			return
+		var handle: String = gizmo.handle_at(camera, mouse)
+		if handle != "":
+			press_pos = mouse
+			start_transform(gizmo.mode, "" if handle == "xyz" else handle, true)
+			return
+		press_pos = mouse
+		box_from = mouse
+	else:
+		orbiting = false
+		if not xf.is_empty() and xf.drag:
+			# Nur angeklickt, nicht gezogen: als normaler Klick werten (nächstes Objekt darunter)
+			if mouse.distance_to(press_pos) < 4.0:
+				cancel_transform()
+				_click(mouse, mb.shift_pressed, mb.alt_pressed)
+			else:
+				confirm_transform()
+			return
+		if box_from == null:
+			return
+		var from: Vector2 = box_from
+		box_from = null
+		overlay.queue_redraw()
+		if from.distance_to(mouse) < 6.0:
+			_click(mouse, mb.shift_pressed, mb.alt_pressed)
+		else:
+			_box_select(Rect2(from, mouse - from).abs(), mb.shift_pressed)
+
+
+func _box_select(rect: Rect2, add_to: bool) -> void:
+	var ids: Array = selection.duplicate() if add_to else []
+	for id in doc.recs:
+		var rec: Dictionary = doc.recs[id]
+		if not doc.alive(id) or hidden_ids.has(id) or rec.type == "collider":
+			continue
+		var c := _world_box(id).get_center()
+		if camera.is_position_behind(c) or camera.global_position.distance_to(c) > 120.0:
+			continue
+		if rect.has_point(camera.unproject_position(c)):
+			for i in _with_group(id, false):
+				if not ids.has(i):
+					ids.append(i)
+	select(ids)
+	status("%d ausgewählt." % selection.size())
+
+
+func _draw_overlay() -> void:
+	if box_from != null:
+		var r := Rect2(box_from, overlay.get_local_mouse_position() - box_from).abs()
+		if r.size.length() > 6.0:
+			overlay.draw_rect(r, Color(0.3, 0.55, 1.0, 0.12), true)
+			overlay.draw_rect(r, Color(0.45, 0.7, 1.0, 0.9), false, 1.0)
+
+
+func _typing() -> bool:
+	var f := get_viewport().gui_get_focus_owner()
+	return f is LineEdit or f is TextEdit
+
+
+func _input(e: InputEvent) -> void:
+	if not (e is InputEventKey) or world == null or dialogs.open():
+		return
+	var key := e as InputEventKey
+	if flying:
+		var code := key.physical_keycode if key.physical_keycode != 0 else key.keycode
+		if code in [KEY_W, KEY_A, KEY_S, KEY_D, KEY_Q, KEY_E, KEY_SHIFT]:
+			held[code] = key.pressed
+			get_viewport().set_input_as_handled()
+		return
+	if not xf.is_empty():
+		if key.pressed or key.keycode in [KEY_CTRL, KEY_META]:
+			_transform_key(key)
 		get_viewport().set_input_as_handled()
 		return
-	var code: int = k.physical_keycode if k.physical_keycode != 0 else k.keycode
-	if code in [KEY_W, KEY_A, KEY_S, KEY_D, KEY_Q, KEY_E]:
-		held_keys[code] = k.pressed
+	if not key.pressed or key.echo and not (key.keycode in [KEY_Z, KEY_Y]):
 		return
-	if k.keycode == KEY_SHIFT or k.physical_keycode == KEY_SHIFT:
-		held_keys[KEY_SHIFT] = k.pressed
-
-
-func _unhandled_input(event: InputEvent):
-	if world == null or loading:
-		return
-	if event is InputEventMouseButton:
-		var mb: InputEventMouseButton = event
-		if mb.button_index == MOUSE_BUTTON_RIGHT:
-			cam_looking = mb.pressed
-			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if cam_looking else Input.MOUSE_MODE_VISIBLE
-			if not cam_looking:
-				hover_axis = _axis_at(get_viewport().get_mouse_position())
-			return
-		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
-			cam_speed = clampf(cam_speed * 1.18, 1.0, 90.0)
-			return
-		if mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
-			cam_speed = clampf(cam_speed / 1.18, 1.0, 90.0)
-			return
-		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
-			if cam_looking:
-				return
-			get_viewport().gui_release_focus()
-			var axis = _axis_at(mb.position)
-			if axis != "" and selected != null:
-				_start_drag(axis, mb.position)
-				get_viewport().set_input_as_handled()
-				return
-			var ro = camera.project_ray_origin(mb.position)
-			var rd = camera.project_ray_normal(mb.position)
-			var pick = _pick_unit(ro, rd)
-			if pick.is_empty():
-				_clear_selection()
-			else:
-				_select(pick.node)
+	var action: String = prefs.action_of(key)
+	if _typing():
+		if action == "save":
+			save()
 			get_viewport().set_input_as_handled()
-		elif mb.button_index == MOUSE_BUTTON_LEFT and not mb.pressed:
-			if drag_axis != "":
-				drag_axis = ""
-				drag_valid = false
+		elif key.keycode == KEY_ESCAPE:
+			get_viewport().gui_release_focus()
+			get_viewport().set_input_as_handled()
 		return
-	if event is InputEventMouseMotion:
-		var mm: InputEventMouseMotion = event
-		if drag_axis != "":
-			_drag_to(mm.position)
-		elif cam_looking:
-			cam_yaw -= mm.relative.x * 0.0025
-			cam_pitch = clampf(cam_pitch - mm.relative.y * 0.0025, -1.45, 1.45)
-			camera.rotation = Vector3(cam_pitch, cam_yaw, 0)
+	if key.keycode == KEY_ESCAPE:
+		if hitbox_edit:
+			toggle_hitbox_edit()
 		else:
-			hover_axis = _axis_at(mm.position)
-
-
-func _process(delta: float):
-	if world == null or loading:
+			select([])
+		get_viewport().set_input_as_handled()
 		return
-	var focus = get_viewport().gui_get_focus_owner()
-	if focus is LineEdit:
-		held_keys.clear()
-	var dir = Vector3.ZERO
-	var fwd = -camera.global_basis.z
-	var right = camera.global_basis.x
-	if held_keys.get(KEY_W, false):
-		dir += fwd
-	if held_keys.get(KEY_S, false):
-		dir -= fwd
-	if held_keys.get(KEY_D, false):
-		dir += right
-	if held_keys.get(KEY_A, false):
-		dir -= right
-	if held_keys.get(KEY_E, false):
-		dir += Vector3.UP
-	if held_keys.get(KEY_Q, false):
-		dir -= Vector3.UP
-	if dir.length_squared() > 0.0:
-		var speed = cam_speed
-		if held_keys.get(KEY_SHIFT, false):
-			speed *= 3.0
-		camera.global_position += dir.normalized() * speed * delta
-	_update_gizmo()
+	if action == "":
+		return
+	get_viewport().set_input_as_handled()
+	run_action(action)
+
+
+func run_action(action: String) -> void:
+	match action:
+		"save": save()
+		"undo": undo()
+		"redo": redo()
+		"add": open_add_menu()
+		"move", "rotate", "scale": start_transform(action)
+		"duplicate": duplicate_selection()
+		"copy": copy_selection()
+		"paste": paste()
+		"delete": delete_selection()
+		"select_all": select_all()
+		"select_none": select([])
+		"group": group_selection()
+		"ungroup": ungroup_selection()
+		"hide": hide_selection()
+		"unhide": unhide_all()
+		"focus": focus_selection()
+		"drop": drop_to_floor()
+		"edit_hitbox": toggle_hitbox_edit()
+		"view_wire": set_view(1)
+		"view_solid": set_view(2)
+		"view_material": set_view(3)
+		"view_game": set_view(4)
+		"toggle_grid": toggle_pref("grid")
+		"toggle_snap": toggle_pref("snap")
+		"toggle_hitboxes": toggle_pref("hitboxes")
+		"toggle_labels": toggle_pref("labels")
+		"toggle_local": toggle_pref("local_axes")
+		"view_top": look_from("top")
+		"view_front": look_from("front")
+		"view_side": look_from("side")
+		"assets": dialogs.asset_browser()
+		"import": dialogs.import_asset()
+		"test": test_here()
+		"help": dialogs.help()
+
+
+func _process(delta):
+	if world == null:
+		return
+	if flying:
+		var move := Vector3.ZERO
+		var b := camera.global_basis
+		if held.get(KEY_W, false):
+			move -= b.z
+		if held.get(KEY_S, false):
+			move += b.z
+		if held.get(KEY_A, false):
+			move -= b.x
+		if held.get(KEY_D, false):
+			move += b.x
+		if held.get(KEY_E, false):
+			move += Vector3.UP
+		if held.get(KEY_Q, false):
+			move -= Vector3.UP
+		if move != Vector3.ZERO:
+			var speed := float(prefs.v("fly_speed")) * (3.0 if held.get(KEY_SHIFT, false) else 1.0)
+			camera.global_position += move.normalized() * speed * delta
+	if env_dirty:
+		_apply_env()
+	if outliner_dirty and xf.is_empty():
+		refresh_outliner()
+	if world.weather:
+		world.weather.global_position = camera.global_position - Vector3(0, 2, 0)
+	var cp := camera.global_position
+	if grid_center == Vector3.INF or cp.distance_to(grid_center) > 8.0:
+		grid_center = cp
+		var y := 0.0
+		if doc.alive(active):
+			y = _world_box(active).position.y
+		view.rebuild_grid(bool(prefs.v("grid")), float(prefs.v("grid_step")), cp, y)
+	if lines_dirty:
+		_rebuild_lines()
+	selection = selection.filter(func(i): return doc.alive(i))
+	if not selection.is_empty() and (tool_mode != "select" or not xf.is_empty()):
+		gizmo.visible = true
+		gizmo.mode = xf.mode if not xf.is_empty() else tool_mode
+		gizmo.axes_basis = xf.basis if not xf.is_empty() else _axes_basis()
+		var p: Vector3 = _pivot() if xf.is_empty() or xf.mode == "move" else xf.pivot
+		gizmo.update_view(camera, p, "" if xf.is_empty() else xf.axis)
+	else:
+		gizmo.visible = false
+	info_label.text = "%d ausgewählt · Kamera %.1f %.1f %.1f · %d FPS" % [selection.size(), cp.x, cp.y, cp.z, Engine.get_frames_per_second()]
+	var every := float(prefs.v("autosave_min"))
+	if every > 0.0:
+		autosave_t += delta
+		if autosave_t >= every * 60.0 and xf.is_empty() and doc.dirty():
+			autosave_t = 0.0
+			save()

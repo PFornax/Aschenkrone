@@ -1,20 +1,19 @@
 extends RefCounted
-# Hand edits on top of generated levels.
+# Änderungen aus dem Level-Editor (level_editor.tscn) über den erzeugten Gebieten.
 #
-# The level is still built from code (Areas.build). Small changes made in the own
-# level editor (level_editor.tscn) are stored separately in res://maps/<area>_edits.json:
-#   moved   - objects from the generator with a new position/rotation/scale
-#   removed - objects from the generator that were deleted in the editor
-#   added   - assets placed in the editor (scene path + transform)
-# At runtime the generated world is built first, then these changes are applied.
-# A code change never overwrites the edits file.
+# Die Gebiete werden weiter aus Code gebaut. maps/<gebiet>_edits.json legt darüber:
+#   moved, removed     - Objekte aus dem Generator verschoben / gelöscht
+#   added              - neu gesetzte Assets und Grundformen
+#   mats, hitbox       - geänderte Materialien und Kollisionen
+#   overrides,
+#   removed_entities   - geänderte / gelöschte Spielobjekte aus dem Code (Gegner, Truhen ...)
+#   entities           - neu gesetzte Spielobjekte
+#   env, cutscenes     - Himmel, Licht, Wetter; eigene Kamerafahrten
+#   groups             - Gruppen (nur für den Editor)
+# Ein Codeänderung überschreibt diese Datei nicht.
 #
-# For editing, cleanup_for_editor() hides effects and runtime-only nodes that would
-# only clutter the view.
-#
-# Every editable object (direct child of nav/ or deco/) gets a content-based key in its
-# "edit_key" metadata. The key is computed from group, class, transform and mesh/shape
-# data, so it stays the same between two generations of the same code.
+# Jedes bearbeitbare Objekt (direkte Kinder von nav/ und deco/) bekommt im Meta-Feld
+# "edit_key" eine inhaltsbasierte Kennung aus Gruppe, Klasse, Lage und Mesh-/Formdaten.
 
 
 static func edits_path(area: String) -> String:
@@ -41,7 +40,7 @@ static func assign_keys(w: Node) -> void:
 			continue
 		var counts = {}
 		for c in root.get_children():
-			if not (c is Node3D) or c.has_meta("edit_key"):
+			if not (c is Node3D) or c.has_meta("edit_key") or c.has_meta("ent"):
 				continue
 			# Effekte und gebündelte Meshes werden im Editor ausgeblendet;
 			# sie sind nicht bearbeitbar und dürfen nicht als "gelöscht" gespeichert werden.
@@ -136,135 +135,6 @@ static func _arr(v: Vector3) -> Array:
 	return [v.x, v.y, v.z]
 
 
-# ---------------------------------------------------------------- Editor view
-
-static func cleanup_for_editor(w: Node) -> void:
-	# No fog/volumetric fog in the editor view; the game adds its own atmosphere.
-	var we = w.get_node_or_null("WorldEnvironment")
-	if we != null and we is WorldEnvironment and we.environment != null:
-		var env: Environment = we.environment.duplicate()
-		env.fog_enabled = false
-		env.volumetric_fog_enabled = false
-		env.ssr_enabled = false
-		env.ssao_enabled = false
-		env.ssil_enabled = false
-		env.glow_enabled = false
-		we.environment = env
-	# Remove effects and runtime-only nodes that only clutter the editor.
-	var drop = []
-	for n in w.find_children("*", "", true, false):
-		if n is FogVolume or n is CPUParticles3D or n is GPUParticles3D or n is MultiMeshInstance3D:
-			drop.append(n)
-	for n in drop:
-		if is_instance_valid(n) and n.get_parent() != null:
-			n.get_parent().remove_child(n)
-			n.free()
-	for c in w.get_children():
-		var nm = String(c.name)
-		if nm == "Weather" or nm == "gfx":
-			w.remove_child(c)
-			c.free()
-		elif c is Node3D and nm not in ["nav", "deco", "WorldEnvironment", "Sun"]:
-			# gameplay nodes (interactables, gates, bonfires ...) are not editable here
-			c.visible = false
-	# Collision helpers and collision-only bodies are hidden.
-	for cs in w.find_children("*", "CollisionShape3D", true, false):
-		cs.visible = false
-	for sb in w.find_children("*", "StaticBody3D", true, false):
-		if not _has_visual(sb):
-			sb.visible = false
-	# Empty wrapper nodes (carved or meshless boxes) are hidden.
-	for group in ["nav", "deco"]:
-		var root = w.get_node_or_null(group)
-		if root == null:
-			continue
-		for c in root.get_children():
-			if c is Node3D and c.visible and not _has_visual(c) and not (c is Light3D):
-				c.visible = false
-	# Readable names instead of @MeshInstance3D@123.
-	var counters = {}
-	for n in w.find_children("*", "", true, false):
-		if String(n.name).begins_with("@"):
-			var base = _nice_name(n)
-			var i: int = counters.get(base, 0) + 1
-			counters[base] = i
-			n.name = "%s_%04d" % [base, i]
-
-
-static func _nice_name(n: Node) -> String:
-	if n is StaticBody3D:
-		return "body"
-	if n is MeshInstance3D:
-		return "mesh"
-	if n is CollisionShape3D:
-		return "col"
-	if n is OmniLight3D:
-		return "light"
-	if n is Node3D:
-		return "grp"
-	return String(n.get_class()).to_lower()
-
-
-static func _has_visual(n: Node) -> bool:
-	if n is VisualInstance3D:
-		return true
-	return not n.find_children("*", "VisualInstance3D", true, false).is_empty()
-
-
-# ---------------------------------------------------------------- Diff / save
-
-# Save the changes of a world that is open in the level editor (built with
-# Areas.build_edit_base and already changed by the user).
-static func save_edits_from_world(area: String, world: Node) -> bool:
-	return _write_edits(area, world)
-
-static func _write_edits(area: String, edited: Node) -> bool:
-	var base = Areas.build_unedited_base(area)
-	var base_map = _node_map(base)
-	var edit_map = {}
-	var added = []
-	_collect_edited(edited, edit_map, added)
-	var data = {"version": 1, "area": area, "moved": {}, "removed": [], "added": []}
-	for key in base_map:
-		var b: Node3D = base_map[key]
-		if not edit_map.has(key):
-			data["removed"].append(key)
-			continue
-		var n: Node3D = edit_map[key]
-		var m = {}
-		if b.position.distance_to(n.position) > 0.001:
-			m["p"] = _arr(n.position)
-		var qa = b.transform.basis.orthonormalized().get_rotation_quaternion()
-		var qb = n.transform.basis.orthonormalized().get_rotation_quaternion()
-		if qa.angle_to(qb) > 0.002:
-			m["r"] = _arr(n.rotation)
-		if b.scale.distance_to(n.scale) > 0.001:
-			m["s"] = _arr(n.scale)
-		if not m.is_empty():
-			data["moved"][key] = m
-	for n in added:
-		var meta = n.get_meta("edit_added")
-		if not (meta is Dictionary) or String(meta.get("scene", "")) == "":
-			continue
-		data["added"].append({
-			"scene": String(meta.get("scene", "")),
-			"child": String(meta.get("child", "")),
-			"p": _arr(n.position),
-			"r": _arr(n.rotation),
-			"s": _arr(n.scale),
-		})
-	var f = FileAccess.open(edits_path(area), FileAccess.WRITE)
-	if f == null:
-		push_error("Kann %s nicht schreiben" % edits_path(area))
-		base.free()
-		return false
-	f.store_string(JSON.stringify(data, "  "))
-	f.close()
-	print("EDIT_SAVED: %s (moved=%d, removed=%d, added=%d)" % [area, data["moved"].size(), data["removed"].size(), data["added"].size()])
-	base.free()
-	return true
-
-
 static func _node_map(w: Node) -> Dictionary:
 	var out = {}
 	for group in ["nav", "deco"]:
@@ -277,24 +147,37 @@ static func _node_map(w: Node) -> Dictionary:
 	return out
 
 
-static func _collect_edited(node: Node, map: Dictionary, added: Array) -> void:
-	if node != null and node != node.get_parent():
-		if node is Node3D and node.has_meta("edit_key"):
-			var k = String(node.get_meta("edit_key"))
-			if not map.has(k):
-				map[k] = node
-		if node.has_meta("edit_added"):
-			added.append(node)
-	for c in node.get_children():
-		_collect_edited(c, map, added)
+# ---------------------------------------------------------------- Werte für Gegner und Bosse
+
+static func tune(d: Dictionary, over: Dictionary) -> void:
+	for k in ["name", "hp", "runes"]:
+		if over.has(k):
+			d[k] = over[k]
+	if over.has("name") and d.has("title"):
+		d.title = over.name
+	if over.has("size"):
+		var f := float(over.size)
+		d["scale"] = float(d.get("scale", 1.0)) * f
+		d["radius"] = float(d.get("radius", 0.42)) * f
+		d["height"] = float(d.get("height", 1.8)) * f
+	if over.has("dmg"):
+		for a in d.get("attacks", []):
+			for k in ["dmg", "pdmg"]:
+				if a.has(k):
+					a[k] = float(a[k]) * float(over.dmg)
+	if over.has("loot"):
+		d["loot"] = over.loot
+
+
+static func tune_enemy(e: Enemy, over: Dictionary) -> void:
+	if not over.is_empty():
+		tune(e.d, over)
 
 
 # ---------------------------------------------------------------- Runtime apply
 
 static func apply(w: Node, area: String = "") -> void:
-	if area == "":
-		area = String(w.get("area"))
-	var data = load_edits(area)
+	var data: Dictionary = w.edits
 	if data.is_empty():
 		return
 	var map = _node_map(w)
@@ -317,32 +200,154 @@ static func apply(w: Node, area: String = "") -> void:
 			n.rotation = _v(m["r"])
 		if m.has("s"):
 			n.scale = _v(m["s"])
-	var deco = w.get_node_or_null("deco")
-	if deco == null:
-		return
+	for key in data.get("mats", {}):
+		if map.has(key):
+			MatLib.apply(map[key], data["mats"][key])
+	for key in data.get("hitbox", {}):
+		if map.has(key):
+			set_hitbox(map[key], data["hitbox"][key])
 	for a in data.get("added", []):
-		if not (a is Dictionary):
+		if a is Dictionary:
+			add_object(w, a)
+
+
+static func add_object(w: Node, a: Dictionary) -> void:
+	var n := make_object(a)
+	if n == null:
+		push_warning("Level-Änderung: Objekt nicht ladbar (%s)" % str(a.get("scene", a.get("shape", ""))))
+		return
+	w.deco.add_child(n)
+	n.position = _v(a.get("p", [0, 0, 0]))
+	n.rotation = _v(a.get("r", [0, 0, 0]))
+	n.scale = _v(a.get("s", [1, 1, 1]))
+	var mat: Dictionary = data_mat(w, a)
+	if not mat.is_empty():
+		MatLib.apply(n, mat)
+	var mode := String(a.get("collision", "none"))
+	if mode != "none":
+		var body := make_body(n, mode, a.get("hitbox", {}))
+		if body:
+			w.nav.add_child(body)
+
+
+static func data_mat(w: Node, a: Dictionary) -> Dictionary:
+	return w.edits.get("mats", {}).get(String(a.get("id", "")), {})
+
+
+static func local_aabb(n: Node3D) -> AABB:
+	var out := AABB()
+	var has := false
+	for mi: MeshInstance3D in MatLib.meshes_of(n):
+		if mi.mesh == null:
 			continue
-		var scene_path = String(a.get("scene", ""))
-		var child = String(a.get("child", ""))
-		var n = make_asset(scene_path, child)
-		if n == null:
-			push_warning("Level-Änderung: Asset nicht gefunden (%s)" % scene_path)
-			continue
-		n.set_meta("edit_added", {"scene": scene_path, "child": child})
-		deco.add_child(n)
-		n.position = _v(a.get("p", [0, 0, 0]))
-		n.rotation = _v(a.get("r", [0, 0, 0]))
-		n.scale = _v(a.get("s", [1, 1, 1]))
+		var xf := Transform3D.IDENTITY
+		var p: Node = mi
+		while p != n and p != null:
+			if p is Node3D:
+				xf = p.transform * xf
+			p = p.get_parent()
+		var bb: AABB = xf * mi.mesh.get_aabb()
+		out = out.merge(bb) if has else bb
+		has = true
+	return out
+
+
+# Eigener Körper für ein gesetztes Objekt (Physikkörper dürfen nicht skaliert werden)
+static func make_body(n: Node3D, mode: String, hit: Dictionary) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	var basis := n.transform.basis
+	var s := basis.get_scale()
+	body.transform = Transform3D(basis.orthonormalized(), n.position)
+	var cs := CollisionShape3D.new()
+	if mode == "mesh":
+		var faces := PackedVector3Array()
+		for mi: MeshInstance3D in MatLib.meshes_of(n):
+			if mi.mesh == null:
+				continue
+			var xf := Transform3D.IDENTITY
+			var p: Node = mi
+			while p != n and p != null:
+				if p is Node3D:
+					xf = p.transform * xf
+				p = p.get_parent()
+			for v in mi.mesh.get_faces():
+				faces.append((xf * v) * s)
+		if faces.is_empty():
+			body.free()
+			return null
+		var sh := ConcavePolygonShape3D.new()
+		sh.set_faces(faces)
+		cs.shape = sh
+	else:
+		var bb := local_aabb(n)
+		var size: Vector3 = LevelContent.v3(hit.get("size"), bb.size)
+		var off: Vector3 = LevelContent.v3(hit.get("off"), bb.get_center())
+		var box := BoxShape3D.new()
+		box.size = (size * s).abs().max(Vector3(0.02, 0.02, 0.02))
+		cs.shape = box
+		cs.position = off * s
+	body.add_child(cs)
+	return body
+
+
+# Kollision eines Objekts aus dem Generator ändern: {size, off} oder {none: true}
+static func set_hitbox(n: Node3D, hit: Dictionary) -> void:
+	for cs in n.find_children("*", "CollisionShape3D", true, false):
+		if hit.get("none", false):
+			cs.disabled = true
+		elif cs.shape is BoxShape3D:
+			var box := BoxShape3D.new()
+			box.size = _v(hit.get("size", _arr(cs.shape.size)))
+			cs.shape = box
+			cs.position = _v(hit.get("off", _arr(cs.position)))
+
+
+static func make_object(a: Dictionary) -> Node3D:
+	if String(a.get("shape", "")) != "":
+		return make_shape(String(a.shape))
+	return make_asset(String(a.get("scene", "")), String(a.get("child", "")))
+
+
+static func make_shape(kind: String) -> Node3D:
+	var mesh: Mesh
+	match kind:
+		"box":
+			mesh = BoxMesh.new()
+		"sphere":
+			var s := SphereMesh.new()
+			s.radius = 0.5
+			s.height = 1.0
+			mesh = s
+		"plane":
+			var p := PlaneMesh.new()
+			p.size = Vector2(1, 1)
+			mesh = p
+		"cylinder", "cone":
+			var c := CylinderMesh.new()
+			c.top_radius = 0.0 if kind == "cone" else 0.5
+			c.bottom_radius = 0.5
+			c.height = 1.0
+			mesh = c
+		"torus":
+			var t := TorusMesh.new()
+			t.inner_radius = 0.3
+			t.outer_radius = 0.5
+			mesh = t
+		_:
+			return null
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = Lib.world("stone")
+	mi.name = kind
+	return mi
 
 
 static func make_asset(scene_path: String, child: String) -> Node3D:
-	if scene_path == "" or not ResourceLoader.exists(scene_path):
+	if scene_path == "":
 		return null
-	var ps = load(scene_path) as PackedScene
-	if ps == null:
+	var src := LevelContent.load_scene(scene_path)
+	if src == null:
 		return null
-	var src = ps.instantiate()
 	var node: Node = null
 	if child != "":
 		for c in src.get_children():
@@ -374,3 +379,64 @@ static func make_asset(scene_path: String, child: String) -> Node3D:
 		node.free()
 		return null
 	return node
+
+
+# ---------------------------------------------------------------- Spielobjekte
+
+# Selbst gesetztes Spielobjekt über die gleichen Fabriken erzeugen wie im Gebietscode
+static func spawn_entity(w: Node, e: Dictionary) -> void:
+	var type := String(e.get("type", ""))
+	var id := String(e.get("id", ""))
+	var p := _v(e.get("p", [0, 0, 0]))
+	var yaw: float = LevelContent.v3(e.get("r", [0, 0, 0])).y
+	var props: Dictionary = e.get("props", {})
+	var first: Dictionary = (props.get("items", []) as Array).front() if not (props.get("items", []) as Array).is_empty() else {"kind": "runes", "value": 100}
+	w.forced = e
+	match type:
+		"enemy":
+			w.enemy(String(props.get("kind", "hollow")), p, yaw)
+		"bonfire":
+			w.bonfire(id, p, String(props.get("title", "Glutmal")))
+		"item":
+			w.item(id, p, String(first.kind), first.get("value", 1), "")
+		"chest":
+			w.chest(id, p, yaw, String(first.kind), first.get("value", 1), "")
+		"npc":
+			w.npc(id, p, yaw, String(props.get("look", "lenz")))
+		"boss":
+			var radius := float(props.get("radius", 14.0))
+			var basis := Basis(Vector3.UP, yaw)
+			w.fog(p + basis * Vector3(0, 0, -radius), 7.6, String(props.get("boss", "wendel")), p, p, radius)
+		"door":
+			w.barrier(id, p, yaw, float(props.get("width", 4.0)), float(props.get("height", 4.0)), String(props.get("look", "gitter")))
+		"lever":
+			w.lever(id, p, String(props.get("msg", "")), String(props.get("prompt", "Hebel ziehen")), String(props.get("look", "hebel")))
+		"teleport", "event":
+			if not w.editor:
+				var v := LevelVolume.new()
+				v.setup(w, id, type, props)
+				v.position = p
+				v.rotation.y = yaw
+				w.add_child(v)
+			if type == "teleport":
+				w.spawns["tp:" + id] = [p - Vector3(0, LevelContent.v3(props.get("size"), Vector3(2, 2, 2)).y * 0.5 - 0.1, 0), yaw]
+		"light":
+			if not w.editor:
+				var l := OmniLight3D.new()
+				l.light_color = Color.from_string(String(props.get("color", "")), Color(1.0, 0.75, 0.45))
+				l.light_energy = float(props.get("energy", 2.0))
+				l.omni_range = float(props.get("range", 8.0))
+				l.position = p
+				w.deco.add_child(l)
+	w.forced = {}
+
+
+static func spawn_entities(w: Node) -> void:
+	for e in w.edits.get("entities", []):
+		spawn_entity(w, e)
+
+
+static func _has_visual(n: Node) -> bool:
+	if n is VisualInstance3D:
+		return true
+	return not n.find_children("*", "VisualInstance3D", true, false).is_empty()

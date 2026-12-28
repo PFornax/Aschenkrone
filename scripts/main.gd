@@ -1,7 +1,7 @@
 extends Node
 
 
-const BONFIRES: = {
+const BASE_BONFIRES: = {
 	"r_fuss": ["riss", "Schwelle im Gewitter"], "r_ende": ["riss", "Auge des Sturms"], 
 	"hub_fire": ["hub", "Aschenhort"], 
 	"t_grab": ["friedhof", "Aufgebrochenes Grab"], "t_tor": ["friedhof", "Vor dem Riegeltor"], 
@@ -15,6 +15,7 @@ const BONFIRES: = {
 	"k_tor": ["kluft", "Tor der Schattenkluft"], "k_halle": ["kluft", "Die Schattenfeste"], "k_drache": ["kluft", "Drachenhort"], 
 }
 
+var BONFIRES: = {}	# Basisliste plus die im Level-Editor gesetzten Glutmale
 var world: World = null
 var player: Player = null
 var cam_rig: GameCamera = null
@@ -47,12 +48,70 @@ func _ready():
 	add_child(cine)
 	get_window().min_size = Vector2i(960, 600)
 	apply_quality()
-	to_title()
+	LevelContent.reload()
+	BONFIRES = LevelContent.bonfires(BASE_BONFIRES)
+	if G.editor_test.is_empty():
+		to_title()
+	else:
+		_start_editor_test()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--test="):
 			G.autotest = true
 			var t = load("res://_t/%s.gd" % a.substr(7)).new()
 			add_child(t)
+
+# "Hier testen" im Level-Editor: direkt an der Kamerastelle spielen, ohne zu speichern
+func _start_editor_test():
+	var t: Dictionary = G.editor_test
+	if not G.load_game():
+		G.new_game("ritter")
+	await _start_game(t.area, "")
+	player.global_position = t.pos
+	player.yaw = t.yaw
+	player.rig.rotation.y = t.yaw
+	player.fall_start = t.pos.y
+	safe_pos = t.pos
+	cam_rig.snap()
+	hud.notify("Probelauf aus dem Editor – nichts wird gespeichert. F5: zurück zum Editor.", 6.0)
+
+func _unhandled_key_input(e):
+	if not G.editor_test.is_empty() and e.pressed and e.keycode == KEY_F5:
+		get_viewport().set_input_as_handled()
+		get_tree().paused = false
+		Engine.time_scale = 1.0
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		A.music("", 0.2)
+		get_tree().change_scene_to_file("res://level_editor.tscn")
+
+func teleport(area: String, target: String, pos: Array = [], fade: = true):
+	if busy or player == null:
+		return
+	var here: bool = area == "" or area == G.S.area
+	if fade:
+		busy = true
+		set_control(false)
+		await hud.fade_to(1.0, 0.35)
+	if not here:
+		busy = false
+		await enter_area(area, target)
+		G.save_game()
+	var at: Array = []
+	if pos.size() >= 3:
+		at = [LevelContent.v3(pos), player.yaw]
+	elif here and world.spawns.has(target):
+		at = world.spawns[target]
+	if not at.is_empty():
+		player.global_position = at[0]
+		player.yaw = at[1]
+		player.rig.rotation.y = at[1]
+		player.velocity = Vector3.ZERO
+		player.fall_start = at[0].y
+		safe_pos = at[0]
+		cam_rig.snap()
+	if fade and here:
+		await hud.fade_to(0.0, 0.35)
+		set_control(true)
+		busy = false
 
 # Vignette und feines Korn über dem 3D-Bild, unter allen Anzeigen
 func _make_film() -> CanvasLayer:

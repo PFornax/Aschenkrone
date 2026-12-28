@@ -33,19 +33,33 @@ var body: StaticBody3D
 var talk_node: Interactable
 var enemy: Enemy = null
 var hostile_delay: = 0.0
+var L: Dictionary = {}		# Aussehen und Werte, ggf. vom Level-Editor verändert
+var custom_lines: Array = []	# eigener Dialog aus dem Level-Editor
 
-static func spawn(w: World, npc_id: String, pos: Vector3, facing: = 0.0) -> Npc:
-	if not LOOK.has(npc_id):
-		push_warning("Unbekannter NPC: " + npc_id)
+static func spawn(w: World, npc_id: String, pos: Vector3, facing: = 0.0, props: = {}, over: = {}) -> Npc:
+	var base: String = String(props.get("look", npc_id))
+	if not LOOK.has(base):
+		push_warning("Unbekannter NPC: " + base)
 		return null
-	var L: Dictionary = LOOK[npc_id]
-	if L.has("need") and not G.flag(L.need):
+	var look_: Dictionary = LOOK[base].duplicate(true)
+	if not w.forced.is_empty():
+		# selbst gesetzter NPC: eigene Kopie ohne Bedingung und Beute des Vorbilds
+		look_.erase("need")
+		look_.erase("drop")
+		look_.erase("threat")
+		over = props
+	for k in ["name", "hp", "scale", "loot"]:
+		if over.has(k):
+			look_[k] = over[k]
+	if look_.has("need") and not G.flag(look_.need):
 		return null
 	for c in w.get_children():
 		if c is Npc and c.id == npc_id:
 			return c
 	var n = Npc.new()
 	n.id = npc_id
+	n.L = look_
+	n.custom_lines = Array(String(over.get("lines", "")).split("\n", false))
 	n.yaw = facing
 	n.name = "npc_" + npc_id
 	n.position = pos
@@ -56,6 +70,8 @@ static func outfit_of(L: Dictionary) -> Array:
 	return Rig.ARMOR_SETS[L.set] if L.has("set") else L.outfit
 
 func _ready():
+	if L.is_empty():
+		L = LOOK.get(id, {})
 	if G.flag("npcdead_" + id):
 		_place_loot()
 		return
@@ -65,7 +81,6 @@ func _ready():
 	_build()
 
 func _build():
-	var L: Dictionary = LOOK[id]
 	rig = Rig.new(L.get("female", false))
 	add_child(rig)
 	rig.rotation.y = yaw
@@ -126,13 +141,20 @@ func talk(start: = "start"):
 		create_tween().tween_property(rig, "rotation:y", lerp_angle(rig.rotation.y, atan2(d.x, d.z), 1.0), 0.25)
 	Quests.sync()
 	A.play("select_001", -8, 0.8)
-	G.main.converse(id, start, self)
+	if not custom_lines.is_empty():
+		G.main.menus.dialog(G.t(L.name), custom_lines, func(): G.main.menus.close())
+	elif LOOK.has(id):
+		var orig: String = LOOK[id].name
+		G.main.menus.rename = {orig: L.name} if orig != L.name else {}
+		G.main.converse(id, start, self)
+	else:
+		G.main.converse(String(L.get("talk", "lenz")), start, self)
 
 func turn_hostile():
 	if G.flag("npchost_" + id):
 		return
 	G.set_flag("npchost_" + id)
-	G.main.hud.subtitle(G.t("%s greift an!") % G.t(LOOK[id].name), 2.0)
+	G.main.hud.subtitle(G.t("%s greift an!") % G.t(L.name), 2.0)
 	A.play("roar-2", -8, 1.2)
 	hostile_delay = 0.5
 	G.save_game()
@@ -147,7 +169,6 @@ func _clear_friendly():
 
 # Gegnerwerte: vorhandener Typ als Kampfstil, eigenes Aussehen.
 func enemy_data() -> Dictionary:
-	var L: Dictionary = LOOK[id]
 	var d: Dictionary = EnemyData.get_type(L.fight).duplicate(true)
 	d.merge({"name": L.name, "title": L.name, "miniboss": true, "hp": L.hp, "outfit": outfit_of(L), "override": L.get("override", {}), "body": L.body,
 		"female": L.get("female", false), "weapon": L.get("weapon", d.get("weapon", "")), "scale": L.get("scale", 1.0), "runes": int(L.hp * 1.5), "sight": 18.0}, true)
@@ -198,8 +219,7 @@ func die():
 	G.save_game()
 
 func _place_loot():
-	var L: Dictionary = LOOK[id]
-	if not L.has("drop") or G.flag("npcloot_" + id):
+	if L.is_empty() or not (L.has("drop") or L.has("loot")) or G.flag("npcloot_" + id):
 		return
 	var n = Interactable.new("Aufheben", Callable(), 0.5)
 	add_child(n)
@@ -213,7 +233,9 @@ func _place_loot():
 	n.add_child(p)
 	n.action = func():
 		G.set_flag("npcloot_" + id)
-		var kind: String = L.drop[0]
-		G.main.give(kind, L.drop[1], L.drop[2])
+		if L.has("drop"):
+			G.main.give(L.drop[0], L.drop[1], L.drop[2])
+		for it in L.get("loot", []):
+			G.main.give(String(it.kind), it.get("value", 1), LevelContent.item_label(it))
 		n.remove_from_group("interact")
 		n.queue_free()
