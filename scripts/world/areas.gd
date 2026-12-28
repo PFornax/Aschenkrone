@@ -13,7 +13,9 @@ static func build(area: String) -> World:
 	if String(w.edits.get("env", {}).get("weather", "")) != "":
 		w.set_weather(String(w.edits.env.weather))
 	CameraWalls.build(w)
-	w.optimize()
+	# im Testspiel bleiben die Objekte einzeln, damit man sie live verschieben kann
+	if G.editor_test.is_empty():
+		w.optimize()
 	w.add_child(Gfx.new(w))
 	return w
 

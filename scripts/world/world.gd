@@ -130,6 +130,8 @@ func _make_enemy(spec: Array) -> void:
 	e.yaw = spec[2]
 	add_child(e)
 	enemies.append(e)
+	if spec.size() > 4:
+		e.set_meta("ent", spec[4])
 
 func rf(a: float, b: float) -> float:
 	return seed_rng.randf_range(a, b)
@@ -791,7 +793,7 @@ func enemy(type: String, pos: Vector3, yaw: = PI):
 	var r: = _ent("enemy", "%s@%.1f,%.1f,%.1f" % [type, pos.x, pos.y, pos.z], pos, yaw, {"kind": type})
 	if r.is_empty():
 		return
-	var spec: = [type, r.p, r.yaw, r.over]
+	var spec: = [type, r.p, r.yaw, r.over, r.key]
 	if String(r.props.get("spawn", "start")) == "event":
 		var id: String = forced.get("id", ents[r.key].id)
 		if not waiting.has(id):
@@ -1081,6 +1083,7 @@ func fog(pos: Vector3, width: float, boss_id: String, boss_pos: Vector3, center:
 	b.init_boss(boss_id)
 	b.position = boss_pos
 	b.yaw = r.yaw
+	b.set_meta("ent", r.key)
 	add_child(b)
 	var gate = Node3D.new()
 	add_child(gate)
@@ -1217,7 +1220,9 @@ func npc(id: String, pos: Vector3, yaw: = 0.0, look: = ""):
 	var r: = _ent("npc", id, pos, yaw, {"look": base, "name": L.name, "hp": L.hp, "scale": L.get("scale", 1.0)})
 	if r.is_empty() or editor:
 		return
-	Npc.spawn(self, id, r.p, r.yaw, r.props, r.over)
+	var person: = Npc.spawn(self, id, r.p, r.yaw, r.props, r.over)
+	if person != null:
+		person.set_meta("ent", r.key)
 
 # KayKit Halloween Bits (CC0), entsättigt/abgedunkelt
 func hw(n: String, pos: Vector3, yaw: = 0.0, s: = 1.0, collide: = 0.0, tint: = Color(0.42, 0.38, 0.36)) -> Node3D:

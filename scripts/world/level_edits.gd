@@ -226,6 +226,7 @@ static func add_object(w: Node, a: Dictionary, copy: Node3D = null) -> void:
 	# Nur in einer Bossphase sichtbare Objekte kommen in eine eigene Kiste
 	var tag := String(a.get("phase", ""))
 	var home: Node = w.deco if tag == "" else w.phase_box(tag)
+	n.set_meta("edit_id", String(a.get("id", "")))
 	home.add_child(n)
 	n.position = _v(a.get("p", [0, 0, 0]))
 	n.rotation = _v(a.get("r", [0, 0, 0]))

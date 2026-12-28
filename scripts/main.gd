@@ -34,6 +34,8 @@ var drop_node: Node3D = null
 var film: CanvasLayer = null
 var watch_t: = 0.0
 
+var live: CanvasLayer = null	# Live-Bearbeiten im Testspiel
+
 func _ready():
 	G.main = self
 	fx_root = Node3D.new()
@@ -72,11 +74,21 @@ func _start_editor_test():
 	player.fall_start = t.pos.y
 	safe_pos = t.pos
 	cam_rig.snap()
+	_setup_live()
 	if String(t.get("play", "")) != "":
 		LevelEvents.play_cutscene.call_deferred(world, String(t.play))
-	hud.notify("Probelauf aus dem Editor – nichts wird gespeichert. F5: zurück zum Editor.", 6.0)
+	hud.notify("Probelauf aus dem Editor – nichts wird gespeichert. F4: live bearbeiten. F5: zurück zum Editor.", 8.0)
+
+func _setup_live():
+	live = load("res://scripts/editor/ed_live.gd").new()
+	add_child(live)
+	live.setup(self)
 
 func _unhandled_key_input(e):
+	if live != null and e.pressed and not e.echo and e.keycode == KEY_F4:
+		get_viewport().set_input_as_handled()
+		live.toggle()
+		return
 	if not G.editor_test.is_empty() and e.pressed and e.keycode == KEY_F5:
 		get_viewport().set_input_as_handled()
 		get_tree().paused = false

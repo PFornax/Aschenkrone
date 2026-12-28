@@ -541,9 +541,7 @@ func open_area(a: String) -> void:
 	if not pending.is_empty():
 		# Zurück aus dem Testspiel: ungespeicherter Stand samt Rückgängig-Liste
 		doc.unstash(pending.get("stash", {}))
-		_apply_live(pending.get("live", {}))
 		LevelContent._game = doc.game.duplicate(true)
-		pending = {}
 	visuals = Visuals.new()
 	visuals.setup(world)
 	visuals.adopt(doc)
@@ -555,6 +553,9 @@ func open_area(a: String) -> void:
 		if b == null or rec != b or (rec.kind == "ent" and not visuals.entries.has(id)):
 			visuals.sync(doc, id)
 	_apply_env()
+	if not pending.is_empty():
+		_apply_live(pending.get("live", {}))
+		pending = {}
 	_setup_camera_from_spawn()
 	prefs.put("last_area", a)
 	grid_center = Vector3.INF
