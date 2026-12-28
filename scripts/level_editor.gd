@@ -16,7 +16,7 @@ const Gizmo = preload("res://scripts/editor/ed_gizmo.gd")
 const Inspector = preload("res://scripts/editor/ed_inspector.gd")
 const Dialogs = preload("res://scripts/editor/ed_dialogs.gd")
 
-const VOLUMES = ["teleport", "event"]
+const VOLUMES = ["teleport", "event", "wall", "passage", "hint"]
 const ACTORS = ["enemy", "boss", "npc"]
 const FIXED_SCALE = ["bonfire", "chest", "lever", "item", "light"]
 
@@ -451,6 +451,7 @@ func refresh_menus() -> void:
 	_menu("Karte", [
 		["Himmel, Wetter, Atmosphäre …", func(): if world: dialogs.atmosphere()],
 		["Glutmal-Reihenfolge …", func(): if world: dialogs.bonfire_order()],
+		["Ortsnamen …", func(): if world: dialogs.area_names()],
 		["Cutscenes …", func(): if world: dialogs.cutscenes()]])
 	_menu("Hilfe", [["Kurzanleitung", func(): dialogs.help(), "help"]])
 
@@ -795,6 +796,14 @@ func _faces(mesh: Mesh) -> PackedVector3Array:
 	return face_cache[mesh]
 
 
+# Ausdehnung der unsichtbaren Quader (Teleporter, Wände, Hinweise …)
+func vol_size(rec: Dictionary) -> Vector3:
+	if rec.type == "hint":
+		var r := float(rec.props.get("radius", 4.0))
+		return Vector3(r * 1.4, 2.0, r * 1.4)
+	return LevelContent.v3(rec.props.get("size"), Vector3(2, 2, 2))
+
+
 func _ray_mesh(mi: MeshInstance3D, ro: Vector3, rd: Vector3, best: float) -> float:
 	if mi.mesh == null or not mi.is_visible_in_tree():
 		return best
@@ -839,7 +848,7 @@ func _hit_record(id: String, ro: Vector3, rd: Vector3) -> float:
 	if rec.type in VOLUMES:
 		if not prefs.v("triggers"):
 			return INF
-		return _ray_box(node.global_transform, LevelContent.v3(rec.props.get("size"), Vector3(2, 2, 2)), ro, rd)
+		return _ray_box(node.global_transform, vol_size(rec), ro, rd)
 	if rec.type in ACTORS:
 		var c: Vector2 = node.get_meta("capsule", Vector2(0.5, 1.8))
 		return _ray_box(Transform3D(Basis.IDENTITY, node.global_position + Vector3(0, c.y * 0.5, 0)), Vector3(c.x * 1.8, c.y, c.x * 1.8), ro, rd)
@@ -1121,7 +1130,7 @@ func refresh_outliner() -> void:
 				grouped[m] = true
 				add.call(f, m)
 	var cats := {}
-	var order := ["bonfire", "tablet", "npc", "boss", "enemy", "chest", "item", "door", "lever", "event", "teleport", "light", "neu", "object", "gen_light", "collider"]
+	var order := ["bonfire", "tablet", "npc", "boss", "enemy", "chest", "item", "door", "lever", "event", "teleport", "passage", "wall", "illusion", "hint", "inspect", "keyitem", "keyhole", "puzzle", "torch", "light", "neu", "object", "gen_light", "collider"]
 	for id in doc.recs:
 		if not doc.alive(id) or grouped.has(id):
 			continue
@@ -1270,7 +1279,9 @@ func add_entry(e: Dictionary, at := Vector2.INF) -> void:
 		rec = Doc.record(doc.new_id(prefix), "ent", type, p)
 		rec.props = C.default_props(type, e.get("sub", ""))
 		rec["custom"] = true
-		if type in VOLUMES:
+		if type == "hint":
+			rec.p.y += 1.0
+		elif type in VOLUMES:
 			rec.p.y += LevelContent.v3(rec.props.size).y * 0.5
 		elif type == "light":
 			rec.p.y += 2.0
@@ -1310,7 +1321,7 @@ func _as_new(id: String) -> Dictionary:
 	if rec.kind == "add":
 		return rec
 	if rec.kind == "ent":
-		if rec.type == "boss":
+		if rec.type in ["boss", "passage", "keyitem", "keyhole", "puzzle"]:
 			return {}
 		if not rec.get("custom", false):
 			var full := C.default_props(rec.type, String(rec.props.get("kind", rec.props.get("look", ""))))
@@ -1569,7 +1580,7 @@ func _world_box(id: String) -> AABB:
 	var rec: Dictionary = doc.recs[id]
 	var e = visuals.entries.get(id)
 	if rec.type in VOLUMES:
-		var size := LevelContent.v3(rec.props.get("size"), Vector3(2, 2, 2))
+		var size := vol_size(rec)
 		return Transform3D(Basis(Vector3.UP, rec.r.y), rec.p) * AABB(-size * 0.5, size)
 	if rec.type in ACTORS and e:
 		var c: Vector2 = e.roots[0].get_meta("capsule", Vector2(0.5, 1.8))
@@ -2091,7 +2102,7 @@ func _rebuild_selection_lines() -> void:
 		var rec: Dictionary = doc.recs[id]
 		var col := Color(1.0, 0.62, 0.1) if id == active else Color(0.95, 0.42, 0.1, 0.8)
 		if rec.type in VOLUMES:
-			view.box_lines(segs, Transform3D(Basis(Vector3.UP, rec.r.y), rec.p), LevelContent.v3(rec.props.get("size"), Vector3(2, 2, 2)), col)
+			view.box_lines(segs, Transform3D(Basis(Vector3.UP, rec.r.y), rec.p), vol_size(rec), col)
 		else:
 			var box := _world_box(id).grow(0.02)
 			view.box_lines(segs, Transform3D(Basis.IDENTITY, box.get_center()), box.size, col)
@@ -2107,7 +2118,7 @@ func _rebuild_selection_lines() -> void:
 	for id in doc.recs:
 		if prefs.v("triggers") and doc.alive(id) and doc.recs[id].type in VOLUMES and not id in selection and not hidden_ids.has(id):
 			var rec: Dictionary = doc.recs[id]
-			view.box_lines(segs, Transform3D(Basis(Vector3.UP, rec.r.y), rec.p), LevelContent.v3(rec.props.get("size"), Vector3(2, 2, 2)), Color(0.2, 0.9, 1.0, 0.6) if rec.type == "teleport" else Color(1.0, 0.62, 0.15, 0.6))
+			view.box_lines(segs, Transform3D(Basis(Vector3.UP, rec.r.y), rec.p), vol_size(rec), {"teleport": Color(0.2, 0.9, 1.0, 0.6), "wall": Color(1.0, 0.25, 0.3, 0.6), "passage": Color(0.3, 1.0, 0.45, 0.6), "hint": Color(0.6, 0.5, 1.0, 0.5)}.get(rec.type, Color(1.0, 0.62, 0.15, 0.6)))
 	var g := _active_group()
 	if not g.is_empty():
 		var o: Vector3 = g.origin

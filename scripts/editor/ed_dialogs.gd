@@ -188,6 +188,21 @@ func _asset(key: String) -> Dictionary:
 	return {}
 
 
+# Die Texte, die beim Betreten eines Gebiets erscheinen
+func area_names() -> void:
+	var v := _window("Ortsnamen", Vector2i(520, 560))
+	F.hint(v, "Dieser Text wird eingeblendet, wenn man ein Gebiet betritt. Leer = Name aus dem Spiel.")
+	for a in Areas.NAMES:
+		F.row(v, Areas.NAMES[a], F.text(String(ed.doc.game.get("area_names", {}).get(a, "")), Areas.NAMES[a], func(t):
+			ed.change("Ortsname", [], func():
+				var names: Dictionary = ed.doc.game.get("area_names", {}).duplicate()
+				if t == "":
+					names.erase(a)
+				else:
+					names[a] = t
+				ed.doc.game["area_names"] = names)), 220)
+
+
 func add_menu(at: Vector2, drop := Vector2.INF) -> void:
 	close()
 	var w := PopupPanel.new()

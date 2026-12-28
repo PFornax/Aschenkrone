@@ -83,7 +83,7 @@ func _unhandled_key_input(e):
 		A.music("", 0.2)
 		get_tree().change_scene_to_file("res://level_editor.tscn")
 
-func teleport(area: String, target: String, pos: Array = [], fade: = true):
+func teleport(area: String, target: String, pos: Array = [], fade: = true, banner: = ""):
 	if busy or player == null:
 		return
 	var here: bool = area == "" or area == G.S.area
@@ -108,6 +108,8 @@ func teleport(area: String, target: String, pos: Array = [], fade: = true):
 		player.fall_start = at[0].y
 		safe_pos = at[0]
 		cam_rig.snap()
+	if banner != "":
+		hud.banner(G.t(banner), "", 3.5)
 	if fade and here:
 		await hud.fade_to(0.0, 0.35)
 		set_control(true)
@@ -400,7 +402,7 @@ func enter_area(area: String, spawn: String):
 	A.music(Areas.MUSIC[area])
 	await get_tree().physics_frame
 	await get_tree().physics_frame
-	hud.banner(Areas.NAMES[area], "", 3.5)
+	hud.banner(LevelContent.area_name(area), "", 3.5)
 	busy = false
 	player.god = false
 	set_control(true)
@@ -457,7 +459,7 @@ func walk_through(link: Dictionary):
 	G.save_game()
 	await get_tree().physics_frame
 	busy = false
-	hud.banner(Areas.NAMES[to[0]], "", 3.5)
+	hud.banner(LevelContent.area_name(to[0]), "", 3.5)
 
 func use_bonfire(id: String):
 	if busy:

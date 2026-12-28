@@ -7,8 +7,10 @@ const Doc = preload("res://scripts/editor/ed_doc.gd")
 const REBUILD_PROPS = {
 	"enemy": ["kind", "size"], "boss": ["boss", "size"], "npc": ["look", "scale", "name"],
 	"teleport": ["size"], "event": ["size"], "light": ["color", "energy", "range"],
-	"door": ["width", "height", "look"], "lever": ["look"], "bonfire": [], "tablet": [], "chest": [], "item": [],
+	"door": ["width", "height", "look"], "lever": ["look"], "bonfire": [], "tablet": [], "wall": ["size"], "illusion": ["size", "mat"], "torch": ["kind"], "hint": ["radius"], "inspect": [], "passage": ["size", "area"], "keyitem": [], "keyhole": [], "puzzle": [], "chest": [], "item": [],
 }
+
+const MARKERS = ["wall", "hint", "inspect", "passage", "keyitem", "keyhole"]
 
 var world: World
 var entries: Dictionary = {}	# id -> entry
@@ -33,6 +35,11 @@ func adopt(doc) -> void:
 					_entry(id, [c], doc.base[id], "")
 	for key in world.ents:
 		var nodes: Array = world.ents[key].nodes
+		# Unsichtbares bekommt eine eigene Darstellung
+		if world.ents[key].type in MARKERS:
+			for n in nodes:
+				n.visible = false
+			continue
 		if not nodes.is_empty() and doc.base.has(key):
 			_entry(key, nodes, doc.base[key], _sig(doc.base[key]))
 
@@ -112,7 +119,7 @@ func _build(rec: Dictionary) -> void:
 			return
 		"ent":
 			match rec.type:
-				"bonfire", "chest", "door", "lever", "tablet":
+				"bonfire", "chest", "door", "lever", "tablet", "illusion", "torch":
 					_build_real(rec)
 					return
 				_:
@@ -228,6 +235,12 @@ static func make_actor(d: Dictionary) -> Node3D:
 
 
 static func make_entity(type: String, props: Dictionary) -> Node3D:
+	if type in ["illusion", "torch"]:
+		# nur für Vorschaubilder; in der Karte entstehen sie über die Spielfabriken
+		if type == "illusion":
+			var box := _volume(Vector3(3, 3, 0.5), Color(0.8, 0.8, 1.0))
+			return box
+		return _marker(Color(1.0, 0.6, 0.2), 0.3)
 	var holder: Node3D
 	var title := ""
 	var height := 2.0
@@ -268,6 +281,25 @@ static func make_entity(type: String, props: Dictionary) -> Node3D:
 			holder = _volume(size, Color(0.2, 0.9, 1.0) if type == "teleport" else Color(1.0, 0.62, 0.15))
 			height = size.y * 0.5 + 0.2
 			title = "Teleporter" if type == "teleport" else "Event"
+		"wall":
+			var wsize := LevelContent.v3(props.get("size"), Vector3(4, 3, 0.5))
+			holder = _volume(wsize, Color(1.0, 0.25, 0.3))
+			height = wsize.y * 0.5 + 0.2
+			title = "Unsichtbare Wand"
+		"passage":
+			var psize := LevelContent.v3(props.get("size"), Vector3(2, 6, 6))
+			holder = _volume(psize, Color(0.3, 1.0, 0.45))
+			height = psize.y * 0.5 + 0.2
+			title = "Durchgang → %s" % LevelContent.area_name(String(props.get("area", "")))
+		"hint":
+			var rad := float(props.get("radius", 4.0))
+			holder = _volume(Vector3(rad * 1.4, 2.0, rad * 1.4), Color(0.6, 0.5, 1.0))
+			height = 1.2
+			title = "Hinweis"
+		"inspect", "keyitem", "keyhole":
+			holder = _marker(Color(1.0, 0.85, 0.3), 0.16)
+			height = 0.6
+			title = {"inspect": "Untersuchen", "keyitem": "Schlüssel", "keyhole": "Schloss"}[type]
 		"light":
 			var col := Color.from_string(String(props.get("color", "")), Color(1.0, 0.75, 0.45))
 			holder = _marker(col, 0.12)

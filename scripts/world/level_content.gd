@@ -95,6 +95,15 @@ static func item_label(it: Dictionary) -> String:
 	return item_values(kind).get(str(value), str(value))
 
 
+# Ortstext, der beim Betreten eingeblendet wird (im Editor änderbar)
+static func area_name(a: String) -> String:
+	var own := String(game_data().get("area_names", {}).get(a, ""))
+	if own != "":
+		return own
+	var custom: Dictionary = game_data().get("areas", {}).get(a, {})
+	return String(custom.get("name", Areas.NAMES.get(a, a)))
+
+
 # ---------------------------------------------------------------- Glutmale
 
 # Basisliste aus main.gd plus selbst gesetzte Glutmale, in der eingestellten Reihenfolge

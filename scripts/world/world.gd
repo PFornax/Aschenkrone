@@ -85,6 +85,11 @@ func _ent(type: String, id: String, pos: Vector3, yaw: float, props: Dictionary)
 		r.over[k] = ov.props[k]
 	return r
 
+# Teil eines Rätsels: verschiebbar, aber nicht löschbar
+func _part(id: String, i: int, pos: Vector3) -> Dictionary:
+	var r: = _ent("puzzle", "%s_%d" % [id, i], pos, 0.0, {})
+	return r if not r.is_empty() else {"key": "", "p": pos, "yaw": 0.0, "props": {}, "over": {}}
+
 # Knoten merken, die zu einem Spielobjekt gehören (nur im Editor gebraucht)
 func _mark() -> Array:
 	return [get_child_count(), nav.get_child_count(), deco.get_child_count()]
@@ -883,8 +888,13 @@ func figure(pos: Vector3, yaw: float, outfit: Array, anim: String, override: = {
 
 
 func illusory_wall(id: String, center: Vector3, size: Vector3, mat: = "brick"):
-	if G.flag("wall_" + id):
+	var r: = _ent("illusion", id, center, 0.0, {"size": [size.x, size.y, size.z], "mat": mat})
+	if r.is_empty() or G.flag("wall_" + id):
 		return
+	center = r.p
+	size = LevelContent.v3(r.props.size, size)
+	mat = String(r.props.mat)
+	var m: = _mark()
 	var w = box(center, size, mat)
 	nav.remove_child(w)
 	add_child(w)
@@ -901,10 +911,16 @@ func illusory_wall(id: String, center: Vector3, size: Vector3, mat: = "brick"):
 		w.queue_free()
 		n.remove_from_group("interact")
 		n.queue_free()
+	_capture(r.key, m)
 
 
 func gate_and_lever(id: String, gate_pos: Vector3, gate_yaw: float, lever_pos: Vector3):
 	var opened = G.flag("gate_" + id)
+	var rg: = _part(id, 0, gate_pos)
+	var rl: = _part(id, 1, lever_pos)
+	gate_pos = rg.p
+	lever_pos = rl.p
+	var m: = _mark()
 	var gate = StaticBody3D.new()
 	add_child(gate)
 	gate.position = gate_pos
@@ -916,12 +932,15 @@ func gate_and_lever(id: String, gate_pos: Vector3, gate_yaw: float, lever_pos: V
 	cs.shape = sh
 	cs.position.y = 2.3
 	gate.add_child(cs)
+	_capture(rg.key, m)
+	m = _mark()
 	var post = box(lever_pos + Vector3(0, 0.4, 0), Vector3(0.3, 0.8, 0.3), "stone", Vector3.ZERO, false)
 	var handle = box(lever_pos + Vector3(0, 1.0, 0.15), Vector3(0.09, 0.8, 0.09), "iron", Vector3(0.6, 0, 0), false)
 	handle.set_meta("dynamic", true)
 	var n = Interactable.new("Hebel ziehen", Callable(), 0.3)
 	add_child(n)
 	n.position = lever_pos
+	_capture(rl.key, m)
 	if opened:
 		gate.position.y -= 4.6
 		handle.rotation.x = -0.6
@@ -943,6 +962,7 @@ var cuts: = []
 var raw_mats: = false	# Gänge sehen in jedem Gebiet gleich aus
 var gates: = []
 var tunnel_env: = {}
+var passage_off: = {}	# Zielgebiet -> im Editor geänderter oder gelöschter Durchgang
 
 # Ein Tor in einem abgetragenen Gang verschwindet, sobald seine Bedingung erfüllt ist
 func open_passages():
@@ -996,6 +1016,8 @@ func _physics_process(_delta):
 	var f: = 0.0
 	var deep: = false
 	for l in Links.of(area):
+		if passage_off.has(l.to[0]):
+			continue
 		var q: = Links.local_pos(l.mouth, l.yaw, p.global_position)
 		if not Links.inside(q):
 			continue
@@ -1252,6 +1274,13 @@ func deco_box(c: Vector3, size: Vector3, mat: String, rot: = Vector3.ZERO) -> No
 
 # Unsichtbare Sperre (nicht Teil des Navigationsnetzes)
 func blocker(c: Vector3, size: Vector3, yaw: = 0.0):
+	var r: = _ent("wall", _at(c), c, yaw, {"size": [size.x, size.y, size.z]})
+	if r.is_empty():
+		return
+	c = r.p
+	yaw = r.yaw
+	size = LevelContent.v3(r.props.size, size)
+	var m: = _mark()
 	var sb = StaticBody3D.new()
 	var cs = CollisionShape3D.new()
 	var sh = BoxShape3D.new()
@@ -1261,6 +1290,10 @@ func blocker(c: Vector3, size: Vector3, yaw: = 0.0):
 	add_child(sb)
 	sb.position = c
 	sb.rotation.y = yaw
+	_capture(r.key, m)
+
+static func _at(p: Vector3) -> String:
+	return "%.1f,%.1f,%.1f" % [p.x, p.y, p.z]
 
 func glow(pos: Vector3, col: Color, energy: float, reach: float):
 	var l = OmniLight3D.new()
@@ -2303,16 +2336,29 @@ func tablet(pos: Vector3, yaw: float, title: String, lines: Array, id: = ""):
 
 # Verschlossene Stelle, die nur Text zeigt (bis das Hindernis offen ist)
 func locked_hint(id: String, pos: Vector3, prompt: String, text: String, beyond: = []):
+	var r: = _ent("inspect", id, pos, 0.0, {"prompt": prompt, "text": text})
+	if r.is_empty():
+		return
+	pos = r.p
+	prompt = String(r.props.prompt)
+	text = String(r.props.text)
+	var m: = _mark()
 	var n = Interactable.new(prompt, func(): say(text, 4.5), 0.8)
 	n.name = "locked_" + id
 	add_child(n)
 	n.position = pos
 	when_open(id, beyond, func(_a: bool): n.remove_from_group("interact"))
+	_capture(r.key, m)
 
 # Schlüsselgegenstand; setzt "key_<id>"
 func key_item(id: String, pos: Vector3, label: String, text: String, mesh: = ""):
-	if G.flag("key_" + id):
+	var r: = _ent("keyitem", id, pos, 0.0, {"label": label, "text": text})
+	if r.is_empty() or G.flag("key_" + id):
 		return
+	pos = r.p
+	label = String(r.props.label)
+	text = String(r.props.text)
+	var mark: = _mark()
 	var n = Interactable.new(G.t(label) + G.t(" aufheben"), Callable(), 0.6)
 	add_child(n)
 	n.position = pos
@@ -2341,9 +2387,18 @@ func key_item(id: String, pos: Vector3, label: String, text: String, mesh: = "")
 		G.save_game()
 		n.remove_from_group("interact")
 		n.queue_free()
+	_capture(r.key, mark)
 
 # Schloss: öffnet "id" nur mit dem Schlüssel
 func keyhole(id: String, key: String, pos: Vector3, locked_text: String, msg: String, beyond: = [], prompt: = "Aufschließen"):
+	var r: = _ent("keyhole", id, pos, 0.0, {"prompt": prompt, "text": locked_text, "msg": msg})
+	if r.is_empty():
+		return
+	pos = r.p
+	prompt = String(r.props.prompt)
+	locked_text = String(r.props.text)
+	msg = String(r.props.msg)
+	var m: = _mark()
 	var n = Interactable.new(prompt, Callable(), 0.8)
 	n.name = "lock_" + id
 	add_child(n)
@@ -2355,13 +2410,16 @@ func keyhole(id: String, key: String, pos: Vector3, locked_text: String, msg: St
 			A.play("error_004", -6)
 			say(locked_text, 4.5)
 	when_open(id, beyond, func(_a: bool): n.remove_from_group("interact"))
+	_capture(r.key, m)
 
 # Feuerschalen in der richtigen Reihenfolge entzünden. order = Indizes in spots
 func flame_puzzle(id: String, spots: Array, order: Array, names: Array, msg: String, beyond: = [], col: = Color(0.45, 1.0, 0.75)):
 	var lit: Array = []
 	var fires: Array = []
 	for i in spots.size():
-		var p: Vector3 = spots[i]
+		var part: = _part(id, i, spots[i])
+		var p: Vector3 = part.p
+		var m: = _mark()
 		# Dieselbe Feuerschale wie ueberall im Level (tools/blender/fackelhalter.py)
 		prop("fackelhalter", p, rf(0.0, TAU))
 		cylinder_col(p, 0.5, 1.2)
@@ -2391,13 +2449,16 @@ func flame_puzzle(id: String, spots: Array, order: Array, names: Array, msg: Str
 			A.at("magic-1", p, 6, 0.7 + 0.2 * lit.size())
 			if lit.size() == (spots.size() if order.is_empty() else order.size()):
 				open_obstacle(id, msg)
+		_capture(part.key, m)
 
 # Drehbare Wächterstatuen: jede Drehung 90°. facing: 0=Nord(+z) 1=Ost(+x) 2=Süd 3=West
 func turn_puzzle(id: String, spots: Array, start: Array, want: Array, msg: String, beyond: = [], names: = []):
 	var state = start.duplicate()
 	var heads: Array = []
 	for i in spots.size():
-		var p: Vector3 = spots[i]
+		var part: = _part(id, i, spots[i])
+		var p: Vector3 = part.p
+		var m: = _mark()
 		box(p + Vector3(0, 0.3, 0), Vector3(1.4, 0.6, 1.4), "stone", Vector3.ZERO, false)
 		cylinder_col(p, 0.75, 2.0)
 		var h = Node3D.new()
@@ -2428,13 +2489,16 @@ func turn_puzzle(id: String, spots: Array, start: Array, want: Array, msg: Strin
 			create_tween().tween_property(heads[i], "rotation:y", heads[i].rotation.y + PI / 2.0, 0.45)
 			if state == want:
 				open_obstacle(id, msg)
+		_capture(part.key, m)
 
 # Bannerwinden: jede schaltet ihr Banner oben/unten; die richtige Stellung öffnet
 func banner_puzzle(id: String, spots: Array, want: Array, names: Array, msg: String, beyond: = []):
 	var state: Array = []
 	var flags_: Array = []
 	for i in spots.size():
-		var p: Vector3 = spots[i]
+		var part: = _part(id, i, spots[i])
+		var p: Vector3 = part.p
+		var m: = _mark()
 		state.append(false)
 		box(p + Vector3(0, 3.0, 0.6), Vector3(0.18, 6.0, 0.18), "wood", Vector3.ZERO, false)
 		box(p + Vector3(0, 0.55, 0), Vector3(0.5, 1.1, 0.5), "wood", Vector3.ZERO, false)
@@ -2452,7 +2516,7 @@ func banner_puzzle(id: String, spots: Array, want: Array, names: Array, msg: Str
 		add_child(n)
 		n.position = p
 		when_open(id, beyond, func(_a: bool):
-			flags_[i].position.y = spots[i].y + (5.0 if want[i] else 2.2)
+			flags_[i].position.y = p.y + (5.0 if want[i] else 2.2)
 			n.remove_from_group("interact"))
 		n.action = func():
 			state[i] = not state[i]
@@ -2461,9 +2525,16 @@ func banner_puzzle(id: String, spots: Array, want: Array, names: Array, msg: Str
 			say(G.t("%s: Banner %s.") % [G.t(names[i]), G.t("gehisst" if state[i] else "eingeholt")], 2.0)
 			if state == want:
 				open_obstacle(id, msg)
+		_capture(part.key, m)
 
 # Tutorial-/Orientierungshinweis, sobald der Spieler näher als radius kommt
 func hint(pos: Vector3, radius: float, text: String):
+	var r: = _ent("hint", _at(pos), pos, 0.0, {"radius": radius, "text": text})
+	if r.is_empty():
+		return
+	pos = r.p
+	radius = float(r.props.radius)
+	text = String(r.props.text)
 	hints.append({"pos": pos, "r": radius, "text": text, "done": false})
 
 func _check_hints():

@@ -215,6 +215,34 @@ func _props(rec: Dictionary) -> void:
 			_text(s, id, p, "msg", "Meldung", "")
 			_bool(s, id, p, "once", "Nur einmal", true)
 			_actions(F.section(box, "Löst aus", open_sections), id)
+		"wall", "illusion":
+			var wsize := LevelContent.v3(p.get("size"), Vector3(4, 3, 0.5))
+			F.vec(s, "Größe", wsize, 0.1, 500, 0.1, func(v): _prop(id, "size", LevelContent.arr(v), true))
+			if rec.type == "illusion":
+				_enum(s, id, p, "mat", "Material", MatLib.WORLD_MATS.map(func(m): return [m, m]), "brick", true)
+				F.hint(s, "Sieht wie eine Wand aus und verschwindet, wenn die Spielfigur sie untersucht.")
+		"torch":
+			_enum(s, id, p, "kind", "Art", C.TORCHES, "torch", true)
+		"hint":
+			_num(s, id, p, "radius", "Radius", 4.0, 0.5, 60, 0.5)
+			s.add_child(F.label("Text", true))
+			s.add_child(F.multiline(String(p.get("text", "")), func(t): _prop(id, "text", t)))
+		"inspect", "keyitem", "keyhole":
+			if rec.type == "keyitem":
+				_text(s, id, p, "label", "Name", "Schlüssel")
+			else:
+				_text(s, id, p, "prompt", "Aufforderung", "Untersuchen")
+			s.add_child(F.label("Text", true))
+			s.add_child(F.multiline(String(p.get("text", "")), func(t): _prop(id, "text", t)))
+			if rec.type == "keyhole":
+				_text(s, id, p, "msg", "Meldung beim Öffnen", "")
+		"puzzle":
+			F.hint(s, "Teil eines Rätsels oder einer Abkürzung. Er lässt sich verschieben, die Lösung bleibt wie im Spiel.")
+		"passage":
+			_teleport_target(s, id, p)
+			_text(s, id, p, "banner", "Text bei Ankunft", "leer = Ortsname")
+			F.hint(s, "Unverändert ist das der nahtlose Gang ins Nachbargebiet. Wird er geändert oder verschoben, arbeitet er wie eine Teleporter-Box. Löschen verschließt ihn.")
+			s.add_child(F.button("Ortsnamen ändern …", ed.dialogs.area_names))
 		"teleport", "event":
 			var size := LevelContent.v3(p.get("size"), Vector3(2, 2, 2))
 			F.vec(s, "Größe", size, 0.1, 500, 0.1, func(v): _prop(id, "size", LevelContent.arr(v)))
@@ -224,6 +252,7 @@ func _props(rec: Dictionary) -> void:
 			_bool(s, id, p, "once", "Nur einmal", rec.type == "event")
 			if rec.type == "teleport":
 				_teleport_target(s, id, p)
+				_text(s, id, p, "banner", "Text bei Ankunft", "leer = Ortsname")
 			_actions(F.section(box, "Löst zusätzlich aus" if rec.type == "teleport" else "Löst aus", open_sections), id)
 		"light":
 			F.row(s, "Farbe", F.color(Color.from_string(String(p.get("color", "")), Color(1, 0.75, 0.45)), func(c): _prop(id, "color", c.to_html(false))))
@@ -234,7 +263,7 @@ func _props(rec: Dictionary) -> void:
 func _teleport_target(s: Node, id: String, p: Dictionary) -> void:
 	var areas: Array = [["", "dieses Gebiet"]]
 	for a in Areas.NAMES:
-		areas.append([a, Areas.NAMES[a]])
+		areas.append([a, LevelContent.area_name(a)])
 	F.row(s, "Zielgebiet", F.option(areas, p.get("area", ""), func(v):
 		ed.change("Zielgebiet", [id], func():
 			ed.doc.recs[id].props.area = v

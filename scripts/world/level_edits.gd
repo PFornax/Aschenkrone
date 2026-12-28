@@ -445,6 +445,25 @@ static func spawn_entity(w: Node, e: Dictionary) -> void:
 			w.enemy(String(props.get("kind", "hollow")), p, yaw)
 		"bonfire":
 			w.bonfire(id, p, String(props.get("title", "Glutmal")))
+		"wall":
+			w.blocker(p, LevelContent.v3(props.get("size"), Vector3(4, 3, 0.5)), yaw)
+		"hint":
+			w.hint(p, float(props.get("radius", 4.0)), String(props.get("text", "")))
+		"inspect":
+			w.locked_hint(id, p, String(props.get("prompt", "Untersuchen")), String(props.get("text", "")))
+		"illusion":
+			w.illusory_wall(id, p, LevelContent.v3(props.get("size"), Vector3(4, 4, 0.6)), String(props.get("mat", "brick")))
+		"torch":
+			var mark: Array = w._mark()
+			var r: Dictionary = w._ent("torch", id, p, yaw, {"kind": String(props.get("kind", "torch"))})
+			match String(props.get("kind", "torch")):
+				"brazier":
+					w.brazier(r.p)
+				"lantern":
+					w.lantern(r.p)
+				_:
+					w.torch(r.p)
+			w._capture(r.key, mark)
 		"tablet":
 			w.tablet(p, yaw, String(props.get("title", "Steintafel")), Array(String(props.get("text", "")).split("\n", false)), id)
 		"item":

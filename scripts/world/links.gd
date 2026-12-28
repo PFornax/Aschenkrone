@@ -68,6 +68,7 @@ static func build(w: World):
 	var gates: = []
 	for l in of(w.area):
 		_tunnel(w, l.mouth, l.yaw)
+		_passage(w, l)
 		if not is_open(l.flag):
 			gates.append([l.flag, _gate(w, l.mouth, l.yaw)])
 	w.gates = gates
@@ -86,6 +87,21 @@ static func _prune(w: World):
 		if hit:
 			c.get_parent().remove_child(c)
 			c.queue_free()
+
+static func _passage(w: World, l: Dictionary):
+	var at: = world_pos(l.mouth, l.yaw, Vector3(MID.x + 1.3, H / 2.0, MID.y))
+	var r: Dictionary = w._ent("passage", String(l.to[0]), at, l.yaw, {"area": String(l.to[0]), "target": "", "banner": "", "size": [2.0, H, W], "trigger": "enter", "fade": true, "once": false, "actions": []})
+	if r.is_empty():
+		w.passage_off[l.to[0]] = true
+		return
+	if w.editor or (r.over.is_empty() and r.p.distance_to(at) < 0.01 and absf(angle_difference(r.yaw, l.yaw)) < 0.01):
+		return
+	w.passage_off[l.to[0]] = true
+	var v: = LevelVolume.new()
+	v.setup(w, "passage_%s_%s" % [w.area, l.to[0]], "teleport", r.props)
+	v.position = r.p
+	v.rotation.y = r.yaw
+	w.add_child(v)
 
 static func _box(w: World, m: Vector3, yaw: float, c: Vector3, size: Vector3, mat: String):
 	w.box(world_pos(m, yaw, c), size, mat, Vector3(0, yaw, 0))

@@ -54,5 +54,5 @@ func _fire():
 		if prompt_node:
 			prompt_node.remove_from_group("interact")
 	if kind == "teleport":
-		G.main.teleport(String(props.get("area", "")), String(props.get("target", "")), props.get("pos", []), bool(props.get("fade", true)))
+		G.main.teleport(String(props.get("area", "")), String(props.get("target", "")), props.get("pos", []), bool(props.get("fade", true)), String(props.get("banner", "")))
 	LevelEvents.run(world, props.get("actions", []))

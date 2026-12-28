@@ -10,9 +10,12 @@ const WEATHER = [["", "wie im Gebiet"], ["none", "keins"], ["rain", "Regen"], ["
 const LOOKS_DOOR = [["gitter", "Eisengitter"], ["holz", "Holztor"], ["stein", "Steinplatte"], ["eis", "Eiswand"], ["feuer", "Feuerwand"]]
 const LOOKS_LEVER = [["hebel", "Hebel"], ["winde", "Winde"]]
 const SHAPES = [["box", "Box"], ["sphere", "Kugel"], ["plane", "Ebene"], ["cylinder", "Zylinder"], ["cone", "Kegel"], ["torus", "Torus"]]
-const GAMEPLAY = [["bonfire", "Glutmal"], ["tablet", "Steintafel"], ["chest", "Truhe"], ["item", "Item am Boden"], ["door", "Tür / Sperre"], ["lever", "Hebel"], ["event", "Event-Box"], ["teleport", "Teleporter-Box"], ["light", "Lichtquelle"]]
-const TYPE_NAMES = {"object": "Objekt", "gen_light": "Licht (Gebiet)", "collider": "Unsichtbare Wand", "enemy": "Gegner", "boss": "Boss", "npc": "NPC", "item": "Item",
-	"chest": "Truhe", "bonfire": "Glutmal", "tablet": "Steintafel", "door": "Tür", "lever": "Hebel", "event": "Event-Box", "teleport": "Teleporter", "light": "Licht"}
+const GAMEPLAY = [["bonfire", "Glutmal"], ["tablet", "Steintafel"], ["chest", "Truhe"], ["item", "Item am Boden"], ["door", "Tür / Sperre"], ["lever", "Hebel"], ["event", "Event-Box"], ["teleport", "Teleporter-Box"], ["light", "Lichtquelle"], ["wall", "Unsichtbare Wand"], ["illusion", "Illusionswand"], ["torch", "Fackel / Feuerschale"], ["hint", "Hinweis beim Näherkommen"], ["inspect", "Untersuchen-Text"]]
+const TYPE_NAMES = {"object": "Objekt", "gen_light": "Licht (Gebiet)", "collider": "Kollision", "enemy": "Gegner", "boss": "Boss", "npc": "NPC", "item": "Item",
+	"chest": "Truhe", "bonfire": "Glutmal", "tablet": "Steintafel", "door": "Tür", "lever": "Hebel", "event": "Event-Box", "teleport": "Teleporter", "light": "Licht",
+	"wall": "Unsichtbare Wand", "illusion": "Illusionswand", "torch": "Fackel", "hint": "Hinweis", "inspect": "Untersuchen-Text",
+	"passage": "Durchgang", "keyitem": "Schlüssel", "keyhole": "Schloss", "puzzle": "Rätsel / Abkürzung"}
+const TORCHES = [["torch", "Wandfackel"], ["brazier", "Feuerschale"], ["lantern", "Laterne"]]
 
 
 static func enemy_name(id: String) -> String:
@@ -47,4 +50,9 @@ static func default_props(type: String, sub := "") -> Dictionary:
 		"event": return {"size": [3.0, 3.0, 3.0], "trigger": "enter", "prompt": "Untersuchen", "once": true, "actions": [{"type": "message", "text": "Etwas regt sich."}]}
 		"teleport": return {"size": [2.0, 3.0, 2.0], "trigger": "enter", "prompt": "Durchschreiten", "area": "", "target": "", "fade": true, "once": false, "actions": []}
 		"light": return {"color": "ffbf73", "energy": 2.0, "range": 8.0}
+		"wall": return {"size": [4.0, 3.0, 0.5]}
+		"illusion": return {"size": [4.0, 4.0, 0.6], "mat": "brick"}
+		"torch": return {"kind": "torch"}
+		"hint": return {"radius": 4.0, "text": "Ein Hinweis für den Spieler."}
+		"inspect": return {"prompt": "Untersuchen", "text": "Hier ist nichts Besonderes."}
 	return {}
