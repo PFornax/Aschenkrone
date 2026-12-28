@@ -192,8 +192,8 @@ func _asset(key: String) -> Dictionary:
 func area_names() -> void:
 	var v := _window("Ortsnamen", Vector2i(520, 560))
 	F.hint(v, "Dieser Text wird eingeblendet, wenn man ein Gebiet betritt. Leer = Name aus dem Spiel.")
-	for a in Areas.NAMES:
-		F.row(v, Areas.NAMES[a], F.text(String(ed.doc.game.get("area_names", {}).get(a, "")), Areas.NAMES[a], func(t):
+	for a in Areas.all_names():
+		F.row(v, Areas.all_names()[a], F.text(String(ed.doc.game.get("area_names", {}).get(a, "")), Areas.all_names()[a], func(t):
 			ed.change("Ortsname", [], func():
 				var names: Dictionary = ed.doc.game.get("area_names", {}).duplicate()
 				if t == "":
@@ -201,6 +201,53 @@ func area_names() -> void:
 				else:
 					names[a] = t
 				ed.doc.game["area_names"] = names)), 220)
+
+
+# Neues, leeres Gebiet anlegen
+func new_area() -> void:
+	var v := _window("Neues Gebiet", Vector2i(460, 420))
+	var d := {"name": "Neues Gebiet", "width": 60.0, "depth": 60.0, "floor": "cobble", "sky": "tag", "walls": true, "music": "area1"}
+	var name_edit := LineEdit.new()
+	name_edit.text = d.name
+	F.row(v, "Name", name_edit, 150)
+	F.row(v, "Breite (m)", F.spin(60, 10, 500, 1, func(x): d.width = x), 150)
+	F.row(v, "Tiefe (m)", F.spin(60, 10, 500, 1, func(x): d.depth = x), 150)
+	F.row(v, "Boden", F.option(MatLib.WORLD_MATS.map(func(m): return [m, m]), d.floor, func(x): d.floor = x), 150)
+	F.row(v, "Himmel", F.option([["tag", "Tag"], ["abend", "Abend"], ["nacht", "Nacht"], ["hoehle", "Höhle"]], d.sky, func(x): d.sky = x), 150)
+	F.row(v, "Musik", F.option(C.MUSIC.map(func(n): return [n, n if n != "" else "Stille"]), d.music, func(x): d.music = x), 150)
+	F.row(v, "Randmauern", F.check(true, func(x): d.walls = x), 150)
+	F.hint(v, "Man erreicht das Gebiet über eine Teleporter-Box in einem anderen Gebiet. Für den Rückweg braucht es hier ebenfalls eine.")
+	v.add_child(F.button("Anlegen und öffnen", func():
+		d.name = name_edit.text if name_edit.text != "" else "Neues Gebiet"
+		var g := LevelContent.game_data().duplicate(true)
+		var areas: Dictionary = g.get("areas", {})
+		var n := 1
+		while areas.has("eigen%d" % n):
+			n += 1
+		var id := "eigen%d" % n
+		areas[id] = d
+		g["areas"] = areas
+		LevelContent.save_game_data(g)
+		ed.doc.game["areas"] = areas.duplicate(true)
+		close()
+		ed.refresh_menus()
+		ed.switch_area(id)))
+
+
+func delete_area() -> void:
+	var id: String = ed.doc.area
+	if not Areas.custom_areas().has(id):
+		message("Gebiet löschen", "Nur selbst angelegte Gebiete lassen sich löschen.")
+		return
+	confirm("Gebiet löschen", "Dieses Gebiet mit allem darin löschen?", "Löschen", func():
+		var g := LevelContent.game_data().duplicate(true)
+		g.areas.erase(id)
+		LevelContent.save_game_data(g)
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(LevelEdits.edits_path(id)))
+		ed.doc.game["areas"] = g.areas.duplicate(true)
+		ed.doc.saved_revision = ed.doc.revision
+		ed.refresh_menus()
+		ed.open_area("hub"))
 
 
 func add_menu(at: Vector2, drop := Vector2.INF) -> void:
@@ -726,7 +773,7 @@ func keymap() -> void:
 # ================================================================ Himmel und Atmosphäre
 
 func atmosphere() -> void:
-	var v := _window("Himmel, Wetter und Atmosphäre – " + String(Areas.NAMES[ed.doc.area]), Vector2i(500, 680))
+	var v := _window("Himmel, Wetter und Atmosphäre – " + LevelContent.area_name(ed.doc.area), Vector2i(500, 680))
 	F.hint(v, "Änderungen gelten sofort in der Ansicht „wie im Spiel“ (%s). ↺ stellt den Wert des Gebiets wieder her." % ed.prefs.combo_of("view_game"))
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -828,7 +875,7 @@ func bonfire_order() -> void:
 		bonfire_order.call_deferred()
 	var area := ""
 	var sorted: Array = []
-	for a in Areas.NAMES:
+	for a in Areas.all_names():
 		for id in ids:
 			if all[id][0] == a:
 				sorted.append(id)
@@ -836,7 +883,7 @@ func bonfire_order() -> void:
 		var id: String = sorted[n]
 		if all[id][0] != area:
 			area = all[id][0]
-			var head := F.label(Areas.NAMES.get(area, area))
+			var head := F.label(LevelContent.area_name(area))
 			head.add_theme_font_override("font", T.font(700))
 			list.add_child(head)
 		var h := HBoxContainer.new()

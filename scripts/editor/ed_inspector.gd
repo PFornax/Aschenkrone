@@ -291,7 +291,7 @@ func _phases(s: Node, id: String, p: Dictionary, count: int) -> void:
 
 func _teleport_target(s: Node, id: String, p: Dictionary) -> void:
 	var areas: Array = [["", "dieses Gebiet"]]
-	for a in Areas.NAMES:
+	for a in Areas.all_names():
 		areas.append([a, LevelContent.area_name(a)])
 	F.row(s, "Zielgebiet", F.option(areas, p.get("area", ""), func(v):
 		ed.change("Zielgebiet", [id], func():
@@ -454,8 +454,8 @@ func _actions(s: Node, id: String) -> void:
 				F.row(v, "Wert", _value_control(String(a.get("kind", "runes")), a.get("value", 1), func(x): put.call("value", x)), 70)
 			"teleport":
 				var areas: Array = [["", "dieses Gebiet"]]
-				for ar in Areas.NAMES:
-					areas.append([ar, Areas.NAMES[ar]])
+				for ar in Areas.all_names():
+					areas.append([ar, LevelContent.area_name(ar)])
 				F.row(v, "Gebiet", F.option(areas, a.get("area", ""), func(x): put.call("area", x, true)), 70)
 				F.row(v, "Ziel", F.option(ed.targets_of(String(a.get("area", "")), id), a.get("target", ""), func(x): put.call("target", x)), 70)
 			"weather":

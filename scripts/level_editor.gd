@@ -421,10 +421,12 @@ func refresh_menus() -> void:
 		menubar.remove_child(c)
 		c.queue_free()
 	var areas: Array = []
-	for a in Areas.NAMES:
-		areas.append([Areas.NAMES[a], switch_area.bind(a)])
+	for a in Areas.all_names():
+		areas.append([LevelContent.area_name(a), switch_area.bind(a)])
 	_menu("Datei", [
 		["Gebiet öffnen", _submenu(areas)],
+		["Neues Gebiet …", func(): dialogs.new_area()],
+		["Dieses Gebiet löschen …", func(): if world: dialogs.delete_area()],
 		["Speichern", save, "save"], null,
 		["Asset importieren …", func(): dialogs.import_asset(), "import"],
 		["Material importieren …", func(): dialogs.import_material()], null,
@@ -497,8 +499,8 @@ func _show_start() -> void:
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
 	v.add_child(grid)
-	for a in Areas.NAMES:
-		var b := F.button(String(Areas.NAMES[a]), open_area.bind(a))
+	for a in Areas.all_names():
+		var b := F.button(LevelContent.area_name(a), open_area.bind(a))
 		b.custom_minimum_size = Vector2(240, 44)
 		if a == prefs.v("last_area"):
 			b.add_theme_color_override("font_color", T.ACCENT)
@@ -517,12 +519,12 @@ func switch_area(a: String) -> void:
 
 
 func open_area(a: String) -> void:
-	if loading or not Areas.NAMES.has(a):
+	if loading or not Areas.all_names().has(a):
 		return
 	loading = true
 	dialogs.close()
 	cancel_transform()
-	status("Lade %s …" % Areas.NAMES[a])
+	status("Lade %s …" % LevelContent.area_name(a))
 	if start_screen:
 		start_screen.visible = false
 	await get_tree().process_frame
@@ -563,7 +565,7 @@ func open_area(a: String) -> void:
 	refresh_outliner()
 	inspector.rebuild()
 	_update_title()
-	status("%s geladen. %s öffnet „Hinzufügen“, F1 die Kurzanleitung." % [Areas.NAMES[a], prefs.combo_of("add")])
+	status("%s geladen. %s öffnet „Hinzufügen“, F1 die Kurzanleitung." % [LevelContent.area_name(a), prefs.combo_of("add")])
 	loading = false
 
 
@@ -716,7 +718,7 @@ func _update_title() -> void:
 	if world == null:
 		title_label.text = ""
 		return
-	title_label.text = "%s%s" % ["● " if doc.dirty() else "", Areas.NAMES[doc.area]]
+	title_label.text = "%s%s" % ["● " if doc.dirty() else "", LevelContent.area_name(doc.area)]
 
 
 # ================================================================ Änderungen

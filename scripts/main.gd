@@ -413,7 +413,7 @@ func enter_area(area: String, spawn: String):
 	_spawn_drop()
 	cam_rig.cam.current = true
 	cam_rig.snap()
-	A.music(Areas.MUSIC[area])
+	A.music(Areas.music(area))
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	hud.banner(LevelContent.area_name(area), "", 3.5)
@@ -469,7 +469,7 @@ func walk_through(link: Dictionary):
 	cam_rig.carry(turn, at, focus_off)
 	cam_rig.cam.current = true
 	world._physics_process(0.0)
-	A.music(Areas.MUSIC[to[0]])
+	A.music(Areas.music(to[0]))
 	G.save_game()
 	await get_tree().physics_frame
 	busy = false
@@ -966,7 +966,7 @@ func boss_defeated(b: Boss):
 		world.fog_gate = null
 	C.rumble_double(0.5, 0.8, 0.35, 0.2)
 	hud.banner(G.t("FEIND BESIEGT"), G.t("+%d Runen") % int(info.get("runes", 5000)), 4.5, Color(1.0, 0.82, 0.35))
-	A.music(Areas.MUSIC[G.S.area], 3.0)
+	A.music(Areas.music(G.S.area), 3.0)
 	busy = false
 	player.god = false
 	set_control(true)

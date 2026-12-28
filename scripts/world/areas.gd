@@ -41,12 +41,49 @@ static func _generate(w: World, area: String):
 		"wald": Areas3.wald(w)
 		"gipfel": Areas3.gipfel(w)
 		"riss": Areas4.riss(w)
+		_: _custom(w, custom_areas().get(area, {}))
 	_notes(w, area)
 	_weapon_chests(w, area)
 	Geheim.add(w)
 	Biome.decorate(w)
 	Links.build(w)
 	w.rails()
+
+# ---------------------------------------------------------------- Selbst angelegte Gebiete
+
+const SKIES: = {
+	"tag": {"top": Color(0.22, 0.34, 0.55), "hor": Color(0.62, 0.66, 0.72), "amb": Color(0.7, 0.72, 0.78), "amb_e": 1.0, "sun": Color(1.0, 0.92, 0.78), "sun_e": 1.1, "fog": Color(0.55, 0.58, 0.64), "fog_d": 0.002},
+	"abend": {"top": Color(0.1, 0.08, 0.18), "hor": Color(0.75, 0.36, 0.16), "amb": Color(0.6, 0.45, 0.42), "amb_e": 1.2, "sun": Color(1.0, 0.62, 0.34), "sun_e": 0.9, "fog": Color(0.35, 0.2, 0.16), "fog_d": 0.004},
+	"nacht": {"top": Color(0.01, 0.015, 0.05), "hor": Color(0.08, 0.11, 0.2), "amb": Color(0.34, 0.4, 0.62), "amb_e": 1.6, "sun": Color(0.6, 0.7, 1.0), "sun_e": 0.45, "fog": Color(0.06, 0.08, 0.14), "fog_d": 0.006},
+	"hoehle": {"top": Color(0.01, 0.012, 0.012), "hor": Color(0.04, 0.05, 0.05), "amb": Color(0.45, 0.42, 0.38), "amb_e": 1.8, "sun": Color(0.6, 0.6, 0.65), "sun_e": 0.1, "fog": Color(0.05, 0.05, 0.05), "fog_d": 0.012},
+}
+
+static func custom_areas() -> Dictionary:
+	return LevelContent.game_data().get("areas", {})
+
+static func all_names() -> Dictionary:
+	var out: = NAMES.duplicate()
+	for a in custom_areas():
+		out[a] = String(custom_areas()[a].get("name", a))
+	return out
+
+static func music(a: String) -> String:
+	return String(MUSIC[a]) if MUSIC.has(a) else String(custom_areas().get(a, {}).get("music", "area1"))
+
+# Leeres Gebiet: Boden, auf Wunsch Randmauern, ein Startpunkt. Alles Weitere kommt aus dem Editor.
+static func _custom(w: World, d: Dictionary):
+	w.environment(SKIES.get(String(d.get("sky", "tag")), SKIES.tag).duplicate())
+	var wx: = float(d.get("width", 60.0)) / 2.0
+	var dz: = float(d.get("depth", 60.0)) / 2.0
+	var floor_mat: = String(d.get("floor", "cobble"))
+	w.floor_(-wx, -dz, wx, dz, 0.0, floor_mat)
+	if bool(d.get("walls", true)):
+		var h: = 6.0
+		w.wall(Vector2(-wx, -dz), Vector2(wx, -dz), 0.0, h)
+		w.wall(Vector2(-wx, dz), Vector2(wx, dz), 0.0, h)
+		w.wall(Vector2(-wx, -dz), Vector2(-wx, dz), 0.0, h)
+		w.wall(Vector2(wx, -dz), Vector2(wx, dz), 0.0, h)
+	w.spawn("start_" + w.area, Vector3(0, 0.1, -dz + 4.0), 0.0)
 
 const NAMES: = {"friedhof": "Das Gräberfeld der Wache", "hub": "Der Aschenhort", "vorstadt": "Die Gefallene Vorstadt", "mond": "Der Mondscheingarten", "sturm": "Die Sturmfeste", "gruft": "Die Weinende Gruft", "felder": "Die Hundert-Tage-Felder", "wald": "Der Flüsterwald", "gipfel": "Der Sonnensteig", "kluft": "Die Schattenkluft", "riss": "Das Land hinter dem Gewitter"}
 const MUSIC: = {"friedhof": "area1", "hub": "hub", "vorstadt": "area1", "mond": "area2", "sturm": "area3", "gruft": "area4", "felder": "area5", "kluft": "area3", "wald": "area6", "gipfel": "area7", "riss": "area3"}
