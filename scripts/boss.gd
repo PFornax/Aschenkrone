@@ -19,6 +19,7 @@ const KITS: = {
 const FINISHERS: = ["koenig", "klinge", "frost"]
 
 var id: = ""
+var _themed: = false
 var phase: = 1
 var phases: = 2
 var active: = false
@@ -410,7 +411,13 @@ func apply_phase_look():
 		a.erase("ready")
 	for c in aura.get_children():
 		c.queue_free()
+	_themed = false
 	kit.look(self)
+	if not _themed and String(over.get(id, {}).get("theme%d" % phase, "")) != "":
+		theme("")
+	var w = G.main.world
+	if w.has_method("show_phase"):
+		w.show_phase(id, phase)
 
 func end_transition():
 	if not applied:
@@ -641,8 +648,19 @@ func summon(t: String, n: int, hp_v: float):
 		e.rise()
 		summons.append(e)
 
+# Die Kulisse je Phase lässt sich im Level-Editor ersetzen ("theme2", "theme3")
 func theme(t: String):
+	_themed = true
+	if has_meta("no_theme"):
+		return
+	var own: = String(over.get(id, {}).get("theme%d" % phase, ""))
+	if own != "":
+		t = own
 	var w = G.main.world
+	if t == "none":
+		if w.has_method("reset_arena_theme"):
+			w.reset_arena_theme()
+		return
 	if w.has_method("arena_theme"):
 		w.arena_theme(t)
 

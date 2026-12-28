@@ -223,7 +223,10 @@ static func add_object(w: Node, a: Dictionary, copy: Node3D = null) -> void:
 	if n == null:
 		push_warning("Level-Änderung: Objekt nicht ladbar (%s)" % str(a.get("scene", a.get("shape", ""))))
 		return
-	w.deco.add_child(n)
+	# Nur in einer Bossphase sichtbare Objekte kommen in eine eigene Kiste
+	var tag := String(a.get("phase", ""))
+	var home: Node = w.deco if tag == "" else w.phase_box(tag)
+	home.add_child(n)
 	n.position = _v(a.get("p", [0, 0, 0]))
 	n.rotation = _v(a.get("r", [0, 0, 0]))
 	n.scale = _v(a.get("s", [1, 1, 1]))
@@ -234,7 +237,7 @@ static func add_object(w: Node, a: Dictionary, copy: Node3D = null) -> void:
 	if mode != "none":
 		var body := make_body(n, mode, a.get("hitbox", {}))
 		if body:
-			w.nav.add_child(body)
+			(w.nav if tag == "" else home).add_child(body)
 
 
 static func data_mat(w: Node, a: Dictionary) -> Dictionary:
@@ -501,6 +504,8 @@ static func spawn_entity(w: Node, e: Dictionary) -> void:
 
 
 static func spawn_entities(w: Node) -> void:
+	for tag in w.phase_boxes:
+		w.show_phase(tag.get_slice(":", 0), 1)
 	for e in w.edits.get("entities", []):
 		spawn_entity(w, e)
 

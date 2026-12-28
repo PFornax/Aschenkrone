@@ -112,7 +112,7 @@ func look(b):
 		Fx.fire(b.aura, Vector3(0, 2.9, -0.5), 2.0, Color(1.0, 0.45, 0.05))
 		b.glow(SUN, 2.0, 10.0, 2.0, 60, 1.4, 0.05)
 		# Der Thronhof brennt, sobald der Sonnenkoenig erwacht
-		G.main.world.arena_theme("inferno")
+		b.theme("inferno")
 		return
 	# Phase 3: eine voellig andere, riesige Gestalt
 	for n in b.attach_nodes:

@@ -151,6 +151,10 @@ func _props(rec: Dictionary) -> void:
 			F.row(s0, "Name", F.text(rec.get("name", ""), "Name", func(t):
 				ed.change("Umbenennen", [id0], func(): ed.doc.recs[id0]["name"] = t)
 				ed.refresh_outliner()))
+			var tags: Array = ed.phase_tags()
+			if tags.size() > 1:
+				F.row(s0, "Sichtbar in", F.option(tags, rec.get("phase", ""), func(v):
+					ed.change("Sichtbarkeit", [id0], func(): ed.doc.recs[id0]["phase"] = v)))
 			F.hint(s0, String(rec.get("shape", "")) if rec.get("shape", "") != "" else "%s %s" % [rec.get("scene", ""), rec.get("child", "")])
 		return
 	var id: String = rec.id
@@ -159,6 +163,7 @@ func _props(rec: Dictionary) -> void:
 	var s := F.section(box, C.TYPE_NAMES.get(rec.type, rec.type), open_sections)
 	match rec.type:
 		"enemy":
+			s.add_child(F.button("Animationen ansehen …", ed.show_animations))
 			var d: Dictionary = EnemyData.get_type(String(p.get("kind", "hollow")))
 			_enum(s, id, p, "kind", "Art", C.enemies(), "hollow", true)
 			_text(s, id, p, "name", "Name", String(d.get("name", "")))
@@ -169,6 +174,7 @@ func _props(rec: Dictionary) -> void:
 			_enum(s, id, p, "spawn", "Erscheint", [["start", "von Anfang an"], ["event", "erst durch ein Event"]], "start")
 			_items(F.section(box, "Beute beim Tod", open_sections), id, "loot", true)
 		"boss":
+			s.add_child(F.button("Animationen ansehen …", ed.show_animations))
 			var bid := String(p.get("boss", "wendel"))
 			Boss.over = {}
 			var info: Dictionary = Boss.info(bid)
@@ -184,7 +190,9 @@ func _props(rec: Dictionary) -> void:
 			_num(s, id, p, "size", "Größe ×", 1.0, 0.3, 4, 0.05)
 			_num(s, id, p, "dmg", "Schaden ×", 1.0, 0, 20, 0.05)
 			_items(F.section(box, "Zusätzliche Beute", open_sections), id, "loot", true)
+			_phases(F.section(box, "Phasen und Arenen", open_sections), id, p, int(info.get("phases", 1)))
 		"npc":
+			s.add_child(F.button("Animationen ansehen …", ed.show_animations))
 			var look: Dictionary = Npc.LOOK.get(String(p.get("look", "lenz")), {})
 			if custom:
 				_enum(s, id, p, "look", "Aussehen", C.npcs(), "lenz", true)
@@ -259,6 +267,26 @@ func _props(rec: Dictionary) -> void:
 			F.row(s, "Farbe", F.color(Color.from_string(String(p.get("color", "")), Color(1, 0.75, 0.45)), func(c): _prop(id, "color", c.to_html(false))))
 			_num(s, id, p, "energy", "Stärke", 2.0, 0, 50, 0.1)
 			_num(s, id, p, "range", "Reichweite", 8.0, 0.5, 100, 0.5)
+
+
+const THEMES = [["", "wie im Spiel"], ["none", "keine (normales Gebiet)"], ["inferno", "Flammenhof"], ["dream", "Traum"], ["blizzard", "Schneesturm"], ["clouds", "Wolkenmeer"], ["cosmos", "Sternenraum"], ["kluft", "Aschesturm"]]
+
+
+func _phases(s: Node, id: String, p: Dictionary, count: int) -> void:
+	var h := HBoxContainer.new()
+	var shown: int = ed.phase_view.get("phase", 0) if ed.phase_view.get("id", "") == id else 0
+	for n in count + 1:
+		var b := F.button("Aus" if n == 0 else ["Phase I", "Phase II", "Phase III"][n - 1], func():
+			ed.show_boss_phase(id, n)
+			rebuild.call_deferred())
+		b.toggle_mode = true
+		b.set_pressed_no_signal(n == shown)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(b)
+	s.add_child(h)
+	for n in range(2, count + 1):
+		_enum(s, id, p, "theme%d" % n, "Arena %s" % ["II", "III"][n - 2], THEMES, "")
+	F.hint(s, "„Phase“ zeigt Gestalt und Arena direkt in der Ansicht. Eigene Objekte erscheinen nur in einer Phase, wenn man bei ihnen „Sichtbar in“ einstellt. Ihre Animationen: Menü Ansicht, Animationsvorschau.")
 
 
 func _teleport_target(s: Node, id: String, p: Dictionary) -> void:

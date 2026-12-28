@@ -962,6 +962,7 @@ var cuts: = []
 var raw_mats: = false	# Gänge sehen in jedem Gebiet gleich aus
 var gates: = []
 var tunnel_env: = {}
+var phase_boxes: = {}	# "boss:phase" -> Node3D mit Objekten nur dieser Phase
 var passage_off: = {}	# Zielgebiet -> im Editor geänderter oder gelöschter Durchgang
 
 # Ein Tor in einem abgetragenen Gang verschwindet, sobald seine Bedingung erfüllt ist
@@ -1667,6 +1668,24 @@ static func _bark() -> StandardMaterial3D:
 # ---------------------------------------------------------------- Phasen-Looks
 
 # Stärke und Radius der leuchtenden Schattenadern im Boden der Schattenkluft-Arena
+func phase_box(tag: String) -> Node3D:
+	if not phase_boxes.has(tag):
+		var n: = Node3D.new()
+		n.name = "phase_" + tag.replace(":", "_")
+		add_child(n)
+		phase_boxes[tag] = n
+	return phase_boxes[tag]
+
+# Zeigt die Objekte der laufenden Phase, die der anderen Phasen desselben Bosses verschwinden
+func show_phase(bid: String, phase: int):
+	for tag in phase_boxes:
+		if tag.get_slice(":", 0) != bid:
+			continue
+		var on: = int(tag.get_slice(":", 1)) == phase
+		phase_boxes[tag].visible = on
+		for cs in phase_boxes[tag].find_children("*", "CollisionShape3D", true, false):
+			cs.set_deferred("disabled", not on)
+
 func _kluft_riss(g: float, r: float):
 	for n in get_tree().get_nodes_in_group("kluft_riss"):
 		var m = n.material_override
@@ -1675,6 +1694,8 @@ func _kluft_riss(g: float, r: float):
 			m.set_shader_parameter("glow_radius", r)
 
 func reset_arena_theme():
+	for tag in phase_boxes:
+		show_phase(tag.get_slice(":", 0), 1)
 	_kluft_riss(1.8 if G.flag("boss_drache") else 2.2, 20.0 if G.flag("boss_drache") else 24.0)
 	if theme_node == null:
 		return

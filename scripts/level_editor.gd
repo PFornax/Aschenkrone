@@ -17,6 +17,7 @@ const Inspector = preload("res://scripts/editor/ed_inspector.gd")
 const Dialogs = preload("res://scripts/editor/ed_dialogs.gd")
 const Browser = preload("res://scripts/editor/ed_browser.gd")
 const CutscenePanel = preload("res://scripts/editor/ed_cutscene.gd")
+const AnimView = preload("res://scripts/editor/ed_anim.gd")
 
 const VOLUMES = ["teleport", "event", "wall", "passage", "hint"]
 const ACTORS = ["enemy", "boss", "npc"]
@@ -97,6 +98,7 @@ var name_cache: Dictionary = {}
 var pending: Dictionary = {}
 var browser: PanelContainer
 var cine_panel: PanelContainer
+var phase_view: Dictionary = {}	# laufende Bossphasen-Vorschau {id, phase, holder}
 var env_dirty := false
 var grid_center := Vector3.INF
 var autosave_t := 0.0
@@ -462,6 +464,7 @@ func refresh_menus() -> void:
 		["Von oben", look_from.bind("top"), "view_top"], ["Von vorne", look_from.bind("front"), "view_front"], ["Von der Seite", look_from.bind("side"), "view_side"], null,
 		["Einrasten", toggle_pref.bind("snap"), "toggle_snap"], ["Achsen des Objekts (lokal)", toggle_pref.bind("local_axes"), "toggle_local"], null,
 		["Outliner zeigen", toggle_pref.bind("show_outliner")], ["Inspektor zeigen", toggle_pref.bind("show_inspector")], null,
+		["Animationsvorschau …", func(): show_animations()],
 		["Vollbild", toggle_fullscreen, "fullscreen"],
 		["Größe der Oberfläche", _submenu([["Automatisch", set_ui_scale.bind(0.0)], ["75 %", set_ui_scale.bind(0.75)], ["100 %", set_ui_scale.bind(1.0)], ["125 %", set_ui_scale.bind(1.25)], ["150 %", set_ui_scale.bind(1.5)], ["175 %", set_ui_scale.bind(1.75)], ["200 %", set_ui_scale.bind(2.0)]])]])
 	_menu("Karte", [
@@ -574,6 +577,7 @@ func _freeze(n: Node) -> void:
 
 
 func _close_world() -> void:
+	clear_boss_phase()
 	if cine_panel != null and cine_panel.visible:
 		show_cutscenes(false)
 	selection.clear()
@@ -728,6 +732,10 @@ func _on_doc_changed(ids: Array, meta: bool) -> void:
 	for id in ids:
 		visuals.sync(doc, id)
 	view.apply(view.mode)
+	if not phase_view.is_empty():
+		if phase_view.id in ids:
+			show_boss_phase.call_deferred(phase_view.id, phase_view.phase)
+		_phase_visibility()
 	_apply_labels()
 	lines_dirty = true
 	outliner_dirty = true
@@ -1273,6 +1281,116 @@ func show_cutscenes(on: bool, pick := "") -> void:
 	else:
 		cine_panel.stop()
 	lines_dirty = true
+
+
+# ---- Bossphasen ansehen
+
+# Stellt den Boss samt Kulisse in der gewählten Phase hin; 0 beendet die Vorschau
+func show_boss_phase(id: String, n: int) -> void:
+	clear_boss_phase()
+	if n <= 0 or world == null or not doc.alive(id):
+		return
+	var rec: Dictionary = doc.recs[id]
+	var bid := String(rec.props.get("boss", ""))
+	if not Boss.KITS.has(bid):
+		return
+	set_view(4)
+	view.restore()
+	if world.arenas.has(bid):
+		world.select_arena(bid)
+	else:
+		world.arena_center = rec.p
+		world.arena_radius = float(rec.props.get("radius", 14.0))
+	Boss.over[bid] = rec.props.duplicate(true)
+	var holder := Node3D.new()
+	world.add_child(holder)
+	var b := Boss.new()
+	b.init_boss(bid)
+	b.position = rec.p
+	b.yaw = rec.r.y
+	holder.add_child(b)
+	b.set_physics_process(false)
+	b.set_process(false)
+	phase_view = {"id": id, "phase": n, "holder": holder, "bid": bid}
+	_phase_visibility()
+	# Bosse mit Partner hängen ihn erst im nächsten Bild ein
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not is_instance_valid(b) or phase_view.get("holder") != holder:
+		return
+	for node in holder.find_children("*", "", true, false):
+		if node is Boss:
+			node.set_physics_process(false)
+	view.restore()
+	for i in n - 1:
+		b.applied = false
+		b.apply_phase_look()
+	if b.rig != null:
+		b.rig.rotation.y = rec.r.y
+		b.rig.play(String(b.d.get("idle", "Idle")))
+	view.apply(view.mode)
+	status("Phase %d von „%s“. Im Inspektor „Aus“ beendet die Vorschau." % [n, display_name(id)])
+
+
+func clear_boss_phase() -> void:
+	if phase_view.is_empty():
+		return
+	var holder = phase_view.holder
+	phase_view = {}
+	if world == null:
+		return
+	view.restore()
+	if is_instance_valid(holder):
+		for node in holder.find_children("*", "", true, false):
+			for g in [&"interact", &"enemy", &"boss"]:
+				if node.is_in_group(g):
+					node.remove_from_group(g)
+		world.remove_child(holder)
+		holder.queue_free()
+	world.reset_arena_theme()
+	_phase_visibility()
+	view.apply(view.mode)
+
+
+# Markierung des Bosses und Objekte, die nur in einer Phase da sind
+func _phase_visibility() -> void:
+	for id in doc.recs:
+		if not doc.alive(id) or not visuals.entries.has(id):
+			continue
+		var rec: Dictionary = doc.recs[id]
+		var on := true
+		if rec.type == "boss":
+			on = phase_view.is_empty() or id != phase_view.id
+		elif String(rec.get("phase", "")) != "":
+			on = phase_view.is_empty() or String(rec.phase).get_slice(":", 0) != phase_view.bid or int(String(rec.phase).get_slice(":", 1)) == int(phase_view.phase)
+		else:
+			continue
+		for node in visuals.entries[id].roots:
+			node.visible = on and not hidden_ids.has(id)
+
+
+# Auswahl für „Sichtbar in“: die Bosse dieses Gebiets und ihre Phasen
+func phase_tags() -> Array:
+	var out := [["", "immer"]]
+	for id in doc.recs:
+		var rec: Dictionary = doc.recs[id]
+		if rec.type == "boss" and doc.alive(id):
+			var bid := String(rec.props.get("boss", ""))
+			var info: Dictionary = Boss.info(bid)
+			for n in int(info.get("phases", 1)):
+				out.append(["%s:%d" % [bid, n + 1], "%s: nur Phase %d" % [info.get("name", bid), n + 1]])
+	return out
+
+
+func show_animations() -> void:
+	var start := ""
+	if doc != null and doc.alive(active):
+		var rec: Dictionary = doc.recs[active]
+		match rec.type:
+			"boss": start = "boss:%s:1" % rec.props.get("boss", "")
+			"enemy": start = "enemy:%s" % rec.props.get("kind", "")
+			"npc": start = "npc:%s" % rec.props.get("look", "")
+	AnimView.open(self, start)
 
 
 # ---- Content-Browser und Ziehen in die Ansicht

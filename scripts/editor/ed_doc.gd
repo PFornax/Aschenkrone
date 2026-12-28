@@ -192,7 +192,7 @@ func load_world(a: String, w: World) -> void:
 		if id == "":
 			id = new_id("a_")
 		var rec := record(id, "add", "object", LevelContent.v3(x.get("p")), LevelContent.v3(x.get("r")), LevelContent.v3(x.get("s"), Vector3.ONE))
-		for k in ["scene", "child", "shape", "collision", "name", "source"]:
+		for k in ["scene", "child", "shape", "collision", "name", "source", "phase"]:
 			rec[k] = String(x.get(k, ""))
 		rec.hit = x.get("hitbox", {})
 		recs[id] = rec
@@ -256,7 +256,7 @@ func to_data() -> Dictionary:
 			if n.deleted:
 				continue
 			var x := {"id": id, "p": LevelContent.arr(n.p), "r": LevelContent.arr(n.r), "s": LevelContent.arr(n.s)}
-			for k in ["scene", "child", "shape", "collision", "name", "source"]:
+			for k in ["scene", "child", "shape", "collision", "name", "source", "phase"]:
 				x[k] = n.get(k, "")
 			if not n.hit.is_empty():
 				x["hitbox"] = n.hit
