@@ -100,6 +100,14 @@ static func screenshake(amt: float, dir: Vector3 = Vector3.ZERO):
 static func hit_package(actor, hit_pos: Vector3, hit_dir: Vector3, dmg: float, poise_dmg: float, _from_actor = null, info: Dictionary = {}):
 	var heavy = poise_dmg >= 35.0 or info.get("kind", "") == "heavy" or dmg >= 55.0
 	var crit = info.get("crit", false)
+	# Eigener Treffer: leicht knapp und hell, schwer mit Wucht
+	if _from_actor != null and _from_actor == G.main.player:
+		if crit:
+			C.rumble(0.8, 1.0, 0.35, true)
+		elif heavy:
+			C.rumble(0.45, 0.65, 0.16)
+		else:
+			C.rumble(0.45, 0.15, 0.08)
 	var col = Color(1.0, 0.78, 0.42) if not crit else Color(1.0, 0.4, 0.08)
 	var parent = G.main.fx_root
 	# 1. Gerichtete Funken + Impact-Blitz am Einschlagpunkt
@@ -142,6 +150,7 @@ static func finisher(parent: Node3D, pos: Vector3, dir: Vector3, col: Color = Co
 	_impact_light(parent, pos, col, 4.0, 9.0)
 	# Kamera: kraeftiger Stoss + kurzer Zoom-Kick
 	screenshake(0.72, dir)
+	C.rumble(0.8, 1.0, 0.6, true)
 	var m = G.main
 	if m and m.cam_rig:
 		m.cam_rig.punch(3.2)

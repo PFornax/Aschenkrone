@@ -55,7 +55,7 @@ func _ready():
 	speech = _label(27, Color(0.93, 0.9, 0.84))
 	hint = _label(15, Color(0.5, 0.48, 0.45))
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	hint.text = "[E] Weiter    [Esc] Überspringen"
+	hint.text = C.fmt(G.t("{interact}  Weiter      Start  Überspringen" if C.device == "pad" else "{interact}  Weiter      Esc  Überspringen"))
 	visible = false
 	set_process(false)
 
@@ -287,8 +287,8 @@ func _unhandled_input(e):
 	if e.is_action_pressed("menu"):
 		get_viewport().set_input_as_handled()
 		_skip_all()
-	elif e.is_action_pressed("interact") or e.is_action_pressed("ui_accept"):
-		if e.is_action_pressed("evade"):
+	elif e.is_action_pressed("interact") or e.is_action_pressed("ui_accept") or (e is InputEventJoypadButton and e.pressed and e.button_index == C.confirm_button()):
+		if e.is_action_pressed("evade") and not e is InputEventJoypadButton:
 			return
 		get_viewport().set_input_as_handled()
 		if t > 0.25:
