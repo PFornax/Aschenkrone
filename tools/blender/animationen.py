@@ -605,7 +605,18 @@ class Buehne:
     def holen(self, pfad):
         bpy = self.bpy
         alt = set(bpy.data.objects)
-        bpy.ops.import_scene.gltf(filepath=os.path.join(WURZEL, "assets", "models", *pfad.split("/")))
+        # Eine ältere "glTF Material Output"-Gruppe in der offenen Datei bricht den Import ab: solange beiseite legen
+        gruppen = [(g, g.name) for g in bpy.data.node_groups if g.name.startswith("glTF")]
+        for g, name in gruppen:
+            g.name = "alt_" + name
+        try:
+            bpy.ops.import_scene.gltf(filepath=os.path.join(WURZEL, "assets", "models", *pfad.split("/")))
+        finally:
+            for g, name in gruppen:
+                neu = bpy.data.node_groups.get(name)
+                if neu:
+                    neu.name = name + ".held"
+                g.name = name
         self.neu = [o for o in bpy.data.objects if o not in alt]
         for o in self.neu:
             if o.name.startswith(("Icosphere", "stoff_")):                    # Umhang und Rock rechnet erst das Spiel
