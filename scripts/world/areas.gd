@@ -106,33 +106,16 @@ static func _hub(w: World):
 	w.spawn("start", Vector3(0, 0.1, 4), PI)
 	w.blocker(Vector3(-47.8, 8.0, 14), Vector3(0.4, 5.0, 10.0))
 
-	# ---- Kapelle (Norden): Mauern, Fassade, Dachstuhl, halbes Dach
+	# ---- Kirche (Norden)
 	_church(w)
-	for x in [-9.0, 9.0]:
-		for z in [25.0, 32.0, 39.0, 46.0]:
-			w.prop("pillar_tall", Vector3(x, 0, z), 0.0, Vector3(0.85, 0.82, 0.85), true)
-	for z in [24.0, 27.5, 31.0, 34.5, 38.0]:
-		for x in [-5.0, 5.0]:
-			w.bench(Vector3(x + w.rf(-0.4, 0.4), 0, z), w.rf(-0.12, 0.12), 1.0)
-	w.floor_(-8, 44, 8, 52, 0.45, "stone", 0.45)
-	w.stairs(Vector3(0, 0, 42.2), Vector3(0, 0.45, 44), 10.0)
-	w.prop("statue_angel", Vector3(0, 0.45, 50), PI, Vector3.ONE * 1.6, true)
-	w.prop("altar_blood", Vector3(0, 0.45, 46.5), 0.0, Vector3.ONE, true, {"ember": "gold"})
-	for x in [-4.0, -2.5, 2.5, 4.0]:
-		w.dungeon("candle_triple", Vector3(x, 0.45, 47.5), x, 0.8)
-	w.glow(Vector3(0, 3.0, 46), Color(1.0, 0.66, 0.34), 2.0, 13.0)
-	w.prop("chandelier", Vector3(0, 7.1, 32), 0.0, Vector3.ONE * 1.4)
-	w.deco_box(Vector3(0, 8.95, 32), Vector3(0.08, 1.0, 0.08), "iron")
-	w.glow(Vector3(0, 6.2, 32), Color(1.0, 0.6, 0.3), 1.6, 13.0)
-	for z in [28.5, 42.5]:
-		for s in [-1.0, 1.0]:
-			w.banner(Vector3(s * 13.4, 6.2, z), -s * PI / 2, "banner_blue", 1.4)
+	for i in 20:
+		w.rf(0, 1) # früher standen hier lose Bänke; so bleiben alle übrigen Requisiten stehen
 	w.litter(-12, 20, 12, 41, 0, 40, "stone", [Rect2(-2, 18, 4, 30)])
 	w.litter(-13, 40, -9, 52, 0, 8, "wood")
 
 	# ---- Schmiedeviertel (Westen)
-	w.house(-47, 24, -38, 34, 6.0, 0, "brick_dark")
-	w.house(-47, 36, -40, 46, 7.5)
+	w.haus(-47, 24, -38, 34, 6.0, "e", [["gut"]])
+	w.haus(-47, 36, -40, 46, 7.5, "e", [["haus"]])
 	for x in [-42.0, -33.0]:
 		for z in [-1.0, 9.0]:
 			w.deco_box(Vector3(x, 1.8, z), Vector3(0.35, 3.6, 0.35), "wood")
@@ -153,15 +136,15 @@ static func _hub(w: World):
 	w.lantern(Vector3(-32, 0, 11))
 	_workbench(w, Vector3(-37.4, 0, 6.0), PI / 2)
 	w.edge_dress(-47.5, -5.5, -30, 22, 0, 3.5, ["barrel_large", "crates_stacked", "box_large", "keg"], [Rect2(-48, 8, 20, 12), Rect2(-44, -4, 14, 16)])
-	w.ruin(Vector3(-24, 0, 26), 9, 8)
+	w.ruin(Vector3(-24, 0, 26), 9, 8, [["gut", 0, 0, 1.0]])
 	w.litter(-46, -4, -28, 20, 0, 30, "stone")
 
 	# ---- Markt und Schenke (Osten)
 	w.stall(Vector3(34.5, 0, -2.5), 0.0, "cloth_red")
 	w.stall(Vector3(41, 0, -2), 0.0, "cloth_blue")
 	w.stall(Vector3(26, 0, 0), -0.4, "leather")
-	w.house(38, 24, 47, 36, 7.0)
-	w.house(30, 28, 36, 36, 5.0, 0, "brick_dark")
+	w.haus(38, 24, 47, 36, 7.0, "w", [["gut"]])
+	w.haus(30, 28, 36, 36, 5.0, "w", [["huette"]])
 	for p in [Vector3(29, 0, 20), Vector3(36, 0, 21)]:
 		w.dungeon("table_long_decorated_A", p, 0.0, 0.6, 0.9)
 		for x in [-1.3, 1.3]:
@@ -342,8 +325,8 @@ static func _hub(w: World):
 	w.litter(-20, -34, 14, -14, 0, 50, "stone", [Rect2(-4, -36, 8, 30)])
 	for p in [Vector3(-19, 0, -30), Vector3(-18, 0, 18), Vector3(18, 0, 40), Vector3(-19, 0, 45), Vector3(16, 0, -18)]:
 		w.nature("DeadTree_%d" % (1 + int(abs(p.x + p.z)) % 4), p, w.rf(0.9, 1.3), -100.0, 0.5)
-	w.ruin(Vector3(-15, 0, -24), 8, 9)
-	w.ruin(Vector3(20, 0, 30), 8, 7, "brick")
+	w.ruin(Vector3(-15, 0, -24), 8, 9, [["haus", 0, 0, 1.35]])
+	w.ruin(Vector3(20, 0, 30), 8, 7, [["turm", 0, 0, 1.3]])
 	w.prop("fountain", Vector3(-20, 0, 2), 0.0, Vector3.ONE * 0.9, true)
 	w.prop("statue_knight", Vector3(-20, 1.0, 2), PI / 2, Vector3.ONE * 0.8)
 	for z in [-20.0, -8.0]:
@@ -357,73 +340,19 @@ static func _hub(w: World):
 	w.cloud_sea(Vector3(0, 0, 8), -15.0, Color(0.34, 0.22, 0.18, 0.7), Color(0.17, 0.11, 0.1), 60.0, 380)
 	w.make_weather("ember")
 
-# Die Kapelle: Seitenschiffwände mit Glasfenstern und Seitentüren, Giebelfassade, Dach über dem Chor
+# Die Düsterkirche (assets/kirche/Duesterkirche_26663.glb): x -16..16, z 19..52, Portal nach -z,
+# Seitentüren bei z 34..39. Säulen, Bänke, Altar und Kollision stecken im Modell.
 static func _church(w: World):
-	const H := 9.0
-	const M := "brick"
+	# 2 cm über dem Platz, damit Kirchenboden und Pflaster nicht flimmern
+	w.kulisse("res://assets/kirche/Duesterkirche_26663.glb", Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0.02, 36)))
+	w.glow(Vector3(0, 3.6, 45.0), Color(1.0, 0.66, 0.34), 2.4, 14.0)
+	for z in [28.5, 39.0]:
+		w.glow(Vector3(0, 10.4, z), Color(1.0, 0.62, 0.32), 4.5, 22.0)
+	for x in [-11.6, 11.6]:
+		w.glow(Vector3(x, 4.0, 30.0), Color(1.0, 0.58, 0.3), 1.0, 10.0)
+		w.glow(Vector3(x, 4.0, 43.0), Color(1.0, 0.58, 0.3), 1.0, 10.0)
 	for sx in [-1.0, 1.0]:
-		var x = sx * 14.0
-		w.side(false, x, 20.0, 52.0, [[34.0, 39.0]], H, M, 0.0, 1.0)
-		w.box(Vector3(x, (4.4 + H) / 2.0, 36.5), Vector3(1.0, H - 4.4, 5.0), M, Vector3.ZERO, false)
-		w.deco_box(Vector3(x, 4.5, 36.5), Vector3(1.3, 0.4, 5.4), "stone")
-		for z in [23.0, 29.0, 44.0, 49.0]:
-			for face in [-0.56, 0.56]:
-				var g = w.deco_box(Vector3(x + face, 4.6, z), Vector3(0.06, 3.6, 1.5), "iron")
-				g.get_child(0).material_override = Lib.emat("church_glass", Color(0.9, 0.5, 0.18), 0.9)
-				for k in [-1, 0, 1]:
-					w.deco_box(Vector3(x + face * 1.08, 4.6, z + k * 0.75), Vector3(0.08, 3.8, 0.1), "stone")
-				for h in [2.75, 4.6, 6.45]:
-					w.deco_box(Vector3(x + face * 1.08, h, z), Vector3(0.1, 0.16, 1.75), "stone")
-		for z in [21.0, 26.0, 32.0, 41.0, 46.5, 51.5]:
-			w.prop("buttress", Vector3(x + sx * 1.1, 0, z), -PI / 2 * sx, Vector3(1.0, 1.1, 1.0))
-	# Südfassade mit großem Portal
-	w.side(true, 20.0, -14.0, 14.0, [[-3.5, 3.5]], H, M, 0.0, 1.0)
-	w.box(Vector3(0, (5.6 + H) / 2.0, 20.0), Vector3(7.0, H - 5.6, 1.0), M, Vector3.ZERO, false)
-	for sx in [-1.0, 1.0]:
-		w.deco_box(Vector3(sx * 3.8, 2.9, 19.6), Vector3(0.7, 5.8, 0.5), "stone")
-		w.deco_box(Vector3(sx * 1.9, 6.0, 19.6), Vector3(4.2, 0.45, 0.5), "stone")
-	# Fassadenfenster und Rosette über dem Portal
-	for face in [19.44, 20.56]:
-		for x in [-9.0, 9.0]:
-			var g = w.deco_box(Vector3(x, 4.4, face), Vector3(1.8, 3.8, 0.06), "iron")
-			g.get_child(0).material_override = Lib.emat("church_glass", Color(0.9, 0.5, 0.18), 0.9)
-			for k in [-1, 0, 1]:
-				w.deco_box(Vector3(x + k * 0.9, 4.4, face + signf(face - 20.0) * 0.06), Vector3(0.12, 4.0, 0.08), "stone")
-			for h in [2.45, 4.4, 6.35]:
-				w.deco_box(Vector3(x, h, face + signf(face - 20.0) * 0.06), Vector3(2.1, 0.18, 0.1), "stone")
-	var rose_s = w.deco_box(Vector3(0, 8.3, 19.35), Vector3(2.0, 2.0, 0.08), "iron", Vector3(0, 0, PI / 4))
-	rose_s.get_child(0).material_override = Lib.emat("church_glass", Color(0.9, 0.5, 0.18), 0.9)
-	for k in 4:
-		w.deco_box(Vector3(0, 8.3, 19.28), Vector3(0.14, 2.8, 0.1), "stone", Vector3(0, 0, k * PI / 4))
-	for sx in [-1.0, 1.0]:
-		w.torch(Vector3(sx * 4.6, 3.0, 19.2))
-	# Nordwand mit Rosettenfenster
-	for z in [51.6]:
-		var rose = w.deco_box(Vector3(0, 6.6, z), Vector3(3.6, 3.6, 0.08), "iron", Vector3(0, 0, PI / 4))
-		rose.get_child(0).material_override = Lib.emat("church_glass", Color(0.9, 0.5, 0.18), 0.9)
-		for k in 4:
-			w.deco_box(Vector3(0, 6.6, z - 0.08), Vector3(0.16, 4.9, 0.12), "stone", Vector3(0, 0, k * PI / 4))
-	w.side(true, 52.0, -14.0, 14.0, [], H, M, 0.0, 1.0)
-	# Giebel
-	for z in [20.0, 52.0]:
-		var gable = MeshInstance3D.new()
-		var pm = PrismMesh.new()
-		pm.size = Vector3(29.0, 6.0, 0.9)
-		gable.mesh = pm
-		gable.material_override = Lib.world(M)
-		w.deco.add_child(gable)
-		gable.position = Vector3(0, H + 3.3, z)
-	# Dachstuhl: Zugbalken und Sparren über die ganze Länge
-	for z in [21.0, 26.5, 32.0, 37.5, 43.0, 48.5]:
-		w.deco_box(Vector3(0, 9.45, z), Vector3(28.6, 0.45, 0.45), "wood")
-		w.deco_box(Vector3(0, 12.3, z), Vector3(0.35, 5.8, 0.35), "wood")
-		for sx in [-1.0, 1.0]:
-			w.deco_box(Vector3(sx * 7.2, 12.35, z), Vector3(15.6, 0.35, 0.3), "wood", Vector3(0, 0, -sx * 0.39))
-	w.deco_box(Vector3(0, 15.25, 36.0), Vector3(0.4, 0.4, 32.6), "wood")
-	# Ziegeldach nur über der Nordhälfte, der Süden steht offen
-	for sx in [-1.0, 1.0]:
-		w.deco_box(Vector3(sx * 7.3, 12.6, 45.5), Vector3(15.8, 0.22, 13.4), "roof", Vector3(0, 0, -sx * 0.39))
-		w.deco_box(Vector3(sx * 11.0, 11.1, 37.0), Vector3(7.6, 0.2, 3.6), "roof", Vector3(0, 0, -sx * 0.39))
+		w.torch(Vector3(sx * 6.4, 3.0, 19.6))
 
 
 # Werkbank des Schmieds mit Werkzeug und Rohlingen
@@ -502,12 +431,12 @@ static func _vorstadt(w: World):
 	w.floor_(-6, 8, 6, 40, 0, "cobble", 1.5)
 	w.floor_(-14, 8, -6, 40, -0.02, "gravel", 1.0)
 	w.floor_(6, 8, 14, 40, -0.02, "gravel", 1.0)
-	w.house(-14, 8, -6, 18, 8)
-	w.house(-14, 23, -7, 34, 6.5, 0, "brick_dark")
-	w.house(-12, 34.5, -6, 40, 9)
-	w.house(6, 8, 14, 16, 7, 0, "brick_dark")
-	w.house(7.5, 16, 14, 27, 10)
-	w.house(6, 31, 14, 40, 7.5)
+	w.haus(-14, 8, -6, 18, 8, "e", [["haus"]])
+	w.haus(-14, 23, -7, 34, 6.5, "e", [["gut"]])
+	w.haus(-12, 34.5, -6, 40, 9, "e", [["huette"]])
+	w.haus(6, 8, 14, 16, 7, "w", [["turm"]])
+	w.haus(7.5, 16, 14, 27, 10, "w", [["gut"]])
+	w.haus(6, 31, 14, 40, 7.5, "w", [["haus"]])
 	w.wall(Vector2(-14, 18), Vector2(-14, 23), 0, 5)
 	w.wall(Vector2(14, 27), Vector2(14, 31), 0, 5)
 	for d in [["barrel_large", -5.2, 12], ["barrel_small_stack", -5.0, 13.6], ["crates_stacked", 4.9, 21], ["box_large", -5.4, 27], ["barrel_large", 5.1, 33], ["table_medium_broken", 2.8, 24.5], ["keg", -11.5, 20.5], ["box_stacked", 11, 29], ["barrel_small", 4.6, 22.4]]:
@@ -588,13 +517,13 @@ static func _vorstadt(w: World):
 	w.chest("v_shield", Vector3(28, 6, 18), 0.0, "shield", "wood", "Eichenschild")
 	w.enemy("assassin", Vector3(32, 6.1, 22), 0.0)
 	w.enemy("archer", Vector3(28.5, 6.1, 30), 0.0)
-	w.house(34, 26, 42, 40, 11)
-	w.house(17, 14, 23, 34, 9, 0, "brick_dark")
+	w.haus(34, 26, 42, 40, 11, "w", [["gut"]])
+	w.haus(17, 14, 23, 34, 9, "e", [["turm", "huette", "haus"]])
 
 	w.floor_(26, 55, 32, 76, 6, "wood", 0.4)
 	w.box(Vector3(29, 2.8, 65.5), Vector3(5.6, 5.6, 21), "brick")
-	w.house(34, 52, 42, 70, 10, 0, "brick_dark")
-	w.house(17, 60, 24, 74, 8)
+	w.haus(34, 52, 42, 70, 10, "w", [["turm", "gut"]])
+	w.haus(17, 60, 24, 74, 8, "e", [["haus", "huette"]])
 	for z in [27.0, 40.0, 62.0, 71.0]:
 		w.dungeon("box_small", Vector3(26.7, 6, z), w.rf(0, TAU), 0.8, 0.35)
 	w.enemy("spear", Vector3(29, 6.1, 64))
@@ -692,12 +621,12 @@ static func _vorstadt_west(w: World):
 	# ---- Handwerkergasse (Südwest)
 	w.district(-56, -4, -14, 38, {"n": [[-46.0, -14.0]]}, 5.0, "brick_dark", "cobble", 0.0, "rock_dark")
 	w.side(true, 38, -56, -46, [], 5.0, "brick_dark")
-	w.house(-48, 14, -40, 24, 6.5)
-	w.house(-35, 16, -27, 26, 8.0, 0, "brick_dark")
-	w.house(-22, 16, -14.5, 30, 7.0)
-	w.house(-24, -3.5, -14.5, 6, 9.0, 0, "brick_dark")
-	w.ruin(Vector3(-37, 0, 3), 10, 8)
-	w.ruin(Vector3(-44, 0, 32), 8, 7, "brick")
+	w.haus(-48, 14, -40, 24, 6.5, "e", [["gut"]])
+	w.haus(-35, 16, -27, 26, 8.0, "e", [["haus"]])
+	w.haus(-22, 16, -14.5, 30, 7.0, "w", [["huette", "turm"]])
+	w.haus(-24, -3.5, -14.5, 6, 9.0, "w", [["gut"]])
+	w.ruin(Vector3(-37, 0, 3), 10, 8, [["gut", 0, 0, 1.1, PI]])
+	w.ruin(Vector3(-44, 0, 32), 8, 7, [["haus", 0, 0, 1.25]])
 	for p in [Vector3(-23, 0, 33), Vector3(-30, 0, 9)]:
 		w.stall(p, 0.0, "cloth_red")
 	w.prop("cart_burnt", Vector3(-31, 0, 31), 1.2, Vector3.ONE, true)
@@ -730,11 +659,11 @@ static func _vorstadt_west(w: World):
 	w.prop("statue_angel", Vector3(-36, 1.2, 88), PI, Vector3.ONE * 0.7)
 	for k in [[-27.0, 80.0, 0.6], [-47.0, 80.0, -0.6], [-46.0, 97.0, -2.4], [-26.0, 99.0, 2.4]]:
 		w.stall(Vector3(k[0], 0, k[1]), k[2], "cloth_red" if k[2] > 0 else "cloth_blue")
-	w.house(-60, 84, -52, 96, 7.5)
-	w.house(-40, 100, -32, 107.5, 8.5, 0, "brick_dark")
-	w.house(-22, 72, -14.5, 84, 7.0)
-	w.ruin(Vector3(-53, 0, 74), 10, 8)
-	w.ruin(Vector3(-52, 0, 103), 11, 7)
+	w.haus(-60, 84, -52, 96, 7.5, "e", [["gut"]])
+	w.haus(-40, 100, -32, 107.5, 8.5, "n", [["haus"]])
+	w.haus(-22, 72, -14.5, 84, 7.0, "w", [["gut"]])
+	w.ruin(Vector3(-53, 0, 74), 10, 8, [["haus", 0, 0, 1.3, PI]])
+	w.ruin(Vector3(-52, 0, 103), 11, 7, [["huette", 1.5, 0, 1.45]])
 	w.prop("gallows", Vector3(-36, 0, 76), 0.0, Vector3.ONE, true)
 	for p in [Vector3(-42, 0, 92), Vector3(-30, 0, 92), Vector3(-19, 0, 103)]:
 		w.prop("cart_burnt", p, w.rf(0, TAU), Vector3.ONE * 0.8, true)
@@ -776,13 +705,13 @@ static func _vorstadt_east(w: World):
 		w.floor_(60, z - 2, 68, z + 2, 0.12, "stone", 0.25)
 		w.balustrade(Vector3(61, 0.12, z - 2), Vector3(67, 0.12, z - 2))
 		w.balustrade(Vector3(61, 0.12, z + 2), Vector3(67, 0.12, z + 2))
-	w.house(44.5, 30, 51, 44, 8.0)
-	w.house(44.5, 62, 52, 74, 6.5, 0, "brick_dark")
-	w.house(75, 40, 83.5, 54, 9.0, 0, "brick_dark")
-	w.house(73, 84, 83.5, 96, 7.0)
-	w.ruin(Vector3(76, 0, 68), 10, 9)
-	w.ruin(Vector3(50, 0, 84), 9, 8, "brick")
-	w.ruin(Vector3(53, 0, 25.5), 9, 7)
+	w.haus(44.5, 30, 51, 44, 8.0, "e", [["huette", "turm"]])
+	w.haus(44.5, 62, 52, 74, 6.5, "e", [["haus"]])
+	w.haus(75, 40, 83.5, 54, 9.0, "w", [["haus", "huette"]])
+	w.haus(73, 84, 83.5, 96, 7.0, "w", [["gut"]])
+	w.ruin(Vector3(76, 0, 68), 10, 9, [["gut", 0, 0, 1.15]])
+	w.ruin(Vector3(50, 0, 84), 9, 8, [["haus", 0, 0, 1.35]])
+	w.ruin(Vector3(53, 0, 25.5), 9, 7, [["turm", 0, 0, 1.35]])
 	# Wachturm-Terrasse mit Truhe
 	w.floor_(72, 20.5, 83.5, 32, 3.0, "stone", 0.4)
 	w.box(Vector3(77.8, 1.3, 26.2), Vector3(11.0, 2.6, 11.0), "brick")
@@ -1257,8 +1186,8 @@ static func _sturm_wings(w: World):
 	w.balustrade(Vector3(-12, 0, -4), Vector3(-7, 0, -4))
 	w.balustrade(Vector3(-12, 0, 2), Vector3(-7, 0, 2))
 	w.district(-48, -8, -12, 40, {"e": [[-4.0, 2.0]], "w": [[30.0, 34.0]]}, 5.0, "brick_dark", "cobble_wet", 0.0, "rock_dark")
-	w.house(-48, 14, -39, 26, 6.0, 0, "brick_dark")
-	w.ruin(Vector3(-22, 0, 28), 11, 9)
+	w.haus(-48, 14, -39, 26, 6.0, "e", [["gut"]])
+	w.ruin(Vector3(-22, 0, 28), 11, 9, [["gut", 0, 0, 1.2]])
 	w.prop("wreck_siege", Vector3(-30, 0, 8), 0.8, Vector3.ONE, true)
 	w.prop("wreck_siege", Vector3(-38, 0, 34), 2.4, Vector3.ONE, true)
 	w.prop("cart_burnt", Vector3(-19, 0, 12), 1.0, Vector3.ONE, true)
@@ -1296,7 +1225,7 @@ static func _sturm_wings(w: World):
 	w.chest("s_arsenal", Vector3(-67, 6, 106), PI / 2, "glut", 4, "Glutsteine x4")
 	for p in [Vector3(-40, 6, 56), Vector3(-40, 6, 74), Vector3(-40, 6, 92)]:
 		w.prop("pillar_broken", p, w.rf(0, TAU), Vector3.ONE, true)
-	w.ruin(Vector3(-33, 6, 100), 11, 9)
+	w.ruin(Vector3(-33, 6, 100), 11, 9, [["turm", -2.6, 0, 1.3], ["huette", 3.2, 0, 1.3]])
 	w.prop("wreck_siege", Vector3(-36, 6, 48), 0.2, Vector3.ONE, true)
 	w.prop("gallows", Vector3(-58, 6, 78), PI / 2, Vector3.ONE, true)
 	for p in [Vector3(-48, 6, 70), Vector3(-28, 6, 82), Vector3(-48, 6, 96), Vector3(-28, 6, 52), Vector3(-66, 6, 70)]:

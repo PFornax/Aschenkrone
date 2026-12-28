@@ -243,22 +243,21 @@ func rooftops(y: float, n: = 70, seed: = 4.0):
 		var a = hsh(i, seed) * TAU
 		var r = 16.0 + hsh(i, seed + 1.0) * 55.0
 		var sz = Vector3(3.0 + hsh(i, 2.0) * 4.0, 4.0 + hsh(i, 3.0) * 7.0, 3.0 + hsh(i, 6.0) * 4.0)
-		var c = Vector3(sin(a) * r, y + sz.y / 2.0, cos(a) * r)
-		var house = block(c, sz, "brick_dark")
+		var typ: String = ["haus", "huette", "gut", "turm"][(i * 7 + i / 4) % 4]
+		var t: Dictionary = World.BAUTEN[typ]
+		var house = MeshInstance3D.new()
+		house.mesh = World.bau(typ)
+		add_child(house)
+		var f = sz.x / (t.x.y - t.x.x) * {"haus": 1.0, "huette": 0.8, "gut": 1.15, "turm": 0.8}[typ]
+		house.scale = Vector3.ONE * f
+		house.position = Vector3(sin(a) * r, y, cos(a) * r)
 		house.rotation.y = hsh(i, 8.0) * TAU
-		var roof = MeshInstance3D.new()
-		var pm = PrismMesh.new()
-		pm.size = Vector3(sz.x * 1.1, sz.x * 0.55, sz.z * 1.05)
-		roof.mesh = pm
-		roof.material_override = Lib.world("roof")
-		house.add_child(roof)
-		roof.position.y = sz.y / 2.0 + sz.x * 0.27
 		if i % 3 == 0:
 			var w = block(Vector3.ZERO, Vector3(0.5, 0.7, 0.1), "wood")
 			w.material_override = Lib.emat("win_town", Color(1.0, 0.55, 0.2), 1.6)
 			remove_child(w)
 			house.add_child(w)
-			w.position = Vector3(0, sz.y * 0.25, sz.z / 2.0 + 0.03)
+			w.position = {"haus": Vector3(-0.85, 3.9, 3.65), "huette": Vector3(1.0, 1.0, 2.25), "gut": Vector3(-2.3, 1.5, 4.85), "turm": Vector3(0.7, 4.0, 1.95)}[typ]
 
 # Sternenhimmel als feste Punkte auf einer Kuppel.
 func stars(n: = 500, r: = 120.0, col: = Color(0.9, 0.93, 1.0), size: = 0.28, lower: = 0.02):
