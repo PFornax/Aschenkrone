@@ -792,7 +792,8 @@ func _input(e):
 		return
 	match e.physical_keycode:
 		KEY_F4:
-			toggle_god()
+			if live == null:	# im Testspiel des Editors schaltet F4 das Live-Bearbeiten
+				toggle_god()
 		KEY_F7:
 			skip_phase()
 		KEY_F9:

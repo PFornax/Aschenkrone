@@ -92,7 +92,8 @@ func confirm(title: String, text: String, ok: String, action: Callable, other :=
 		action.call())
 	w.canceled.connect(func(): w.queue_free())
 	add_child(w)
-	w.popup_centered()
+	# Breit genug für alle drei Knöpfe, auch bei vergrößerter Oberfläche
+	w.popup_centered(Vector2i(Vector2(460 if other != "" else 360, 120) * ed.ui_scale))
 	current = w
 
 
