@@ -92,7 +92,8 @@ func _ready():
 
 static func classify(name: String, vendor: int = 0) -> String:
 	var n: = name.to_lower()
-	if vendor == 0x045e or "xbox" in n or "xinput" in n or "x-box" in n:
+	# macOS nennt einen Xbox-Controller am USB-Kabel nur "Controller", ohne Herstellernummer
+	if vendor == 0x045e or "xbox" in n or "xinput" in n or "x-box" in n or n == "controller":
 		return "xbox"
 	if vendor == 0x054c or "dualsense" in n or "dualshock" in n or "playstation" in n or "sony" in n or "ps3" in n or "ps4" in n or "ps5" in n:
 		return "ps"
