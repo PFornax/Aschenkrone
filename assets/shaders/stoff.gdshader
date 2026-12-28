@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
-// Umhang und Mantelschöße der Assassinenrüstung. Die Punkte kommen aus cloth_sim.gd, dazwischen
+// Umhang und Schöße der Spielerklassen. Die Punkte kommen aus cloth_sim.gd, dazwischen
 // legt der Shader eine glatte Fläche (Catmull-Rom), daraus entstehen auch die Normalen.
 // UV2 = Lage im Gitter: x von Spalte zu Spalte, y von unten (0) nach oben (1).
 
