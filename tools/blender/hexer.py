@@ -11,9 +11,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.modules.pop("figur", None)
 from figur import *
 
-KUTTE = (0.045, 0.031, 0.020)
-DUNKEL = (0.026, 0.019, 0.014)
-ROT = (0.085, 0.012, 0.009)
+KUTTE = (0.068, 0.046, 0.030)
+DUNKEL = (0.039, 0.028, 0.021)
+ROT = (0.128, 0.018, 0.013)
 BRONZE = (0.270, 0.170, 0.070)
 MESSING = (0.215, 0.150, 0.070)
 KOERPER.update(rumpf=-0.012, arme=0.020, beine=0.032, rock=0.21)

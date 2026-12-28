@@ -12,12 +12,12 @@ sys.modules.pop("figur", None)
 from figur import *
 from figur import _hash
 
-EISEN = (0.068, 0.066, 0.066)
+EISEN = (0.129, 0.125, 0.125)
 RAND = (0.27, 0.26, 0.25)
-BRONZE = (0.185, 0.112, 0.052)
+BRONZE = (0.222, 0.134, 0.062)
 HELLBRONZE = (0.27, 0.175, 0.085)
-WOLLE = (0.034, 0.028, 0.025)
-FELL = (0.034, 0.024, 0.018)
+WOLLE = (0.058, 0.048, 0.043)
+FELL = (0.061, 0.043, 0.032)
 KOERPER.update(rumpf=0.050, arme=0.040, beine=0.045)
 
 
@@ -572,7 +572,7 @@ def dunkler_umhang():
 def rock():
     def malen(F):
         t = 1 - F.q
-        tuch(F, (0.040, 0.026, 0.020), None, 0.0052, 0.0008, 681, 0.20)
+        tuch(F, (0.064, 0.042, 0.032), None, 0.0052, 0.0008, 681, 0.20)
         n = fbm(np.stack([(F.u - 0.5) * 11, t * 0.6, t * 0], -1), 1.0, 3, 683)
         k = 1 - 2 * np.abs(n)
         F.h += 0.0080 * k * glatt(0.0, 0.3, t)
