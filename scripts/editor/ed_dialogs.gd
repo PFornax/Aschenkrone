@@ -188,7 +188,7 @@ func _asset(key: String) -> Dictionary:
 	return {}
 
 
-func add_menu(at: Vector2) -> void:
+func add_menu(at: Vector2, drop := Vector2.INF) -> void:
 	close()
 	var w := PopupPanel.new()
 	w.theme = ed.ui_theme
@@ -237,7 +237,7 @@ func add_menu(at: Vector2) -> void:
 			item.collapsed = not item.collapsed
 			return
 		w.queue_free()
-		ed.add_entry(e)
+		ed.add_entry(e, drop)
 	var fill := func(q: String):
 		tree.clear()
 		var root := tree.create_item()
@@ -578,7 +578,8 @@ func settings() -> void:
 			p.put(key, x)
 			ed.apply_prefs()), 190)
 	v.add_child(F.label("Oberfläche"))
-	num.call("Größe (0 = automatisch)", "ui_scale", 0, 3, 0.05)
+	num.call("Größe der Oberfläche (0 = automatisch)", "ui_scale", 0, 3, 0.05)
+	F.row(v, "Vollbild (%s)" % p.combo_of("fullscreen"), F.check(bool(p.v("fullscreen")), func(x): ed.toggle_fullscreen()), 190)
 	chk.call("Nach Löschen fragen", "confirm_delete")
 	num.call("Automatisch speichern (Min.)", "autosave_min", 0, 60, 1)
 	v.add_child(HSeparator.new())

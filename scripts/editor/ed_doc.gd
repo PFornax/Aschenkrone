@@ -225,6 +225,25 @@ func load_world(a: String, w: World) -> void:
 	saved_revision = 0
 
 
+# ---------------------------------------------------------------- Zwischenlagern (Testspiel)
+
+const STASH = ["recs", "base", "groups", "env", "cutscenes", "game", "undo_stack", "redo_stack", "revision", "saved_revision", "_serial"]
+
+
+func stash() -> Dictionary:
+	var out := {}
+	for k in STASH:
+		var v = get(k)
+		out[k] = v.duplicate(true) if v is Array or v is Dictionary else v
+	return out
+
+
+func unstash(d: Dictionary) -> void:
+	for k in STASH:
+		if d.has(k):
+			set(k, d[k])
+
+
 # ---------------------------------------------------------------- Speichern
 
 func to_data() -> Dictionary:

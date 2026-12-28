@@ -4,7 +4,7 @@ extends RefCounted
 const PATH = "user://editor_settings.json"
 
 const DEFAULTS = {
-	"ui_scale": 0.0, "fly_speed": 12.0, "look_sens": 1.0, "invert_y": false, "fov": 65.0, "far": 1800.0,
+	"ui_scale": 0.0, "fullscreen": false, "language": "de", "fly_speed": 12.0, "look_sens": 1.0, "invert_y": false, "fov": 65.0, "far": 1800.0,
 	"grid": true, "grid_step": 1.0, "snap": false, "snap_move": 0.5, "snap_rot": 15.0, "snap_scale": 0.1,
 	"autosave_min": 0.0, "hitboxes": false, "labels": true, "triggers": true, "view_mode": 4,
 	"confirm_delete": false, "show_outliner": true, "show_inspector": true, "local_axes": false, "keys": {},
@@ -25,7 +25,7 @@ const ACTIONS = [
 	["toggle_hitboxes", "Hitboxen an/aus", "B"], ["toggle_labels", "Namen an/aus", "N"],
 	["toggle_local", "Achsen lokal/global", "L"], ["view_top", "Blick von oben", "7"], ["view_front", "Blick von vorne", "8"],
 	["view_side", "Blick von der Seite", "9"], ["assets", "Asset-Browser", "Ctrl+Space"], ["import", "Asset importieren", "Ctrl+I"],
-	["test", "Hier testen", "F5"], ["help", "Hilfe", "F1"],
+	["test", "Hier testen", "F5"], ["fullscreen", "Vollbild an/aus", "F11"], ["help", "Hilfe", "F1"],
 ]
 
 var values: Dictionary = DEFAULTS.duplicate(true)

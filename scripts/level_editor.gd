@@ -92,6 +92,7 @@ var sel_mat: StandardMaterial3D
 var lines_dirty := true
 var outliner_dirty := false
 var name_cache: Dictionary = {}
+var pending: Dictionary = {}
 var env_dirty := false
 var grid_center := Vector3.INF
 var autosave_t := 0.0
@@ -158,6 +159,7 @@ func _ready():
 
 # Nach dem Testspiel wieder dasselbe Gebiet mit derselben Kamera zeigen
 func _reopen(back: Dictionary) -> void:
+	pending = back
 	await open_area(back.area)
 	camera.global_position = back.cam[0]
 	cam_yaw = back.cam[1]
@@ -175,7 +177,28 @@ func _setup_window():
 		w.mode = Window.MODE_MAXIMIZED
 	w.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	w.min_size = Vector2i(1100, 650)
+	_apply_window_mode()
 	_apply_scale()
+
+
+func _apply_window_mode():
+	if DisplayServer.get_name() == "headless" or not OS.get_cmdline_user_args().is_empty():
+		return
+	var w := get_window()
+	var full := w.mode in [Window.MODE_FULLSCREEN, Window.MODE_EXCLUSIVE_FULLSCREEN]
+	if bool(prefs.v("fullscreen")) != full:
+		w.mode = Window.MODE_FULLSCREEN if prefs.v("fullscreen") else Window.MODE_MAXIMIZED
+
+
+func toggle_fullscreen() -> void:
+	prefs.put("fullscreen", not prefs.v("fullscreen"))
+	_apply_window_mode()
+
+
+func set_ui_scale(v: float) -> void:
+	prefs.put("ui_scale", v)
+	_apply_scale()
+	lines_dirty = true
 
 
 func _apply_scale():
@@ -252,7 +275,7 @@ func _build_ui():
 		bar.add_child(b)
 		mode_buttons.append(b)
 	bar.add_child(VSeparator.new())
-	bar.add_child(F.button("▶ Testen", test_here, "Speichern und an dieser Stelle spielen (F5 führt zurück)"))
+	bar.add_child(F.button("▶ Testen", test_here, "An dieser Stelle spielen, ohne zu speichern (F5 führt zurück)"))
 
 	# ---- Mitte: Werkzeuge | 3D-Ansicht | Outliner und Inspektor
 	var mid := HBoxContainer.new()
@@ -395,7 +418,7 @@ func refresh_menus() -> void:
 		["Kopieren", copy_selection, "copy"], ["Einfügen", paste, "paste"], ["Duplizieren", duplicate_selection, "duplicate"], ["Löschen", delete_selection, "delete"], null,
 		["Alles auswählen", select_all, "select_all"], ["Auswahl aufheben", select.bind([]), "select_none"], null,
 		["Einstellungen …", func(): dialogs.settings()], ["Tastenkürzel …", func(): dialogs.keymap()]])
-	var adds: Array = [["Suchen … (Menü an der Maus)", open_add_menu, "add"], null]
+	var adds: Array = [["Suchen …", func(): open_add_menu(), "add"], null]
 	var forms: Array = []
 	for s in C.SHAPES:
 		forms.append([s[1], add_shape.bind(s[0])])
@@ -422,7 +445,9 @@ func refresh_menus() -> void:
 		["Raster", toggle_pref.bind("grid"), "toggle_grid"], ["Hitboxen", toggle_pref.bind("hitboxes"), "toggle_hitboxes"], ["Namen", toggle_pref.bind("labels"), "toggle_labels"], ["Event-/Teleport-Boxen", toggle_pref.bind("triggers")], null,
 		["Von oben", look_from.bind("top"), "view_top"], ["Von vorne", look_from.bind("front"), "view_front"], ["Von der Seite", look_from.bind("side"), "view_side"], null,
 		["Einrasten", toggle_pref.bind("snap"), "toggle_snap"], ["Achsen des Objekts (lokal)", toggle_pref.bind("local_axes"), "toggle_local"], null,
-		["Outliner zeigen", toggle_pref.bind("show_outliner")], ["Inspektor zeigen", toggle_pref.bind("show_inspector")]])
+		["Outliner zeigen", toggle_pref.bind("show_outliner")], ["Inspektor zeigen", toggle_pref.bind("show_inspector")], null,
+		["Vollbild", toggle_fullscreen, "fullscreen"],
+		["Größe der Oberfläche", _submenu([["Automatisch", set_ui_scale.bind(0.0)], ["75 %", set_ui_scale.bind(0.75)], ["100 %", set_ui_scale.bind(1.0)], ["125 %", set_ui_scale.bind(1.25)], ["150 %", set_ui_scale.bind(1.5)], ["175 %", set_ui_scale.bind(1.75)], ["200 %", set_ui_scale.bind(2.0)]])]])
 	_menu("Karte", [
 		["Himmel, Wetter, Atmosphäre …", func(): if world: dialogs.atmosphere()],
 		["Glutmal-Reihenfolge …", func(): if world: dialogs.bonfire_order()],
@@ -493,6 +518,12 @@ func open_area(a: String) -> void:
 	sub.add_child(world)
 	_freeze(world)
 	doc.load_world(a, world)
+	if not pending.is_empty():
+		# Zurück aus dem Testspiel: ungespeicherter Stand samt Rückgängig-Liste
+		doc.unstash(pending.get("stash", {}))
+		_apply_live(pending.get("live", {}))
+		LevelContent._game = doc.game.duplicate(true)
+		pending = {}
 	visuals = Visuals.new()
 	visuals.setup(world)
 	visuals.adopt(doc)
@@ -616,16 +647,34 @@ func _to_game() -> void:
 	get_tree().change_scene_to_file("res://main.tscn")
 
 
+# Spielt den aktuellen Stand, ohne ihn zu speichern
 func test_here() -> void:
-	if world == null or not save():
+	if world == null:
 		return
+	get_viewport().gui_release_focus()
+	cancel_transform()
 	var pos := view_point()
 	if camera.global_position.distance_to(pos) > 60.0:
 		pos = camera.global_position
 	var fwd := -camera.global_basis.z
 	G.editor_test = {"area": doc.area, "pos": pos + Vector3(0, 0.2, 0), "yaw": atan2(fwd.x, fwd.z),
-		"cam": [camera.global_position, cam_yaw, cam_pitch, pivot_dist]}
+		"cam": [camera.global_position, cam_yaw, cam_pitch, pivot_dist], "stash": doc.stash(),
+		"data": JSON.parse_string(JSON.stringify(doc.to_data())), "game": doc.game.duplicate(true)}
 	_to_game()
+
+
+# Änderungen, die während des Testspiels gemacht wurden, als einen Schritt übernehmen
+func _apply_live(live: Dictionary) -> void:
+	var ids: Array = live.keys().filter(func(i): return doc.recs.has(i))
+	if ids.is_empty():
+		return
+	var before: Dictionary = doc.snapshot(ids)
+	for id in ids:
+		var c: Dictionary = live[id]
+		for k in ["p", "r", "s", "deleted"]:
+			if c.has(k):
+				doc.recs[id][k] = c[k]
+	doc.commit("Im Testspiel geändert", before)
 
 
 func _update_title() -> void:
@@ -1172,13 +1221,13 @@ func _outliner_pick() -> void:
 
 # ================================================================ Hinzufügen
 
-func open_add_menu() -> void:
+func open_add_menu(at_mouse := false) -> void:
 	if world == null:
 		return
 	var m := sub_box.get_local_mouse_position()
-	var inside := Rect2(Vector2.ZERO, sub_box.size).has_point(m)
+	var inside := at_mouse and Rect2(Vector2.ZERO, sub_box.size).has_point(m)
 	press_pos = m if inside else sub_box.size * 0.5
-	dialogs.add_menu((sub_box.global_position + press_pos) * ui_scale + Vector2(get_window().position if not get_window().gui_embed_subwindows else Vector2i.ZERO))
+	dialogs.add_menu((sub_box.global_position + press_pos) * ui_scale + Vector2(get_window().position if not get_window().gui_embed_subwindows else Vector2i.ZERO), press_pos)
 
 
 func add_shape(kind: String) -> void:
@@ -1187,11 +1236,12 @@ func add_shape(kind: String) -> void:
 			add_entry({"asset": {"shape": kind, "scene": "", "child": ""}, "name": s[1]})
 
 
-func add_entry(e: Dictionary) -> void:
+# at: Punkt in der 3D-Ansicht; ohne Angabe die Bildschirmmitte
+func add_entry(e: Dictionary, at := Vector2.INF) -> void:
 	if world == null or e.is_empty():
 		return
-	var m := sub_box.get_local_mouse_position()
-	var at: Vector2 = m if Rect2(Vector2.ZERO, sub_box.size).has_point(m) else sub_box.size * 0.5
+	if not at.is_finite():
+		at = sub_box.size * 0.5
 	var p := point_under(at)
 	if prefs.v("snap"):
 		p = p.snapped(Vector3.ONE * float(prefs.v("snap_move")))
@@ -1346,9 +1396,7 @@ func paste() -> void:
 	for r in clipboard:
 		center += r.p
 	center /= clipboard.size()
-	var m := sub_box.get_local_mouse_position()
-	var p := point_under(m if Rect2(Vector2.ZERO, sub_box.size).has_point(m) else sub_box.size * 0.5)
-	p.y += 0.0
+	var p := view_point()
 	var low := INF
 	for r in clipboard:
 		low = minf(low, r.p.y)
@@ -2274,7 +2322,7 @@ func run_action(action: String) -> void:
 		"save": save()
 		"undo": undo()
 		"redo": redo()
-		"add": open_add_menu()
+		"add": open_add_menu(true)
 		"move", "rotate", "scale": start_transform(action)
 		"duplicate": duplicate_selection()
 		"copy": copy_selection()
@@ -2304,6 +2352,7 @@ func run_action(action: String) -> void:
 		"assets": dialogs.asset_browser()
 		"import": dialogs.import_asset()
 		"test": test_here()
+		"fullscreen": toggle_fullscreen()
 		"help": dialogs.help()
 
 

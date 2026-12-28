@@ -38,7 +38,7 @@ static func write_json(path: String, data: Dictionary) -> bool:
 # Spielweite Daten: Glutmal-Reihenfolge und -Namen, importierte Materialien
 static func game_data() -> Dictionary:
 	if _game == null:
-		_game = read_json(GAME_FILE)
+		_game = G.editor_test.game.duplicate(true) if G.editor_test.has("game") else read_json(GAME_FILE)
 	return _game
 
 
@@ -106,6 +106,8 @@ static func bonfires(base: Dictionary) -> Dictionary:
 			if not f.ends_with("_edits.json"):
 				continue
 			var data := read_json(MAP_DIR.path_join(f))
+			if G.editor_test.has("data") and f == "%s_edits.json" % G.editor_test.area:
+				data = G.editor_test.data
 			var area := String(data.get("area", ""))
 			for e in data.get("entities", []):
 				if e.get("type", "") == "bonfire":

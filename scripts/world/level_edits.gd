@@ -21,6 +21,9 @@ static func edits_path(area: String) -> String:
 
 
 static func load_edits(area: String) -> Dictionary:
+	# Testspiel aus dem Editor: der ungespeicherte Stand
+	if G.editor_test.get("area", "") == area and G.editor_test.has("data"):
+		return G.editor_test.data.duplicate(true)
 	var p = edits_path(area)
 	if not FileAccess.file_exists(p):
 		return {}
