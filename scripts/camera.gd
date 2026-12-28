@@ -1,23 +1,22 @@
 class_name GameCamera
 extends Node3D
-# Verfolgerkamera: nah an der Figur im Stand, weiter weg beim Sprinten. Sie zieht der Figur weich
-# nach und dreht beim Seitwärtslaufen leicht mit. Bei Bossen geht sie auf die weite Übersicht.
+# Verfolgerkamera: nah an der Figur. Sie läuft ihr hinterher und muss dabei erst beschleunigen:
+# läuft die Figur weg, liegt sie weiter zurück, läuft sie auf die Kamera zu, kommt sie näher. Beim
+# Seitwärtslaufen dreht sie leicht mit. Bei Bossen und großen Gegnern geht sie auf die Übersicht.
 
-# Abstand hinter der Figur in Metern. Beim Laufen kommt der Nachlauf (FOLLOW) noch dazu.
+# Abstand hinter der Figur in Metern. Beim Laufen kommt der Nachlauf (FOLLOW) dazu oder geht ab.
 const DIST_IDLE: = 2.5
-const DIST_RUN: = 3.55
-const DIST_SPRINT: = 4.3
-const DIST_LOCK: = 4.0        # beim Anvisieren nie näher
 const DIST_BOSS: = 4.6        # dazu je nach Größe des Gegners mehr
 const FOV_NEAR: = 55.0
 const FOV_BOSS: = 62.0
 const PIVOT_H: = 1.5          # Blickpunkt über dem Boden
 const PIVOT_H_BOSS: = 1.7
 const PITCH_START: = -0.17
-# Wie schnell der Blickpunkt der Figur folgt (kleiner = weicherer Nachlauf)
-const FOLLOW: = 6.5
-const FOLLOW_COMBAT: = 9.0
-const FOLLOW_BOSS: = 13.0
+# Nachlauf: eine gedämpfte Feder. Bei gleichmäßigem Lauf liegt der Blickpunkt um Tempo mal diese
+# Zeit zurück (in Sekunden), höchstens um LAG_MAX Meter. Im Bosskampf folgt er straffer.
+const FOLLOW: = 0.2
+const FOLLOW_BOSS: = 0.08
+const LAG_MAX: = 1.3
 const FOLLOW_UP: = 8.0
 # Mitdrehen beim Seitwärtslaufen, setzt nach der letzten Mausbewegung wieder ein
 const TURN: = 0.24
@@ -63,6 +62,7 @@ var shake_axis: Vector3 = Vector3.ZERO
 var shake_t: = 0.0
 var fov_kick: = 0.0
 var focus: = Vector3.ZERO
+var focus_v: = Vector2.ZERO    # Tempo, mit dem der Blickpunkt gerade nachzieht
 var yaw_goal = null
 # Rast am Glutmal: Überblendung zwischen Verfolgerkamera und fester Einstellung
 const REST_TIME: = 1.6
@@ -121,6 +121,7 @@ func settle():
 	yaw_old = yaw
 	yaw_v = 0.0
 	focus = _target()
+	focus_v = Vector2.ZERO
 	_place(0.0)
 
 # Nahtloser Gebietswechsel: gleiche Einstellung am neuen Ort, um "turn" gedreht
@@ -128,6 +129,7 @@ func carry(turn: float, at: Vector3, focus_off: Vector3):
 	yaw = wrapf(yaw + turn, -PI, PI)
 	yaw_goal = null
 	focus = at + focus_off
+	focus_v = focus_v.rotated(-turn)
 	yaw_old = yaw
 	_place(0.0)
 
@@ -318,26 +320,19 @@ func _big_foe():
 		return b
 	return null
 
-# [Abstand, Übersicht 0..1, Zuschlag für große Gegner]
+# [Abstand, Übersicht 0..1, Zuschlag für große Gegner]. Kleine Gegner ändern nichts, auch nicht
+# beim Anvisieren.
 func _wanted() -> Array:
-	var speed: = _speed()
-	var d: = DIST_IDLE
-	if player.sprinting and speed > 1.0 or player.state == "hop":
-		d = DIST_SPRINT
-	elif speed > 1.0:
-		d = DIST_RUN
 	var foe = _big_foe()
 	if foe == null:
-		return [d, 0.0, 0.0]
-	d = maxf(d, DIST_LOCK)
+		return [DIST_IDLE, 0.0, 0.0]
 	var big: float = max(0.0, foe.height - 2.2)
 	var o: = 1.0 if foe.is_in_group("boss") else clampf(big / 0.7, 0.0, 1.0)
-	return [lerpf(d, DIST_BOSS + big * 0.9, o), o, big]
+	return [lerpf(DIST_IDLE, DIST_BOSS + big * 0.9, o), o, big]
 
 func _follow(delta: float):
 	var want: = _wanted()
-	# zurück zur Figur langsamer als von ihr weg, sonst pumpt das Bild bei kurzen Schritten
-	var s: = _spring(goal, goal_v, want[0], 0.55 if want[0] > goal else 0.75, delta)
+	var s: = _spring(goal, goal_v, want[0], 0.55, delta)
 	goal = s[0]
 	goal_v = s[1]
 	s = _spring(over, over_v, want[1], 0.6, delta)
@@ -346,11 +341,15 @@ func _follow(delta: float):
 	var to: = _target()
 	if focus.distance_to(to) > 6.0:
 		focus = to
+		focus_v = Vector2.ZERO
 		return
-	var rate: = lerpf(FOLLOW_COMBAT if player.lock != null or player.in_combat() else FOLLOW, FOLLOW_BOSS, clampf(over, 0.0, 1.0))
-	var k: = _ease(rate, delta)
-	focus.x = lerpf(focus.x, to.x, k)
-	focus.z = lerpf(focus.z, to.z, k)
+	var time: = lerpf(FOLLOW, FOLLOW_BOSS, clampf(over, 0.0, 1.0))
+	var x: = _spring(focus.x, focus_v.x, to.x, time, delta)
+	var z: = _spring(focus.z, focus_v.y, to.z, time, delta)
+	var lag: = Vector2(x[0] - to.x, z[0] - to.z).limit_length(LAG_MAX)
+	focus.x = to.x + lag.x
+	focus.z = to.z + lag.y
+	focus_v = Vector2(x[1], z[1])
 	focus.y = lerpf(focus.y, to.y, _ease(maxf(FOLLOW_UP, FOLLOW_BOSS * over), delta))
 
 # So weit kommt eine Kugel von "from" in Richtung "motion", ohne etwas zu berühren
