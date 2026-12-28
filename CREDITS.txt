@@ -88,3 +88,10 @@ Spielerklassen (assets/models/assassine, ritter, koloss, hexer): Grundfigur, Hau
   und je Klasse assassine.py, ritter.py, koloss.py, hexer.py).
 Düstere Häuser und Ruinen (assets/haus): vom Nutzer bereitgestellte Modelle mit eigenen Texturen.
 Düsterkirche (assets/kirche): vom Nutzer bereitgestelltes Modell mit eigenen Texturen.
+
+SCHRIFTEN (SIL Open Font License, assets/fonts/OFL.txt)
+  EB Garamond (Georg Duffner, Octavio Pardo)   https://github.com/google/fonts/tree/main/ofl/ebgaramond
+  Cormorant SC (Christian Thalmann)            https://github.com/google/fonts/tree/main/ofl/cormorantsc
+
+OBERFLÄCHE
+  Logo, Rahmen und Zierat: eigens für dieses Spiel erzeugt (tools/ui_kit.py).

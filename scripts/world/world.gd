@@ -96,7 +96,7 @@ func note(id: String, pos: Vector3):
 	p.gravity = Vector3(0, 0.3, 0)
 	p.position = pos + Vector3(0, 0.2, 0)
 	add_child(p)
-	var n = Interactable.new("Lesen: " + t[0], func(): G.main.menus.dialog(t[0], t[1], Callable()), 0.4)
+	var n = Interactable.new(G.t("Lesen: ") + G.t(t[0]), func(): G.main.menus.dialog(t[0], t[1], Callable()), 0.4)
 	add_child(n)
 	n.position = pos
 
@@ -676,7 +676,7 @@ func respawn():
 	enemies.clear()
 	for spec in enemy_list:
 		if EnemyData.get_type(spec[0]).is_empty():
-			push_warning("Unbekannter Gegnertyp: " + spec[0])
+			push_warning(G.t("Unbekannter Gegnertyp: ") + spec[0])
 			continue
 		var e: Enemy = DogEnemy.new() if spec[0] == "dog" else Enemy.new()
 		e.init_type(spec[0])
@@ -911,7 +911,7 @@ func fog(pos: Vector3, width: float, boss_id: String, boss_pos: Vector3, center:
 	if G.flag("boss_" + boss_id):
 		return
 	if Boss.info(boss_id).is_empty():
-		push_warning("Boss fehlt noch: " + boss_id)
+		push_warning(G.t("Boss fehlt noch: ") + boss_id)
 		return
 	var b = Boss.new()
 	b.init_boss(boss_id)
@@ -2087,7 +2087,7 @@ func tablet(pos: Vector3, yaw: float, title: String, lines: Array):
 	f.visibility_range_end = TAFEL_WEG
 	f.visibility_range_end_margin = 2.0
 	cylinder_col(pos, 0.45, 2.0)
-	var n = Interactable.new("Lesen: " + title, func(): G.main.menus.dialog(title, lines, Callable()), 0.6)
+	var n = Interactable.new(G.t("Lesen: ") + G.t(title), func(): G.main.menus.dialog(title, lines, Callable()), 0.6)
 	add_child(n)
 	n.position = pos
 
@@ -2103,7 +2103,7 @@ func locked_hint(id: String, pos: Vector3, prompt: String, text: String, beyond:
 func key_item(id: String, pos: Vector3, label: String, text: String, mesh: = ""):
 	if G.flag("key_" + id):
 		return
-	var n = Interactable.new(label + " aufheben", Callable(), 0.6)
+	var n = Interactable.new(G.t(label) + G.t(" aufheben"), Callable(), 0.6)
 	add_child(n)
 	n.position = pos
 	n.name = "key_" + id
@@ -2159,7 +2159,7 @@ func flame_puzzle(id: String, spots: Array, order: Array, names: Array, msg: Str
 		f.set_meta("hide_in_theme", true)
 		f.visible = false
 		fires.append(f)
-		var n = Interactable.new("%s entzünden" % names[i], Callable(), 0.7)
+		var n = Interactable.new(G.t("%s entzünden") % G.t(names[i]), Callable(), 0.7)
 		n.name = "flame_%s_%d" % [id, i]
 		add_child(n)
 		n.position = p
@@ -2205,7 +2205,7 @@ func turn_puzzle(id: String, spots: Array, start: Array, want: Array, msg: Strin
 		beam.position = Vector3(0, -0.55, 1.7)
 		h.rotation.y = state[i] * PI / 2.0
 		heads.append(h)
-		var n = Interactable.new((names[i] if i < names.size() else "Wächter") + " drehen", Callable(), 0.9)
+		var n = Interactable.new(G.t(names[i] if i < names.size() else "Wächter") + G.t(" drehen"), Callable(), 0.9)
 		n.name = "turn_%s_%d" % [id, i]
 		add_child(n)
 		n.position = p
@@ -2237,7 +2237,7 @@ func banner_puzzle(id: String, spots: Array, want: Array, names: Array, msg: Str
 		add_child(f)
 		f.position = p + Vector3(0, 2.2, 0.48)
 		flags_.append(f)
-		var n = Interactable.new("%s: Winde drehen" % names[i], Callable(), 0.7)
+		var n = Interactable.new(G.t("%s: Winde drehen") % G.t(names[i]), Callable(), 0.7)
 		n.name = "banner_%s_%d" % [id, i]
 		add_child(n)
 		n.position = p
@@ -2248,7 +2248,7 @@ func banner_puzzle(id: String, spots: Array, want: Array, names: Array, msg: Str
 			state[i] = not state[i]
 			A.at("creak1", p, 5, 0.9)
 			create_tween().tween_property(flags_[i], "position:y", p.y + (5.0 if state[i] else 2.2), 0.6)
-			say("%s: Banner %s." % [names[i], "gehisst" if state[i] else "eingeholt"], 2.0)
+			say(G.t("%s: Banner %s.") % [G.t(names[i]), G.t("gehisst" if state[i] else "eingeholt")], 2.0)
 			if state == want:
 				open_obstacle(id, msg)
 

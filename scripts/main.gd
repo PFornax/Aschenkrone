@@ -206,7 +206,7 @@ func title_menu():
 	list.append({"text": "Steuerung", "cb": func(): menus.controls( func(): title_menu())})
 	list.append({"text": "Einstellungen", "cb": func(): menus.settings( func(): title_menu())})
 	list.append({"text": "Beenden", "cb": func(): get_tree().quit()})
-	menus.show_list("A S C H E N K R O N E", list, Callable(), "Ein Soulslike in einem Reich ohne Sonne", 0.25, false, 0.12, 460)
+	menus.show_title(list)
 
 func class_menu():
 	var list = []
@@ -214,7 +214,7 @@ func class_menu():
 		var c = G.CLASSES[id]
 		var key: String = id
 		var s = c.stats
-		list.append({"text": c.name, "desc": "%s\nVit %d · Gei %d · Aus %d · Stä %d · Ges %d · Wei %d" % [c.desc, s.vig, s.mind, s.end, s.str, s.dex, s.int], 
+		list.append({"text": c.name, "desc": G.t("%s\nVit %d · Gei %d · Aus %d · Stä %d · Ges %d · Wei %d") % [G.t(c.desc), s.vig, s.mind, s.end, s.str, s.dex, s.int], 
 			"cb": func(): confirm_class(key)})
 	menus.show_list("Wähle deine Herkunft", list, func(): title_menu(), "Ausrüstung bestimmt deine Gewichtsklasse.", 0.24, false, 0.1, 500)
 
@@ -238,7 +238,7 @@ func confirm_class(id: String):
 	var c = G.CLASSES[id]
 	menus.show_list(c.name, [
 		{"text": "Diese Reise beginnen", "cb": func(): start_new(id), "desc": "Ein vorhandener Spielstand wird überschrieben." if G.has_save() else ""}, 
-	], func(): class_menu(), "%s\n\nLast: %s (%.0f / %.0f)\nZauber: %s" % [c.desc, G.weight_name(), G.equip_weight(), G.max_load(), G.SPELLS[S.spell].name], 0.24, false, 0.05, 460)
+	], func(): class_menu(), G.t("%s\n\nLast: %s (%.0f / %.0f)\nZauber: %s") % [G.t(c.desc), G.t(G.weight_name()), G.equip_weight(), G.max_load(), G.t(G.SPELLS[S.spell].name)], 0.24, false, 0.05, 460)
 
 func start_new(id: String):
 	menus.close()
@@ -495,7 +495,7 @@ func give(kind: String, value, label: String):
 			if not list.has(value):
 				list.append(value)
 	A.play("confirmation_001", -4)
-	hud.notify("Erhalten: " + label)
+	hud.notify(G.t("Erhalten: ") + G.t(label))
 	G.save_game()
 
 
@@ -547,7 +547,7 @@ func _spawn_drop():
 	n.add_child(l)
 	n.action = func():
 		G.S.runes += int(G.S.drop.runes)
-		hud.notify("Runen geborgen: %d" % int(G.S.drop.runes))
+		hud.notify(G.t("Runen geborgen: %d") % int(G.S.drop.runes))
 		G.S.drop = {}
 		A.play("magic-1", -4, 1.2)
 		n.remove_from_group("interact")
@@ -707,7 +707,7 @@ func toggle_god():
 	G.save_cfg()
 	if G.cfg.god and player and not player.dead:
 		player.hp = player.max_hp
-	hud.notify("Unverwundbar: %s" % ("An" if G.cfg.god else "Aus"), 2.0)
+	hud.notify(G.t("Unverwundbar: %s") % (G.t("An") if G.cfg.god else G.t("Aus")), 2.0)
 
 func _input(e):
 	if not (e is InputEventKey and e.pressed and not e.echo) or menus.open:
@@ -886,7 +886,7 @@ func boss_defeated(b: Boss):
 	if world.fog_gate:
 		world.fog_gate.queue_free()
 		world.fog_gate = null
-	hud.banner("FEIND BESIEGT", "+%d Runen" % int(info.get("runes", 5000)), 4.5, Color(1.0, 0.82, 0.35))
+	hud.banner(G.t("FEIND BESIEGT"), G.t("+%d Runen") % int(info.get("runes", 5000)), 4.5, Color(1.0, 0.82, 0.35))
 	A.music(Areas.MUSIC[G.S.area], 3.0)
 	busy = false
 	player.god = false
@@ -944,8 +944,8 @@ func _end_story(id: String):
 	cine.play(_ending_shots(id))
 	await cine.finished
 	Cutscenes.clear()
-	cine.slides(["Spielzeit %d Minuten · Tode: %d · Stufe %d" % [int(G.S.time / 60), G.S.deaths, G.S.level],
-		"ASCHENKRONE\n\nDanke fürs Spielen.\nQuellen der verwendeten Assets stehen in der Datei CREDITS.txt."])
+	cine.slides([G.t("Spielzeit %d Minuten · Tode: %d · Stufe %d") % [int(G.S.time / 60), G.S.deaths, G.S.level],
+		"CROWN OF ASHES\n\nDanke fürs Spielen.\nQuellen der verwendeten Assets stehen in der Datei CREDITS.txt."])
 	await cine.finished
 	to_title()
 

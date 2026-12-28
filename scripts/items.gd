@@ -32,7 +32,7 @@ static func count(id: String) -> int:
 
 static func add(id: String, n: = 1):
 	if not DATA.has(id):
-		push_warning("Unbekannter Gegenstand: " + id)
+		push_warning(G.t("Unbekannter Gegenstand: ") + id)
 		return
 	if not G.S.has("items"):
 		G.S.items = {}

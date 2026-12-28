@@ -24,11 +24,11 @@ static func offers() -> Array:
 	var out: = []
 	for id in Items.USE_ORDER:
 		if Items.count(id) > 0 and USE_VALUE.has(id):
-			out.append({"kind": "use", "id": id, "name": "%s  (%d)" % [Items.DATA[id].name, Items.count(id)], "value": USE_VALUE[id], "gear": false})
+			out.append({"kind": "use", "id": id, "name": "%s  (%d)" % [G.t(Items.DATA[id].name), Items.count(id)], "value": USE_VALUE[id], "gear": false})
 	if S.knives >= 5:
-		out.append({"kind": "knives", "id": "knives", "name": "Wurfmesser x5  (%d)" % S.knives, "value": KNIFE_VALUE, "gear": false})
+		out.append({"kind": "knives", "id": "knives", "name": G.t("Wurfmesser x5  (%d)") % S.knives, "value": KNIFE_VALUE, "gear": false})
 	if S.glut > 0:
-		out.append({"kind": "glut", "id": "glut", "name": "Glutstein  (%d)" % S.glut, "value": GLUT_VALUE, "gear": false})
+		out.append({"kind": "glut", "id": "glut", "name": G.t("Glutstein  (%d)") % S.glut, "value": GLUT_VALUE, "gear": false})
 	for spec in [["weapon", G.WEAPONS, S.weapons.keys(), S.weapon], ["armor", G.ARMORS, S.armors.keys(), S.armor], ["shield", G.SHIELDS, S.shields, S.shield], ["ring", G.RINGS, S.rings, S.ring]]:
 		for id in spec[2]:
 			if id == spec[3] or id == "none" or not spec[1].has(id):
@@ -38,7 +38,7 @@ static func offers() -> Array:
 				var lvl: = 0
 				if spec[0] in ["weapon", "armor"]:
 					lvl = int(S[spec[0] + "s"].get(id, 0))
-				var label: String = spec[1][id].name + ("  +%d" % lvl if lvl > 0 else "")
+				var label: String = G.t(spec[1][id].name) + ("  +%d" % lvl if lvl > 0 else "")
 				out.append({"kind": spec[0], "id": id, "name": label, "value": int(price * GEAR_SHARE), "gear": true})
 	return out
 

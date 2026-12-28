@@ -308,7 +308,7 @@ func look(b):
 	b.hp = min(b.max_hp, left + EACH * 0.6)
 	b.life = b.hp
 	b.poise = b.max_poise
-	b.d.name = ("Kaspar" if survivor == "kaspar" else "Melchior") + ", Träger beider Sterne"
+	b.d.name = ("Kaspar" if survivor == "kaspar" else "Melchior") + G.t(", Träger beider Sterne")
 	arm(b, survivor)
 	# Waffe und Zeichen des Bruders
 	if survivor == "kaspar":

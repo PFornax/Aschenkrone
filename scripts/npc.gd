@@ -92,7 +92,9 @@ func _build():
 	l.position.y = 2.1
 	add_child(l)
 	var tag = Label3D.new()
-	tag.text = L.name
+	tag.text = G.t(L.name)
+	tag.set_meta("src", L.name)
+	tag.set_script(preload("res://scripts/name_tag.gd"))
 	tag.font_size = 40
 	tag.outline_size = 10
 	tag.pixel_size = 0.004
@@ -101,7 +103,7 @@ func _build():
 	tag.position.y = 2.25 * L.get("scale", 1.0)
 	tag.visibility_range_end = 9.0
 	add_child(tag)
-	talk_node = Interactable.new("Mit %s sprechen" % L.name, func(): talk(), 0.6)
+	talk_node = Interactable.new(G.t("Mit %s sprechen") % G.t(L.name), func(): talk(), 0.6)
 	add_child(talk_node)
 
 # Handhammer zum Arbeiten (die Kampfwaffe wäre so gross wie er selbst).
@@ -130,7 +132,7 @@ func turn_hostile():
 	if G.flag("npchost_" + id):
 		return
 	G.set_flag("npchost_" + id)
-	G.main.hud.subtitle("%s greift an!" % LOOK[id].name, 2.0)
+	G.main.hud.subtitle(G.t("%s greift an!") % G.t(LOOK[id].name), 2.0)
 	A.play("roar-2", -8, 1.2)
 	hostile_delay = 0.5
 	G.save_game()
