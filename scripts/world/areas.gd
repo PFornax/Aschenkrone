@@ -1,7 +1,35 @@
 class_name Areas
 
+const LevelEdits = preload("res://scripts/world/level_edits.gd")
+
+
 static func build(area: String) -> World:
 	var w = World.new(area)
+	_generate(w, area)
+	LevelEdits.assign_keys(w)
+	LevelEdits.apply(w, area)
+	CameraWalls.build(w)
+	w.optimize()
+	w.add_child(Gfx.new(w))
+	return w
+
+# Base for the editor workbench: generated area with hand edits applied, but without
+# camera walls, mesh merging and runtime actors (so every object stays selectable).
+static func build_edit_base(area: String) -> World:
+	var w = World.new(area)
+	_generate(w, area)
+	LevelEdits.assign_keys(w)
+	LevelEdits.apply(w, area)
+	return w
+
+# Plain generated area without any hand edits; used to diff the edited scene against it.
+static func build_unedited_base(area: String) -> World:
+	var w = World.new(area)
+	_generate(w, area)
+	LevelEdits.assign_keys(w)
+	return w
+
+static func _generate(w: World, area: String):
 	match area:
 		"friedhof": Areas0.friedhof(w)
 		"hub": _hub(w)
@@ -20,10 +48,6 @@ static func build(area: String) -> World:
 	Biome.decorate(w)
 	Links.build(w)
 	w.rails()
-	CameraWalls.build(w)
-	w.optimize()
-	w.add_child(Gfx.new(w))
-	return w
 
 const NAMES: = {"friedhof": "Das Gräberfeld der Wache", "hub": "Der Aschenhort", "vorstadt": "Die Gefallene Vorstadt", "mond": "Der Mondscheingarten", "sturm": "Die Sturmfeste", "gruft": "Die Weinende Gruft", "felder": "Die Hundert-Tage-Felder", "wald": "Der Flüsterwald", "gipfel": "Der Sonnensteig", "kluft": "Die Schattenkluft", "riss": "Das Land hinter dem Gewitter"}
 const MUSIC: = {"friedhof": "area1", "hub": "hub", "vorstadt": "area1", "mond": "area2", "sturm": "area3", "gruft": "area4", "felder": "area5", "kluft": "area3", "wald": "area6", "gipfel": "area7", "riss": "area3"}

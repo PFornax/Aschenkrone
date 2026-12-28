@@ -276,6 +276,7 @@ func refresh():
 	if w.env == null:
 		return
 	apply_env(w.env, w.theme_node != null)
+	w.env.adjustment_brightness = float(G.cfg.brightness)
 	w.env.adjustment_color_correction = grade if v("g_grade") > 0 else null
 	var sh: = v("g_shadows")
 	if w.sun:

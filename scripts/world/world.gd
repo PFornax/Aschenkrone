@@ -36,8 +36,10 @@ func _init(a: String):
 	seed_rng.seed = hash(a)
 	cuts = Links.cuts(a)
 	nav = NavigationRegion3D.new()
+	nav.name = "nav"
 	add_child(nav)
 	deco = Node3D.new()
+	deco.name = "deco"
 	add_child(deco)
 
 func rf(a: float, b: float) -> float:
@@ -46,6 +48,7 @@ func rf(a: float, b: float) -> float:
 
 func environment(o: Dictionary):
 	var we = WorldEnvironment.new()
+	we.name = "WorldEnvironment"
 	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = Gfx.make_sky(o)
@@ -78,6 +81,7 @@ func environment(o: Dictionary):
 	we.environment = env
 	add_child(we)
 	sun = DirectionalLight3D.new()
+	sun.name = "Sun"
 	sun.light_color = o.sun
 	sun.light_energy = o.get("sun_e", 1.2)
 	sun.rotation = o.get("sun_rot", Vector3(-0.7, 2.6, 0))
@@ -131,6 +135,7 @@ func moon(pos: Vector3, r: float, col: Color):
 func make_weather(kind: String):
 	if weather == null:
 		weather = Node3D.new()
+		weather.name = "Weather"
 		add_child(weather)
 	var p: CPUParticles3D
 	match kind:

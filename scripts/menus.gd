@@ -1601,6 +1601,14 @@ func graphics(back: Callable, p: = false):
 	if f:
 		f.grab_focus.call_deferred()
 
+func _open_level_editor():
+	A.play("click_001", -8)
+	if not G.S.is_empty():
+		G.save_game()
+	close()
+	get_tree().paused = false
+	get_tree().change_scene_to_file("res://level_editor.tscn")
+
 func settings(back: Callable, p: = false):
 	var cfg = G.cfg
 	var page: = _settings_page("Einstellungen", p)
@@ -1660,6 +1668,15 @@ func settings(back: Callable, p: = false):
 	list.add_child(mehr)
 	_slider(list, "brightness", "Helligkeit", 0.7, 1.6, 0.05, percent)
 	_label(list, "Vollbild: Die Auflösung bestimmt die Schärfe der Spielwelt. Manche Effekte gelten erst im nächsten Gebiet.", 14, Color(0.6, 0.57, 0.5))
+
+	_section(list, "Werkzeuge")
+	var editor = Button.new()
+	editor.name = "level_editor"
+	editor.text = "Level-Editor  ›"
+	editor.tooltip_text = "Eigenen Level-Editor öffnen (speichert vorher das Spiel)"
+	editor.custom_minimum_size = Vector2(0, 40)
+	editor.pressed.connect(_open_level_editor)
+	list.add_child(editor)
 
 	_section(list, "Entwickler")
 	_selector(list, "dev", "Entwicklermodus", "An" if cfg.dev else "Aus", func(_d):
