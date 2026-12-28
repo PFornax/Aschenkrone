@@ -88,7 +88,7 @@ def glatt(a, b, x):
 
 
 def misch(a, b, t):
-    if np.ndim(t) and np.ndim(b) == 1:
+    if np.ndim(t) == 2 and np.ndim(a) == 3 or np.ndim(t) and np.ndim(b) == 1:
         t = t[..., None]
     return a + (np.asarray(b, np.float32) - a) * t
 
@@ -429,6 +429,7 @@ def ketten(F, maske=None, farbe=(0.150, 0.146, 0.140), ring=0.0095, rost=0.5, s=
 def blech(F, d, farbe=(0.20, 0.195, 0.188), rost=0.5, s=0, dick=0.0045, wulst=0.0, rand=(0.42, 0.41, 0.39)):
     """Stahlplatte. d = Abstand zum Plattenrand nach innen (Meter). Blanke Kante, auf Wunsch gerollter Rand der Breite wulst."""
     m = glatt(-F.px, F.px, d)
+    F.h *= 1 - m          # nichts vom Untergrund durchdrücken
     dunkel(F, (1 - glatt(0, 0.011, -d)) * (1 - m), 0.78)
     stahl(F, farbe, m, rost, s)
     F.h += m * dick * glatt(0.0, 0.004, d)
@@ -963,6 +964,18 @@ def lamellen(name, S, achse, stuecke, n, breite, hoehe, malen, wolb=0.006, einzu
         U += uv
         W_ += list(fest(len(v), **q["k"]))
     teil(name, V, F_, U, fertig(np.array(W_)), (breite, hoehe), malen, **kw)
+
+
+def starr(grenze, breite, achse, innen, aussen):
+    """Letztes Teil neu gewichten: Platten beiderseits des Gelenks folgen nur einem Knochen, sonst schnürt die Drehung sie ein."""
+    t = TEILE.pop()
+    bpy.data.objects.remove(t["ob"])
+    x = t["v"][:, achse]
+    k = glatt(grenze - breite, grenze + breite, x)
+    w = t["w"].copy()
+    summe = w[:, IDX[innen]] + w[:, IDX[aussen]]
+    w[:, IDX[innen]], w[:, IDX[aussen]] = summe * (1 - k), summe * k
+    teil(t["name"], t["v"], t["f"], t["uv"], fertig(w), t["m"], t["malen"], t["spiegeln"], t["dichte"], zusatz=t["zusatz"])
 
 
 # ================================================================ Stoff (Umhang und Mantelschöße)
@@ -1512,7 +1525,7 @@ def ablauf(bau):
     yield "Speichern", speichern
 
 
-def _ansicht(shading, abstand=4.2, ziel=(0, 0, 0.98), von=(1.5, -4.1, 1.5)):
+def _ansicht(shading, abstand=3.0, ziel=(0, 0, 0.98), von=(1.5, -4.1, 1.5)):
     for w in bpy.context.window_manager.windows:
         for a in w.screen.areas:
             if a.type == "VIEW_3D":

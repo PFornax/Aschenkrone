@@ -347,38 +347,45 @@ static func _load_armor():
 		for c in s.find_children("*", "MeshInstance3D", true, false):
 			armor[String(c.name)] = {"mesh": c.mesh, "skin": c.skin}
 		s.free()
-	_load_assassine()
 
-# Assassine (assets/models/assassine, tools/blender/assassine.py): Körper mit Haut und Rüstung in einem
-# Netz, dazu Umhang und Mantelschöße als Stoff für ClothSim.
+# Spielerklassen (assets/models/<name>, tools/blender/<name>.py): Körper und Rüstung in einem Netz,
+# dazu Umhang und Schöße als Stoff für ClothSim. Geladen wird eine Klasse erst, wenn sie gebraucht wird.
+const MODELLE: = ["assassine", "ritter", "koloss", "hexer"]
 static var stoffnetze: = {}
-static var stoffmat: ShaderMaterial = null
+static var stoffmat: = {}
 
-static func _load_assassine():
-	var s = load("res://assets/models/assassine/assassine.gltf").instantiate()
+static func _load_modell(n: String):
+	if armor.has(n):
+		return
+	var s = load("res://assets/models/%s/%s.gltf" % [n, n]).instantiate()
+	stoffnetze[n] = {}
 	for c in s.find_children("*", "MeshInstance3D", true, false):
 		if c.skin:
-			armor["assassine"] = {"mesh": c.mesh, "skin": c.skin}
+			armor[n] = {"mesh": c.mesh, "skin": c.skin}
 		else:
-			stoffnetze[String(c.name)] = c.mesh
+			stoffnetze[n][String(c.name)] = c.mesh
 	s.free()
 
-static func stoffe() -> Dictionary:
-	_load_armor()
-	return stoffnetze
+static func stoffe(n: String) -> Dictionary:
+	_load_modell(n)
+	return stoffnetze[n]
 
-static func stoffmaterial() -> ShaderMaterial:
-	if stoffmat == null:
-		stoffmat = ShaderMaterial.new()
-		stoffmat.shader = load("res://assets/shaders/stoff.gdshader")
-		var ort: = "res://assets/models/assassine/assassine_"
-		stoffmat.set_shader_parameter("farbe", load(ort + "farbe.png"))
-		stoffmat.set_shader_parameter("orm", load(ort + "orm.jpg"))
-		stoffmat.set_shader_parameter("normalen", load(ort + "normal.png"))
-	return stoffmat
+static func stoffmaterial(n: String) -> ShaderMaterial:
+	if not stoffmat.has(n):
+		var m: = ShaderMaterial.new()
+		m.shader = load("res://assets/shaders/stoff.gdshader")
+		var ort: = "res://assets/models/%s/%s_" % [n, n]
+		m.set_shader_parameter("farbe", load(ort + "farbe.png"))
+		m.set_shader_parameter("orm", load(ort + "orm.jpg"))
+		m.set_shader_parameter("normalen", load(ort + "normal.png"))
+		stoffmat[n] = m
+	return stoffmat[n]
 
 static func armor_piece(n: String, sk: Skeleton3D, override: = {}) -> MeshInstance3D:
-	_load_armor()
+	if n in MODELLE:
+		_load_modell(n)
+	else:
+		_load_armor()
 	if not armor.has(n):
 		push_warning("Ruestungsteil fehlt: " + n)
 		return null
@@ -398,7 +405,7 @@ static func armor_piece(n: String, sk: Skeleton3D, override: = {}) -> MeshInstan
 	mi.skin = sn
 	sk.add_child(mi)
 	mi.skeleton = NodePath("..")
-	if n != "assassine":
+	if not n in MODELLE:
 		skin_materials(mi, override)
 	return mi
 

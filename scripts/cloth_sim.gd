@@ -1,6 +1,6 @@
 class_name ClothSim
 extends Node3D
-# Stoffphysik für Umhang und Mantelschöße der Assassinenrüstung.
+# Stoffphysik für Umhang und Schöße der Spielerklassen.
 # Ein grobes Punktgitter je Stoffteil (Verlet mit festen Abständen) hängt an den Knochen, stößt an
 # Kapseln um Rumpf, Arme und Beine und an den Boden. Der Shader legt die glatte Fläche dazwischen,
 # die CPU rechnet also nur mit rund 100 Punkten.
@@ -57,20 +57,26 @@ var zeit: = 0.0
 var kn: = {}
 var wind: = Vector3(0.7, 0.0, 0.45)
 
-static var daten: = {}
+static var alle_daten: = {}
+var daten: Dictionary
+# Zuschlag der Klasse auf die Maße von Rumpf, Armen und Beinen (dicke Rüstung), in Metern
+var dicker: = {"rumpf": 0.0, "arme": 0.0, "beine": 0.0}
 
-func _init(s: Skeleton3D, netze: Dictionary):
+func _init(s: Skeleton3D, modell: String):
 	skel = s
 	top_level = true
 	process_physics_priority = 50       # nach Figur und Animation
-	if daten.is_empty():
-		daten = load("res://assets/models/assassine/assassine_stoff.json").data
+	if not alle_daten.has(modell):
+		alle_daten[modell] = load("res://assets/models/%s/%s_stoff.json" % [modell, modell]).data
+	daten = alle_daten[modell]
+	dicker.merge(daten.get("koerper", {}), true)
 	for n in ALLE_KNOCHEN:
 		kn[n] = skel.find_bone(n)
+	var netze: = Lib.stoffe(modell)
 	for n in netze:
-		tuecher.append(_tuch(n, daten[n], netze[n]))
+		tuecher.append(_tuch(n, daten[n], netze[n], Lib.stoffmaterial(modell)))
 
-func _tuch(n: String, d: Dictionary, mesh: Mesh) -> Tuch:
+func _tuch(n: String, d: Dictionary, mesh: Mesh, mat: ShaderMaterial) -> Tuch:
 	var t: = Tuch.new()
 	t.name = n
 	t.spalten = int(d.spalten)
@@ -111,7 +117,7 @@ func _tuch(n: String, d: Dictionary, mesh: Mesh) -> Tuch:
 		var bi: = skel.find_bone(fk[mini(z, fk.size() - 1)])
 		t.formknochen.append(bi)
 		t.form_inv.append(skel.get_bone_global_rest(bi).affine_inverse())
-	t.mat = Lib.stoffmaterial().duplicate()
+	t.mat = mat.duplicate()
 	t.mat.set_shader_parameter("spalten", t.spalten)
 	t.mat.set_shader_parameter("zeilen", t.zeilen)
 	t.mi = MeshInstance3D.new()
@@ -210,10 +216,13 @@ func _takt(delta: float):
 					p[i] += d * 0.5
 					p[j] -= d * 0.5
 		# Körper und Boden
-		for c in KAPSELN[t.name]:
+		if t.name == "stoff_schoss" and dicker.has("rock"):
+			_beine_im_rock(t, p, alt, m[0].basis, ort, gr)
+		for c in ([] if t.name == "stoff_schoss" and dicker.has("rock") else KAPSELN[t.name]):
 			var u: Vector3 = ort[c[0]]
 			var ax: Vector3 = ort[c[1]] - u
-			var rad: float = c[2] * gr
+			var glied: String = "arme" if c[0].begins_with("upperarm") else "rumpf" if c[0] == "pelvis" else "beine"
+			var rad: float = (c[2] + dicker[glied]) * gr
 			var ll: = maxf(ax.length_squared(), 0.0001)
 			for i in range(s, n):
 				var v: = p[i] - u
@@ -229,12 +238,15 @@ func _takt(delta: float):
 				var mz: = m[i / s]
 				var v: = mz.affine_inverse() * p[i]      # im Ruheraum des Rumpfs
 				var h: = clampf((v.y - RUMPF_UNTEN) / RUMPF_SCHRITT, 0.0, RUMPF_TIEFE.size() - 1.001)
-				var tiefe: = lerpf(RUMPF_TIEFE[int(h)], RUMPF_TIEFE[int(h) + 1], h - int(h))
-				var breite: = lerpf(RUMPF_BREITE[int(h)], RUMPF_BREITE[int(h) + 1], h - int(h))
+				var tiefe: float = lerpf(RUMPF_TIEFE[int(h)], RUMPF_TIEFE[int(h) + 1], h - int(h)) + dicker.rumpf
+				var breite: float = lerpf(RUMPF_BREITE[int(h)], RUMPF_BREITE[int(h) + 1], h - int(h)) + dicker.rumpf
 				var w: = v
 				w.z = minf(w.z, SEITE)
 				var q: = pow(pow(absf(w.x) / breite, 4.0) + pow(absf(w.z) / tiefe, 4.0), 0.25)
-				if q < 1.0 and q > 0.01:
+				var seitlich: = absf(w.x) / breite
+				if q < 1.0 and seitlich < 0.9:      # gerade nach hinten hinaus, sonst bliebe der Umhang im Rumpf hängen
+					w.z = -tiefe * pow(1.0 - pow(seitlich, 4.0), 0.25)
+				elif q < 1.0:
 					w.x /= q
 					w.z /= q
 				if w != v:
@@ -250,10 +262,11 @@ func _takt(delta: float):
 				if d > 0.0:
 					p[i] -= weg * d
 					alt[i] -= weg * d
+		var dehnung: = 1.10 if t.name == "stoff_schoss" and dicker.has("rock") else 1.03      # über dem Knie braucht der Rock Spiel
 		for i in range(s, n):
 			# Stoff dehnt sich nicht: höchstens seine Länge vom Haltepunkt entfernt
 			var v: = p[i] - p[i % s]
-			var weit: = t.hang[i] * gr * 1.03
+			var weit: = t.hang[i] * gr * dehnung
 			var q: = v.length_squared()
 			if q > weit * weit:
 				p[i] = p[i % s] + v * (weit / sqrt(q))
@@ -262,6 +275,37 @@ func _takt(delta: float):
 				alt[i] = alt[i].lerp(p[i], 0.4)
 		t.p = p
 		t.alt = alt
+
+# Langer Rock: Die Beine schieben den Stoff nur nach außen, nie zwischen zwei Punkten hindurch.
+# "rock" ist die halbe Breite, auf der ein Bein den Stoff mitnimmt (etwa ein Punktabstand).
+func _beine_im_rock(t: Tuch, p: PackedVector3Array, alt: PackedVector3Array, becken: Basis, ort: Dictionary, gr: float):
+	var s: = t.spalten
+	var halb: float = dicker.rock * gr
+	becken = becken.orthonormalized()
+	var glieder: = []
+	for c in KAPSELN["stoff_schoss"]:
+		glieder.append([ort[c[0]], (ort[c[1]] as Vector3) - (ort[c[0]] as Vector3), (c[2] + dicker.beine) * gr])
+	for k in s:
+		var r: = t.ruhe[k]
+		var nach: = (becken * Vector3(r.x * 0.75, 0.0, r.z).normalized()).normalized()      # Richtung nach außen
+		for z in range(1, t.zeilen):
+			var i: = z * s + k
+			var hoch: = 0.0
+			for c in glieder:
+				var v: Vector3 = p[i] - (c[0] as Vector3)
+				var ax: Vector3 = c[1]
+				var vn: = v.dot(nach)
+				var an: = ax.dot(nach)
+				var aq: = ax - nach * an
+				# Stelle des Beins, die von außen gesehen hinter dem Punkt liegt; zeigt es nach außen, zählt das Ende
+				var u: = clampf(((v - nach * vn).dot(aq) + (0.01 if an > 0.0 else 0.0)) / (aq.length_squared() + 0.01), 0.0, 1.0)
+				var q: = (v - nach * vn - aq * u).length() / halb
+				if q < 1.0:
+					hoch = maxf(hoch, an * u + (c[2] as float) * sqrt(1.0 - q * q * q * q) - vn)
+			if hoch > 0.0:
+				var weg: = nach * hoch
+				p[i] += weg
+				alt[i] += weg * 0.8
 
 func _zeigen():
 	var o: = skel.global_position

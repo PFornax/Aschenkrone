@@ -178,7 +178,7 @@ static func _gate() -> Dictionary:
 		var sx = -5.5 + (i % 4) * 0.9 + (7.6 if i > 3 else 0.0)
 		s.fig(Vector3(sx, 0, -6.5 - (i % 3) * 0.9), 0.0 + (Stage.hsh(i) - 0.5), Stage.FOLK, "Zombie_Idle" if i % 2 else "Idle", {"speed": 0.5 + Stage.hsh(i) * 0.4, "from": i * 0.3, "over": {"leather": "cloth"}})
 	for x in [-5.6, 5.6]:
-		s.fig(Vector3(x, 0, 6.2), PI, Rig.ARMOR_SETS.ritter, "Idle", {"body": "chain", "speed": 0.4, "weapon": "w_spear"})
+		s.fig(Vector3(x, 0, 6.2), PI, Rig.ARMOR_SETS.wache, "Idle", {"body": "chain", "speed": 0.4, "weapon": "w_spear"})
 	s.sun_disc(Vector3(6, 26, -90), 9.0, Color(1.0, 0.55, 0.2), 4.0)
 	s.spot(Vector3(3, 14, -18), Vector3(0, 1, 0), Color(1.0, 0.55, 0.25), 14.0, 35, 40)
 	s.lamp(Vector3(0, 3.5, 5), Color(0.62, 0.68, 0.9), 3.0, 12.0)
@@ -341,7 +341,7 @@ static func intro() -> Array:
 		bal.block(Vector3(x * 6.2, 4.0, -6.2), Vector3(5.2, 8.0, 0.8), "brick")
 		bal.prop("window_tall", Vector3(x * 5.0, 1.0, -5.7), 0.0, 1.1)
 		bal.prop("tapestry_blue", Vector3(x * 7.0, 4.8, -5.7))
-		bal.fig(Vector3(x * 3.4, 0, -4.2), x * -0.3, Rig.ARMOR_SETS.ritter, "Idle", {"body": "steel", "speed": 0.4, "weapon": "w_spear"})
+		bal.fig(Vector3(x * 3.4, 0, -4.2), x * -0.3, Rig.ARMOR_SETS.wache, "Idle", {"body": "steel", "speed": 0.4, "weapon": "w_spear"})
 	bal.block(Vector3(0, -9.0, 0), Vector3(12, 17, 10), "brick")
 	bal.rooftops(-34.0, 110, 17.0)
 	bal.cloud_sea(-30.0, Color(0.55, 0.3, 0.16), 70, 130.0)
@@ -1443,7 +1443,7 @@ static func _intro_zwillinge(b) -> Array:
 	var K = "Kaspar"
 	var M = "Melchior"
 	var ka = s.bellman(Vector3(-1.7, 0, -1.8), 0.35, "Sitting_Idle", {"speed": 0.35, "weapon": "w_maul", "scale": 1.35})
-	var me = s.fig(Vector3(1.7, 0, -1.6), -0.35, Rig.ARMOR_SETS.ritter, "Idle", {"body": "steel", "speed": 0.4, "weapon": "w_sabre", "scale": 0.98})
+	var me = s.fig(Vector3(1.7, 0, -1.6), -0.35, Rig.ARMOR_SETS.wache, "Idle", {"body": "steel", "speed": 0.4, "weapon": "w_sabre", "scale": 0.98})
 	s.prop("s_tower", Vector3(-3.0, 0.8, -1.3), 0.3, 1.5)
 	return [
 		_walk_in(b, [[M, "Kaspar. Da ist jemand. Ich höre Schritte."], [K, "Die Sonne hat keine Schritte. Dann ist es nicht wichtig."]]),

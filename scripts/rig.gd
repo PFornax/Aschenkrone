@@ -21,9 +21,10 @@ var blade_len: = 1.0
 
 const ARMOR_SETS: = {
 	"leder": ["assassine"], 
-	"robe": ["helm_hood", "chest_robe", "skirt_long", "arm_upper_cloth", "sleeve_robe", "glove_leather", "boot_leather", "cape_dark"], 
-	"ritter": ["helm_knight", "chest_plate", "belt_plate", "skirt_red", "pauldron_plate", "arm_upper_plate", "vambrace_plate", "couter_plate", "gauntlet_plate", "cuisse_plate", "knee_plate", "greave_plate", "boot_plate", "cape_red"], 
-	"koloss": ["helm_great", "chest_dark", "belt_dark", "skirt_cloth", "pauldron_dark", "arm_upper_dark", "vambrace_dark", "couter_dark", "gauntlet_dark", "cuisse_dark", "knee_dark", "greave_dark", "boot_dark", "mantle_fur", "cape_dark"], 
+	"robe": ["hexer"], 
+	"ritter": ["ritter"], 
+	"koloss": ["koloss"], 
+	"wache": ["helm_knight", "chest_plate", "belt_plate", "skirt_red", "pauldron_plate", "arm_upper_plate", "vambrace_plate", "couter_plate", "gauntlet_plate", "cuisse_plate", "knee_plate", "greave_plate", "boot_plate", "cape_red"],      # Ritter der Wache in Zwischenszenen
 	"gawen": ["helm_sallet", "chest_plate", "belt_king", "skirt_white", "pauldron_plate", "arm_upper_plate", "vambrace_king", "couter_plate", "gauntlet_plate", "cuisse_plate", "knee_plate", "greave_plate", "boot_plate", "mantle_white", "cape_white"], 
 }
 
@@ -60,12 +61,12 @@ func outfit(list: Array, override: = {}, body_mat: Material = null):
 	if cloth:
 		cloth.queue_free()
 		cloth = null
-	# Der Assassine ist ein eigenes, vollständiges Modell samt Körper
-	body.visible = not list.has("assassine")
+	# Die Spielerklassen sind eigene, vollständige Modelle samt Körper
+	body.visible = not list.any(func(n): return n in Lib.MODELLE)
 	for n in list:
-		if n == "assassine":
+		if n in Lib.MODELLE:
 			pieces.append(Lib.armor_piece(n, skel, override))
-			cloth = ClothSim.new(skel, Lib.stoffe())
+			cloth = ClothSim.new(skel, n)
 			add_child(cloth)
 			continue
 		var mi = Lib.armor_piece(n, skel, override)
@@ -112,7 +113,7 @@ func set_shield(mesh: String, override: = {}, scl: = 1.0):
 	var up = (inv * Vector3(0, 0, 1)).normalized()
 	var side = up.cross(normal).normalized()
 	var mid = skel.get_bone_rest(skel.find_bone("hand_l")).origin * 0.72
-	shield.transform = Transform3D(Basis(side, up, normal).scaled(Vector3.ONE * scl), mid + normal * 0.075)
+	shield.transform = Transform3D(Basis(side, up, normal).scaled(Vector3.ONE * scl), mid + normal * (0.075 + (cloth.dicker.arme if cloth else 0.0)))      # dicke Armschienen halten den Schild weiter weg
 
 func show_flask(v: bool):
 	if v and flask == null:
