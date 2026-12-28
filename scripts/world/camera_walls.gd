@@ -5,6 +5,7 @@ extends StaticBody3D
 # dort nicht ins Modell gerät, tastet sie hier die sichtbare Form ab. Figuren merken davon nichts.
 
 const LAYER: = 1 << 8
+const BLOCKS: = 1 << 9      # Säulen um Feuerschalen: gelten immer, auch dicht neben einem Modell
 const MIN_HEIGHT: = 1.6
 const MIN_WIDTH: = 0.45       # Stangen und Pfosten dürfen kurz durchs Bild
 # Nadelbäume und Büsche: durch Zweige gleitet die Kamera hindurch, der Stamm hat eigene Kollision
@@ -41,6 +42,11 @@ static func build(w: Node3D):
 		cs.shape = shapes[mi.mesh]
 		cs.transform = xf
 		body.add_child(cs)
+	var posts: = StaticBody3D.new()
+	posts.name = "camera_posts"
+	posts.collision_layer = BLOCKS
+	posts.collision_mask = 0
+	w.add_child(posts)
 	for b in w.cam_blocks:
 		var shape: = CylinderShape3D.new()
 		shape.radius = b[1]
@@ -48,7 +54,7 @@ static func build(w: Node3D):
 		var c: = CollisionShape3D.new()
 		c.shape = shape
 		c.position = b[0] + Vector3(0, b[2] / 2.0, 0)
-		body.add_child(c)
+		posts.add_child(c)
 	# Hat die Arena im Bosskampf ein eigenes Aussehen, ist die übrige Welt ausgeblendet
 	body.visibility_changed.connect(func(): body.collision_layer = LAYER if body.visible else 0)
 

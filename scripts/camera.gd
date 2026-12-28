@@ -406,9 +406,16 @@ func _place(delta: float):
 	_swing_aside(pivot, back, delta)
 	back = back.rotated(Vector3.UP, swing)
 	var hard: = _reach(pivot, back * goal, R_HARD)
+	# Feuerschalen zählen immer, außer die Figur steht selbst direkt an einer
+	probe.collision_mask = CameraWalls.BLOCKS
+	if not _touches(head, R_SOFT):
+		models |= CameraWalls.BLOCKS
 	probe.collision_mask = 1 | models
 	var soft: = _reach(pivot, back * goal, R_SOFT)
-	var want: = hard if soft < 0.05 else minf(soft, hard)
+	if soft < 0.05:
+		# die große Kugel streift schon am Start eine Wand: mit der kleinen nach Modellen tasten
+		soft = _reach(pivot, back * goal, R_HARD)
+	var want: = minf(soft, hard)
 	if delta > 0.0:
 		want = minf(want, _ahead(pivot, delta))
 	probe.collision_mask = 1
