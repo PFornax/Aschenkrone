@@ -3,6 +3,12 @@ extends CanvasLayer
 
 
 var c: Control
+# Leisten, Plätze und Runen liegen auf einer eigenen Ebene und blenden sich aus,
+# solange weder gekämpft noch etwas davon benutzt wird.
+var stats: Control
+const STATS_HOLD: = 4.0
+var stats_t: = 0.0
+var stats_sig: Array = []
 var icons: = {}
 var font: Font
 var title_font: Font
@@ -44,6 +50,12 @@ func _ready():
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(c)
 	c.draw.connect(_draw_hud)
+	stats = Control.new()
+	stats.set_anchors_preset(Control.PRESET_FULL_RECT)
+	stats.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stats.modulate.a = 0.0
+	add_child(stats)
+	stats.draw.connect(_draw_stats)
 	var fl = CanvasLayer.new()
 	fl.layer = 15
 	add_child(fl)
@@ -58,6 +70,34 @@ func fade_to(a: float, t: = 0.5):
 	tw.set_ignore_time_scale(true)
 	tw.tween_property(fade, "color:a", a, t)
 	await tw.finished
+
+# Alles, was sich am Status ändern kann: jede Änderung holt die Anzeige kurz zurück.
+func _stats_signature(p) -> Array:
+	var S = G.S
+	var sel: String = S.get("item_sel", "")
+	var buffs: = []
+	for k in G.buffs:
+		buffs.append(G.buffs[k] > 0)
+	return [ceili(p.hp), floori(p.mp), p.stamina < p.max_stamina - 1.0, p.flask_hp, p.flask_mp, S.flask_sel,
+		S.spell, S.weapon, S.shield, sel, Items.count(sel) if sel != "" else 0, S.knives, S.runes, p.slow > 0, buffs]
+
+func _fade_stats(delta: float, m):
+	var p = m.player
+	if not m.menus.open:
+		stats_t -= delta
+	var sig: = _stats_signature(p)
+	if sig != stats_sig:
+		stats_sig = sig
+		stats_t = STATS_HOLD
+	# auch ein vergeblicher Tastendruck (leere Flasche, kein Mana) zeigt, warum nichts passiert
+	if p.control:
+		for a in ["use", "swap", "item", "item_next", "skill", "art", "knife"]:
+			if Input.is_action_just_pressed(a):
+				stats_t = STATS_HOLD
+	if p.in_combat():
+		stats_t = max(stats_t, 1.0)
+	var target: = 1.0 if stats_t > 0.0 else 0.0
+	stats.modulate.a = move_toward(stats.modulate.a, target, delta * (7.0 if target > 0.5 else 1.6))
 
 func subtitle(text: String, t: = 2.5):
 	sub_text = text
@@ -212,7 +252,10 @@ func _process(delta):
 			if not alive.has(id):
 				enemy_trails.erase(id)
 		shown_runes = move_toward(shown_runes, float(G.S.runes), max(40.0, abs(G.S.runes - shown_runes) * 3.0) * delta)
+	if visible and m.player:
+		_fade_stats(delta, m)
 	c.queue_redraw()
+	stats.queue_redraw()
 
 
 func _text(pos: Vector2, t: String, sz: int, col: = Color.WHITE, align: = HORIZONTAL_ALIGNMENT_LEFT, w: = -1.0, f: Font = null):
@@ -279,34 +322,19 @@ func _spell_icon(center: Vector2, id: String, dim: bool):
 		_:
 			c.draw_circle(center, 11, col.lightened(0.45))
 
-func _draw_hud():
+# Zeichnet auf die eigene Ebene; die Zeichenhelfer schreiben dafür vorübergehend dorthin.
+func _draw_stats():
 	var m = G.main
-	if m == null:
-		return
-	if G.cfg.dev:
-		_draw_dev(m)
-	if not m.in_game or m.player == null:
+	if m == null or not m.in_game or m.player == null:
 		return
 	var p = m.player
 	var S = G.S
-	var sz = c.get_viewport_rect().size
+	var sz = stats.get_viewport_rect().size
 	var k = clamp(sz.y / 900.0, 0.6, 2.0)
+	var main_c: = c
+	c = stats
 	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2(k, k))
 	var s = sz / k
-	for sp in splats:
-		var col = Color(0.27, 0.0, 0.0, 0.55 * clamp(sp.t / 1.4, 0.0, 1.0))
-		var o: Vector2 = sp.p * s
-		c.draw_circle(o, sp.r, col)
-		for d in sp.drops:
-			c.draw_circle(o + d[0], d[1], col)
-	if hurt_t > 0:
-		var a = hurt_t * 0.5
-		for i in 6:
-			c.draw_rect(Rect2(Vector2(i * 9, i * 9), s - Vector2(i * 18, i * 18)), Color(0.6, 0.0, 0.0, a * (1.0 - i / 6.0)), false, 10.0)
-	if p.hp < p.max_hp * 0.25 and not p.dead:
-		var a = 0.18 + 0.1 * sin(Time.get_ticks_msec() * 0.006)
-		c.draw_rect(Rect2(Vector2.ZERO, s), Color(0.5, 0, 0, a), false, 36.0)
-
 	# am Glutmal gehört das Bild dem Feuer: Leisten und Plätze ausblenden
 	if m.cam_rig == null or m.cam_rig.rest_k < 0.3:
 		var o = Vector2(66, 62)
@@ -360,6 +388,36 @@ func _draw_hud():
 		UI.diamond(c, rc, 9, Color(0.93, 0.76, 0.40))
 		UI.diamond(c, rc, 3.5, Color(0.25, 0.17, 0.06))
 		_text(Vector2(rb.end.x - 12, rb.position.y + 29), str(int(round(shown_runes))), 26, Color(0.96, 0.94, 0.88), HORIZONTAL_ALIGNMENT_RIGHT, 150)
+	c = main_c
+
+func _draw_hud():
+	var m = G.main
+	if m == null:
+		return
+	if G.cfg.dev:
+		_draw_dev(m)
+	if not m.in_game or m.player == null:
+		return
+	var p = m.player
+	var S = G.S
+	var sz = c.get_viewport_rect().size
+	var k = clamp(sz.y / 900.0, 0.6, 2.0)
+	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2(k, k))
+	var s = sz / k
+	for sp in splats:
+		var col = Color(0.27, 0.0, 0.0, 0.55 * clamp(sp.t / 1.4, 0.0, 1.0))
+		var o: Vector2 = sp.p * s
+		c.draw_circle(o, sp.r, col)
+		for d in sp.drops:
+			c.draw_circle(o + d[0], d[1], col)
+	if hurt_t > 0:
+		var a = hurt_t * 0.5
+		for i in 6:
+			c.draw_rect(Rect2(Vector2(i * 9, i * 9), s - Vector2(i * 18, i * 18)), Color(0.6, 0.0, 0.0, a * (1.0 - i / 6.0)), false, 10.0)
+	if p.hp < p.max_hp * 0.25 and not p.dead:
+		var a = 0.18 + 0.1 * sin(Time.get_ticks_msec() * 0.006)
+		c.draw_rect(Rect2(Vector2.ZERO, s), Color(0.5, 0, 0, a), false, 36.0)
+
 	_world_markers(k, s)
 	if G.cfg.dev and G.cfg.get("dev_show", false):
 		DevMenu.markers(self, k)

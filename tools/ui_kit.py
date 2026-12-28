@@ -46,7 +46,7 @@ def panel(name, alpha):
     a = alpha * np.outer(ey, ex)
     n = noise(w, h, 3)
     col = np.zeros((h, w, 3), np.float32) + (17, 15, 12)
-    col += ((n - 0.5) * 9)[..., None]
+    col += ((n - 0.5) * 2)[..., None]
     im = np.dstack([col, a])
     im = Image.fromarray(np.clip(im, 0, 255).astype(np.uint8), "RGBA")
     for y in (7, h - 8):
