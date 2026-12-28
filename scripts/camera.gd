@@ -7,7 +7,7 @@ extends Node3D
 const DIST_IDLE: = 2.5
 const DIST_RUN: = 3.55
 const DIST_SPRINT: = 4.3
-const DIST_COMBAT: = 4.0      # im Kampf und beim Anvisieren nie näher
+const DIST_LOCK: = 4.0        # beim Anvisieren nie näher
 const DIST_BOSS: = 4.6        # dazu je nach Größe des Gegners mehr
 const FOV_NEAR: = 55.0
 const FOV_BOSS: = 62.0
@@ -327,10 +327,9 @@ func _wanted() -> Array:
 	elif speed > 1.0:
 		d = DIST_RUN
 	var foe = _big_foe()
-	if foe != null or player.in_combat():
-		d = maxf(d, DIST_COMBAT)
 	if foe == null:
 		return [d, 0.0, 0.0]
+	d = maxf(d, DIST_LOCK)
 	var big: float = max(0.0, foe.height - 2.2)
 	var o: = 1.0 if foe.is_in_group("boss") else clampf(big / 0.7, 0.0, 1.0)
 	return [lerpf(d, DIST_BOSS + big * 0.9, o), o, big]
