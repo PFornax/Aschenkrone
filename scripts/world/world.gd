@@ -2072,15 +2072,19 @@ func drawbridge(id: String, hinge: Vector3, tip: Vector3, width: float, beyond: 
 		else:
 			tilt.rotation.x = 0.0)
 
-# Lesbare Steintafel / Zettel für Hinweise
+# Lesbare Steintafel für Hinweise (Modell aus tools/blender/tafeln.py)
+const TAFEL_LOD: = 14.0      # ab hier die grobe Fernversion
+const TAFEL_WEG: = 36.0      # ab hier ganz ausblenden
 func tablet(pos: Vector3, yaw: float, title: String, lines: Array):
-	var b = Basis(Vector3.UP, yaw)
-	box(pos + Vector3(0, 0.8, 0), Vector3(1.1, 1.5, 0.22), "stone", Vector3(-0.06, yaw, 0), false)
-	box(pos + Vector3(0, 0.12, 0), Vector3(1.35, 0.24, 0.5), "stone_dark", Vector3(0, yaw, 0), false)
-	for i in 4:
-		var l = box(pos + b * Vector3(0, 1.25 - i * 0.24, 0.14), Vector3(0.75 - 0.1 * (i % 2), 0.05, 0.02), "iron", Vector3(-0.06, yaw, 0), false)
-		l.get_child(0).material_override = Lib.emat("rune_line", Color(1.0, 0.75, 0.35), 1.1)
-	cylinder_col(pos, 0.35, 1.4)
+	var t = prop("stein_tafel", pos, yaw)
+	t.visibility_range_end = TAFEL_LOD
+	t.visibility_range_end_margin = 1.5
+	var f = prop("stein_tafel_fern", pos, yaw)
+	f.visibility_range_begin = TAFEL_LOD
+	f.visibility_range_begin_margin = 1.5
+	f.visibility_range_end = TAFEL_WEG
+	f.visibility_range_end_margin = 2.0
+	cylinder_col(pos, 0.45, 2.0)
 	var n = Interactable.new("Lesen: " + title, func(): G.main.menus.dialog(title, lines, Callable()), 0.6)
 	add_child(n)
 	n.position = pos

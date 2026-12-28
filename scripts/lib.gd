@@ -150,6 +150,7 @@ static func named(n: String) -> Material:
 		"black": return umat("black", "", "", Color(0.004, 0.004, 0.004), 0.0, 1.0)
 		"wood": return umat("wood", "wood_alb.jpg", "wood_nrm.jpg", Color(0.42, 0.3, 0.2), 0.0, 0.8)
 		"ember": return emat("ember", Color(1.0, 0.36, 0.05), 3.0)
+		"rune_line": return emat("rune_line", Color(1.0, 0.75, 0.35), 1.1)
 		"glass": return emat("glass", Color(1.0, 0.62, 0.22), 1.6)
 		"ice":
 			if not mats.has("uice"):
@@ -254,6 +255,11 @@ static func _load_props():
 	for c in fh.find_children("*", "MeshInstance3D", true, false):
 		props[String(c.name)] = c.mesh
 	fh.free()
+	# Steintafeln mit Glutschrift, tools/blender/tafeln.py
+	var tf = load("res://assets/models/tafeln.glb").instantiate()
+	for c in tf.find_children("*", "MeshInstance3D", true, false):
+		props[String(c.name)] = c.mesh
+	tf.free()
 	# Eigenes Glutmal mit gebackenen Texturen statt des alten aus props.glb
 	var g = load("res://assets/models/glutmal/glutmal.gltf").instantiate()
 	props["bonfire"] = g.find_children("*", "MeshInstance3D", true, false)[0].mesh
