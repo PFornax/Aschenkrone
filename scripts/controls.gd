@@ -65,6 +65,10 @@ var _vib_now: = Vector2.ZERO
 var _vib_sent: = 0.0
 var _toast: Label
 var _toast_t: = 0.0
+var _usb_pipe: = {}            # Hilfsprogramm für Xbox-Vibration am USB-Kabel (nur macOS)
+var _usb_tried: = false
+
+const USB_RUMBLE: = "res://bin/macos/xbox_usb_rumble"
 
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -475,7 +479,7 @@ func rumble_double(weak: float, strong: float, time: float, gap: float):
 func stop_vibration():
 	_pulses.clear()
 	if _vib_now != Vector2.ZERO and pad_id >= 0:
-		Input.stop_joy_vibration(pad_id)
+		_vib_stop()
 	_vib_now = Vector2.ZERO
 
 func _drive(delta: float):
@@ -496,11 +500,11 @@ func _drive(delta: float):
 	_vib_sent -= delta
 	if out.length() < 0.01:
 		if _vib_now != Vector2.ZERO:
-			Input.stop_joy_vibration(pad_id)
+			_vib_stop()
 			_vib_now = Vector2.ZERO
 	# Nur bei spürbarer Änderung neu senden (macOS startet jedes Mal ein neues Muster)
 	elif (out - _vib_now).length() > 0.07 or _vib_sent <= 0.0:
-		Input.start_joy_vibration(pad_id, out.x, out.y, rest + 0.02)
+		_vib_start(out.x, out.y, rest + 0.02)
 		_vib_now = out
 		_vib_sent = rest
 
@@ -670,4 +674,30 @@ func test_rumble():
 	if not pad_cfg().vib:
 		return
 	var k: float = pad_cfg().vib_level
-	Input.start_joy_vibration(pad_id, 0.6 * k, 0.9 * k, 0.35)
+	_vib_start(0.6 * k, 0.9 * k, 0.35)
+
+# Einzige Stellen, die den Motor ansteuern
+func _vib_start(weak: float, strong: float, time: float):
+	Input.start_joy_vibration(pad_id, weak, strong, time)
+	_usb_rumble(weak, strong, time)
+
+func _vib_stop():
+	Input.stop_joy_vibration(pad_id)
+	_usb_rumble(0.0, 0.0, 0.0)
+
+# macOS gibt die Vibration bei Xbox-Controllern am Kabel nicht weiter, deshalb
+# schickt ein kleines Hilfsprogramm sie direkt (tools/xbox_usb_rumble).
+# Über Bluetooth tut es nichts, dort reicht Godot selbst.
+func _usb_rumble(weak: float, strong: float, time: float):
+	if pad_type != "xbox" or OS.get_name() != "macOS":
+		return
+	if not _usb_tried:
+		_usb_tried = true
+		var path: = ProjectSettings.globalize_path(USB_RUMBLE)
+		if FileAccess.file_exists(path):
+			_usb_pipe = OS.execute_with_pipe(path, [])
+	if _usb_pipe.is_empty() or not OS.is_process_running(_usb_pipe.pid):
+		return
+	var io: FileAccess = _usb_pipe.stdio
+	io.store_string("%d %d %d\n" % [roundi(strong * 100.0), roundi(weak * 100.0), roundi(time * 1000.0)])
+	io.flush()

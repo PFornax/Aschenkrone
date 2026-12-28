@@ -52,6 +52,8 @@ CONTROLLER (Souls-Belegung; Xbox-Namen, PlayStation entsprechend)
   Einstellungen -> Tastatur & Maus: Belegung und Mausempfindlichkeit.
   Vibration mit Godot 4.4.1: Windows nur Xbox-kompatible (XInput) Controller; PlayStation dort
   über Steam Input oder DS4Windows.
+  macOS gibt die Vibration bei Xbox-Controllern am USB-Kabel nicht weiter. Dafür liegt das
+  kleine Programm bin/macos/xbox_usb_rumble bei (Quelltext in tools/xbox_usb_rumble).
 
 PARIEREN
   Jede abgewehrte Klinge füllt die Haltung des Gegners (Balken unter seinen Lebenspunkten).
