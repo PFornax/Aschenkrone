@@ -181,6 +181,10 @@ static func apply(w: Node, area: String = "") -> void:
 	if data.is_empty():
 		return
 	var map = _node_map(w)
+	var copies := {}
+	for a in data.get("added", []):
+		if a is Dictionary and String(a.get("source", "")) != "":
+			copies[String(a.get("id", ""))] = make_object(a, w)
 	for key in data.get("removed", []):
 		if map.has(key):
 			var n: Node = map[key]
@@ -208,11 +212,11 @@ static func apply(w: Node, area: String = "") -> void:
 			set_hitbox(map[key], data["hitbox"][key])
 	for a in data.get("added", []):
 		if a is Dictionary:
-			add_object(w, a)
+			add_object(w, a, copies.get(String(a.get("id", ""))))
 
 
-static func add_object(w: Node, a: Dictionary) -> void:
-	var n := make_object(a)
+static func add_object(w: Node, a: Dictionary, copy: Node3D = null) -> void:
+	var n := copy if copy != null else make_object(a, w)
 	if n == null:
 		push_warning("Level-Änderung: Objekt nicht ladbar (%s)" % str(a.get("scene", a.get("shape", ""))))
 		return
@@ -302,10 +306,50 @@ static func set_hitbox(n: Node3D, hit: Dictionary) -> void:
 			cs.position = _v(hit.get("off", _arr(cs.position)))
 
 
-static func make_object(a: Dictionary) -> Node3D:
+# w wird nur für Kopien von Gebietsobjekten gebraucht (Feld "source" = edit_key)
+static func make_object(a: Dictionary, w: Node = null) -> Node3D:
 	if String(a.get("shape", "")) != "":
 		return make_shape(String(a.shape))
+	if w != null and String(a.get("source", "")) != "":
+		var copy := copy_of(w, String(a.source))
+		if copy != null:
+			return copy
 	return make_asset(String(a.get("scene", "")), String(a.get("child", "")))
+
+
+# Exakte Kopie eines Gebietsobjekts samt Materialien und Kollision
+static func copy_of(w: Node, key: String) -> Node3D:
+	var src: Node3D = null
+	for group in ["nav", "deco"]:
+		var root = w.get_node_or_null(group)
+		if root == null:
+			continue
+		for c in root.get_children():
+			if c.has_meta("edit_key") and String(c.get_meta("edit_key")) == key:
+				src = c
+	if src == null:
+		return null
+	var n: Node3D = src.duplicate()
+	n.remove_meta("edit_key")
+	n.transform = Transform3D.IDENTITY
+	n.visible = true
+	for mi in MatLib.meshes_of(n):
+		if mi.has_meta("orig_mat"):
+			mi.material_override = mi.get_meta("orig_mat")
+			mi.remove_meta("orig_mat")
+	return n
+
+
+# Die Modelle tragen nur Platzhalter-Materialien; das Spiel ersetzt sie beim Laden.
+static func dress(n: Node, path: String) -> void:
+	if path.begins_with("res://assets/dungeon/"):
+		World._age(n)
+		return
+	if not path.begins_with("res://assets/models/") or path.contains("/glutmal/"):
+		return
+	for mi: MeshInstance3D in MatLib.meshes_of(n):
+		if mi.mesh != null and mi.material_override == null and mi.skin == null:
+			Lib.skin_materials(mi)
 
 
 static func make_shape(kind: String) -> Node3D:
@@ -378,6 +422,7 @@ static func make_asset(scene_path: String, child: String) -> Node3D:
 	if not (node is Node3D):
 		node.free()
 		return null
+	dress(node, scene_path)
 	return node
 
 
@@ -397,6 +442,8 @@ static func spawn_entity(w: Node, e: Dictionary) -> void:
 			w.enemy(String(props.get("kind", "hollow")), p, yaw)
 		"bonfire":
 			w.bonfire(id, p, String(props.get("title", "Glutmal")))
+		"tablet":
+			w.tablet(p, yaw, String(props.get("title", "Steintafel")), Array(String(props.get("text", "")).split("\n", false)), id)
 		"item":
 			w.item(id, p, String(first.kind), first.get("value", 1), "")
 		"chest":

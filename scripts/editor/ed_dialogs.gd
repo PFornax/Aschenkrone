@@ -46,9 +46,14 @@ func _window(title: String, size: Vector2i) -> VBoxContainer:
 	w.unresizable = false
 	w.content_scale_factor = ed.ui_scale
 	add_child(w)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	w.add_child(scroll)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 6)
-	w.add_child(v)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.add_child(v)
 	w.close_requested.connect(func(): w.queue_free())
 	w.confirmed.connect(func(): w.queue_free())
 	w.canceled.connect(func(): w.queue_free())
@@ -143,6 +148,8 @@ func thumb_for_asset(a: Dictionary, done: Callable) -> void:
 func thumb_for_entity(type: String, sub: String, done: Callable) -> void:
 	ed.thumbs.request("ent:%s:%s" % [type, sub], func():
 		match type:
+			"tablet":
+				return LevelEdits.make_asset("res://assets/models/tafeln.glb", "stein_tafel")
 			"bonfire":
 				return LevelEdits.make_asset("res://assets/models/glutmal/glutmal.gltf", "glutmal")
 			"chest":

@@ -91,6 +91,7 @@ var sel_mat: StandardMaterial3D
 
 var lines_dirty := true
 var outliner_dirty := false
+var name_cache: Dictionary = {}
 var env_dirty := false
 var grid_center := Vector3.INF
 var autosave_t := 0.0
@@ -481,6 +482,7 @@ func open_area(a: String) -> void:
 		start_screen.visible = false
 	await get_tree().process_frame
 	await get_tree().process_frame
+	name_cache.clear()
 	_close_world()
 	G.S = {}
 	G.new_game("ritter")
@@ -642,11 +644,11 @@ func change(label: String, ids: Array, action: Callable, merge := false) -> void
 func _on_doc_changed(ids: Array, meta: bool) -> void:
 	if world == null:
 		return
+	# Kopien übernehmen die Originalmaterialien, nicht die der Ansicht
+	view.restore()
 	for id in ids:
 		visuals.sync(doc, id)
-		var rec = doc.recs.get(id)
-		if rec != null and not rec.deleted and view.mode != 4:
-			view.apply(view.mode)
+	view.apply(view.mode)
 	_apply_labels()
 	lines_dirty = true
 	outliner_dirty = true
@@ -892,6 +894,7 @@ func display_name(id: String) -> String:
 			"boss": return String(p.get("name", Boss.info(String(p.get("boss", ""))).get("name", "Boss")))
 			"npc": return String(p.get("name", id))
 			"bonfire": return "Glutmal „%s“" % p.get("title", "")
+			"tablet": return "Steintafel „%s“" % p.get("title", "")
 			"item", "chest":
 				var items: Array = p.get("items", [])
 				return "%s: %s" % [C.TYPE_NAMES[rec.type], ", ".join(items.map(func(i): return LevelContent.item_label(i)))]
@@ -1069,7 +1072,7 @@ func refresh_outliner() -> void:
 				grouped[m] = true
 				add.call(f, m)
 	var cats := {}
-	var order := ["bonfire", "npc", "boss", "enemy", "chest", "item", "door", "lever", "event", "teleport", "light", "neu", "object", "gen_light", "collider"]
+	var order := ["bonfire", "tablet", "npc", "boss", "enemy", "chest", "item", "door", "lever", "event", "teleport", "light", "neu", "object", "gen_light", "collider"]
 	for id in doc.recs:
 		if not doc.alive(id) or grouped.has(id):
 			continue
@@ -1083,6 +1086,11 @@ func refresh_outliner() -> void:
 			continue
 		var title: String = "Neu gesetzt" if c == "neu" else C.TYPE_NAMES.get(c, c)
 		var f: TreeItem = folder.call(root, "%s (%d)" % [title, cats[c].size()], c in ["object", "gen_light", "collider", "enemy"])
+		if c == "object":
+			_fill_by_name(f, cats[c], folder, add)
+			if f.get_child_count() == 0:
+				f.free()
+			continue
 		var shown := 0
 		for id in cats[c]:
 			# Gebietsobjekte gehen in die Tausende; ohne Suche nur einen Teil zeigen
@@ -1095,6 +1103,30 @@ func refresh_outliner() -> void:
 				shown += 1
 		if f.get_child_count() == 0:
 			f.free()
+
+
+# Ein Ordner je Modellname, damit auch Bäume, Felsen usw. unter Tausenden auffindbar sind
+func _fill_by_name(parent: TreeItem, ids: Array, folder: Callable, add: Callable) -> void:
+	var by_name := {}
+	for id in ids:
+		if not name_cache.has(id):
+			name_cache[id] = display_name(id)
+		var n: String = name_cache[id]
+		if not by_name.has(n):
+			by_name[n] = []
+		by_name[n].append(id)
+	var names: Array = by_name.keys()
+	names.sort()
+	var shown := 0
+	for n in names:
+		var sub_f: TreeItem = folder.call(parent, "%s (%d)" % [n, by_name[n].size()], true)
+		for id in by_name[n]:
+			if shown >= 2500:
+				break
+			if add.call(sub_f, id):
+				shown += 1
+		if sub_f.get_child_count() == 0:
+			sub_f.free()
 
 
 func _sync_outliner_selection() -> void:
@@ -1248,31 +1280,34 @@ func _as_new(id: String) -> Dictionary:
 	out["scene"] = ""
 	out["child"] = ""
 	out["shape"] = ""
+	out["source"] = String(n.get_meta("edit_key", ""))
 	out["collision"] = "none"
 	if n.scene_file_path != "":
 		out.scene = n.scene_file_path
+		out.source = ""
 		return out
 	for mi: MeshInstance3D in MatLib.meshes_of(n):
 		if mi.mesh == World.unit_box():
-			var full_scale: Vector3 = mi.scale * rec.s
-			out.s = full_scale
-			out.shape = "box"
-			out.collision = "box" if n is StaticBody3D else "none"
 			var mat := mat_name(mi.material_override)
-			if out.mat.is_empty() and mat in MatLib.WORLD_MATS + MatLib.NAMED_MATS:
-				out.mat = {"base": mat}
+			if mat in MatLib.WORLD_MATS + MatLib.NAMED_MATS:
+				out.s = mi.scale * rec.s
+				out.shape = "box"
+				out.source = ""
+				out.collision = "box" if n is StaticBody3D else "none"
+				if out.mat.is_empty():
+					out.mat = {"base": mat}
 			return out
 		var prop := _prop_name(mi.mesh)
-		for f in ["props", "props2", "props3", "world", "weapons", "boss_extra"]:
-			var path := "res://assets/models/%s.glb" % f
+		# Ersatz, falls das Original in einem anderen Gebiet liegt
+		for path in Dialogs.KIT_FILES:
 			var test := LevelEdits.make_asset(path, prop)
 			if test:
 				test.free()
 				out.scene = path
 				out.child = prop
-				return out
+				break
 		break
-	return {}
+	return out if out.source != "" or out.scene != "" else {}
 
 
 func copy_selection() -> void:

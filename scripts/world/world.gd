@@ -434,7 +434,7 @@ func cylinder_col(pos: Vector3, r: float, h: float):
 
 
 static var aged: = {}
-func _age(root: Node):
+static func _age(root: Node):
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
 		if mi.mesh == Lib.fass_mesh:
 			continue  # behält seine eigenen Farben
@@ -2276,7 +2276,17 @@ func drawbridge(id: String, hinge: Vector3, tip: Vector3, width: float, beyond: 
 # Lesbare Steintafel für Hinweise (Modell aus tools/blender/tafeln.py)
 const TAFEL_LOD: = 14.0      # ab hier die grobe Fernversion
 const TAFEL_WEG: = 36.0      # ab hier ganz ausblenden
-func tablet(pos: Vector3, yaw: float, title: String, lines: Array):
+func tablet(pos: Vector3, yaw: float, title: String, lines: Array, id: = ""):
+	var key_id: = id if id != "" else "%.1f,%.1f,%.1f" % [pos.x, pos.y, pos.z]
+	var r: = _ent("tablet", key_id, pos, yaw, {"title": title, "text": "\n".join(PackedStringArray(lines))})
+	if r.is_empty():
+		return
+	pos = r.p
+	yaw = r.yaw
+	title = r.props.title
+	if r.over.has("text"):
+		lines = Array(String(r.props.text).split("\n", false))
+	var m: = _mark()
 	var t = prop("stein_tafel", pos, yaw)
 	t.visibility_range_end = TAFEL_LOD
 	t.visibility_range_end_margin = 1.5
@@ -2289,6 +2299,7 @@ func tablet(pos: Vector3, yaw: float, title: String, lines: Array):
 	var n = Interactable.new(G.t("Lesen: ") + G.t(title), func(): G.main.menus.dialog(title, lines, Callable()), 0.6)
 	add_child(n)
 	n.position = pos
+	_capture(r.key, m)
 
 # Verschlossene Stelle, die nur Text zeigt (bis das Hindernis offen ist)
 func locked_hint(id: String, pos: Vector3, prompt: String, text: String, beyond: = []):

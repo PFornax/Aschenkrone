@@ -10,9 +10,9 @@ const WEATHER = [["", "wie im Gebiet"], ["none", "keins"], ["rain", "Regen"], ["
 const LOOKS_DOOR = [["gitter", "Eisengitter"], ["holz", "Holztor"], ["stein", "Steinplatte"], ["eis", "Eiswand"], ["feuer", "Feuerwand"]]
 const LOOKS_LEVER = [["hebel", "Hebel"], ["winde", "Winde"]]
 const SHAPES = [["box", "Box"], ["sphere", "Kugel"], ["plane", "Ebene"], ["cylinder", "Zylinder"], ["cone", "Kegel"], ["torus", "Torus"]]
-const GAMEPLAY = [["bonfire", "Glutmal"], ["chest", "Truhe"], ["item", "Item am Boden"], ["door", "Tür / Sperre"], ["lever", "Hebel"], ["event", "Event-Box"], ["teleport", "Teleporter-Box"], ["light", "Lichtquelle"]]
+const GAMEPLAY = [["bonfire", "Glutmal"], ["tablet", "Steintafel"], ["chest", "Truhe"], ["item", "Item am Boden"], ["door", "Tür / Sperre"], ["lever", "Hebel"], ["event", "Event-Box"], ["teleport", "Teleporter-Box"], ["light", "Lichtquelle"]]
 const TYPE_NAMES = {"object": "Objekt", "gen_light": "Licht (Gebiet)", "collider": "Unsichtbare Wand", "enemy": "Gegner", "boss": "Boss", "npc": "NPC", "item": "Item",
-	"chest": "Truhe", "bonfire": "Glutmal", "door": "Tür", "lever": "Hebel", "event": "Event-Box", "teleport": "Teleporter", "light": "Licht"}
+	"chest": "Truhe", "bonfire": "Glutmal", "tablet": "Steintafel", "door": "Tür", "lever": "Hebel", "event": "Event-Box", "teleport": "Teleporter", "light": "Licht"}
 
 
 static func enemy_name(id: String) -> String:
@@ -41,6 +41,7 @@ static func default_props(type: String, sub := "") -> Dictionary:
 			return {"look": id, "name": l.name, "hp": l.hp, "scale": l.get("scale", 1.0), "lines": "Sei gegrüßt, Wanderer."}
 		"item", "chest": return {"items": [{"kind": "runes", "value": 500}]}
 		"bonfire": return {"title": "Neues Glutmal"}
+		"tablet": return {"title": "Steintafel", "text": "Hier steht etwas geschrieben."}
 		"door": return {"width": 4.0, "height": 4.0, "look": "gitter"}
 		"lever": return {"prompt": "Hebel ziehen", "msg": "", "look": "hebel", "once": true, "actions": []}
 		"event": return {"size": [3.0, 3.0, 3.0], "trigger": "enter", "prompt": "Untersuchen", "once": true, "actions": [{"type": "message", "text": "Etwas regt sich."}]}

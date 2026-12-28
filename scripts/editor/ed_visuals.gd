@@ -7,7 +7,7 @@ const Doc = preload("res://scripts/editor/ed_doc.gd")
 const REBUILD_PROPS = {
 	"enemy": ["kind", "size"], "boss": ["boss", "size"], "npc": ["look", "scale", "name"],
 	"teleport": ["size"], "event": ["size"], "light": ["color", "energy", "range"],
-	"door": ["width", "height", "look"], "lever": ["look"], "bonfire": [], "chest": [], "item": [],
+	"door": ["width", "height", "look"], "lever": ["look"], "bonfire": [], "tablet": [], "chest": [], "item": [],
 }
 
 var world: World
@@ -49,7 +49,7 @@ func _entry(id: String, nodes: Array, rec: Dictionary, sig: String, own := false
 
 func _sig(rec: Dictionary) -> String:
 	if rec.kind != "ent":
-		return String(rec.get("scene", "")) + String(rec.get("child", "")) + String(rec.get("shape", ""))
+		return String(rec.get("scene", "")) + String(rec.get("child", "")) + String(rec.get("shape", "")) + String(rec.get("source", ""))
 	var s := String(rec.type)
 	for k in REBUILD_PROPS.get(rec.type, []):
 		s += "|" + str(rec.props.get(k, ""))
@@ -107,12 +107,12 @@ func _build(rec: Dictionary) -> void:
 	var node: Node3D = null
 	match rec.kind:
 		"add":
-			node = LevelEdits.make_object(rec)
+			node = LevelEdits.make_object(rec, world)
 		"obj":
 			return
 		"ent":
 			match rec.type:
-				"bonfire", "chest", "door", "lever":
+				"bonfire", "chest", "door", "lever", "tablet":
 					_build_real(rec)
 					return
 				_:

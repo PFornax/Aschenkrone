@@ -197,6 +197,10 @@ func _props(rec: Dictionary) -> void:
 			_items(F.section(box, "Zusätzliche Beute beim Tod", open_sections), id, "loot", false)
 		"item", "chest":
 			_items(s, id, "items", false)
+		"tablet":
+			_text(s, id, p, "title", "Überschrift", "Steintafel")
+			s.add_child(F.label("Text (eine Zeile je Textfeld)", true))
+			s.add_child(F.multiline(String(p.get("text", "")), func(t): _prop(id, "text", t)))
 		"bonfire":
 			_text(s, id, p, "title", "Name", "Glutmal")
 			s.add_child(F.button("Reihenfolge aller Glutmale …", ed.dialogs.bonfire_order))
