@@ -101,6 +101,7 @@ var old_window := {}
 func _ready():
 	# Der Editor ist durchgehend deutsch, auch wenn das Spiel auf Englisch steht
 	auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	var back: Dictionary = G.editor_test	# Rückkehr aus dem Testspiel
 	G.editor_test = {}
 	G.S = {}
 	G.new_game("ritter")
@@ -143,6 +144,8 @@ func _ready():
 	tool_mode = "move"
 	apply_prefs()
 	_show_start()
+	if back.has("cam"):
+		_reopen.call_deferred(back)
 	var args := OS.get_cmdline_user_args()
 	for a in args:
 		if a.begins_with("--area="):
@@ -150,6 +153,16 @@ func _ready():
 		elif a.begins_with("--test="):
 			var t = load("res://_t/%s.gd" % a.substr(7)).new()
 			add_child(t)
+
+
+# Nach dem Testspiel wieder dasselbe Gebiet mit derselben Kamera zeigen
+func _reopen(back: Dictionary) -> void:
+	await open_area(back.area)
+	camera.global_position = back.cam[0]
+	cam_yaw = back.cam[1]
+	cam_pitch = back.cam[2]
+	camera.rotation = Vector3(cam_pitch, cam_yaw, 0)
+	pivot_dist = back.cam[3]
 
 
 func _setup_window():
@@ -608,7 +621,8 @@ func test_here() -> void:
 	if camera.global_position.distance_to(pos) > 60.0:
 		pos = camera.global_position
 	var fwd := -camera.global_basis.z
-	G.editor_test = {"area": doc.area, "pos": pos + Vector3(0, 0.2, 0), "yaw": atan2(fwd.x, fwd.z)}
+	G.editor_test = {"area": doc.area, "pos": pos + Vector3(0, 0.2, 0), "yaw": atan2(fwd.x, fwd.z),
+		"cam": [camera.global_position, cam_yaw, cam_pitch, pivot_dist]}
 	_to_game()
 
 
