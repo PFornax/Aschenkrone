@@ -1,4 +1,5 @@
 extends RefCounted
+const Lang = preload("res://scripts/editor/ed_lang.gd")
 # 3D-Darstellung der Datensätze im Editor und Vorschaubilder.
 # entry: {roots: [Node3D], rel: [Transform3D], sig: String, bounds: AABB|null, own: bool}
 
@@ -290,7 +291,7 @@ static func make_entity(type: String, props: Dictionary) -> Node3D:
 			var psize := LevelContent.v3(props.get("size"), Vector3(2, 6, 6))
 			holder = _volume(psize, Color(0.3, 1.0, 0.45))
 			height = psize.y * 0.5 + 0.2
-			title = "Durchgang → %s" % LevelContent.area_name(String(props.get("area", "")))
+			title = Lang.t("Durchgang → %s") % LevelContent.area_name(String(props.get("area", "")))
 		"hint":
 			var rad := float(props.get("radius", 4.0))
 			holder = _volume(Vector3(rad * 1.4, 2.0, rad * 1.4), Color(0.6, 0.5, 1.0))
@@ -314,7 +315,7 @@ static func make_entity(type: String, props: Dictionary) -> Node3D:
 		_:
 			holder = _marker(Color.MAGENTA, 0.3)
 	var tag := Label3D.new()
-	tag.text = title
+	tag.text = Lang.t(title)
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	tag.no_depth_test = true
 	tag.fixed_size = true

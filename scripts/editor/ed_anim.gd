@@ -1,4 +1,5 @@
 extends RefCounted
+const Lang = preload("res://scripts/editor/ed_lang.gd")
 # Animationsvorschau: Figur wählen, Animationen ansehen, anhalten, verlangsamen, umkreisen.
 
 const F = preload("res://scripts/editor/ed_fields.gd")
@@ -11,13 +12,13 @@ static func open(ed, start := "") -> void:
 	var models: Array = []
 	for b in C.bosses():
 		for n in int(Boss.info(b[0]).get("phases", 1)):
-			models.append(["boss:%s:%d" % [b[0], n + 1], "Boss: %s (Phase %d)" % [b[1], n + 1]])
+			models.append(["boss:%s:%d" % [b[0], n + 1], Lang.t("Boss: %s (Phase %d)") % [b[1], n + 1]])
 	for e in C.enemies():
-		models.append(["enemy:" + e[0], "Gegner: " + e[1]])
+		models.append(["enemy:" + e[0], Lang.t("Gegner: ") + e[1]])
 	for e in C.npcs():
-		models.append(["npc:" + e[0], "NPC: " + e[1]])
+		models.append(["npc:" + e[0], Lang.t("NPC: ") + e[1]])
 	for k in G.CLASSES:
-		models.append(["class:" + k, "Spielfigur: " + G.CLASSES[k].name])
+		models.append(["class:" + k, Lang.t("Spielfigur: ") + G.CLASSES[k].name])
 	if start == "":
 		start = models[0][0]
 
@@ -153,7 +154,7 @@ static func open(ed, start := "") -> void:
 		for a in attacks:
 			if not seen.has(a):
 				seen[a] = true
-				list.add_item("Angriff: " + a)
+				list.add_item(Lang.t("Angriff: ") + a)
 				list.set_item_metadata(list.item_count - 1, a)
 		for a in names:
 			list.add_item(a)

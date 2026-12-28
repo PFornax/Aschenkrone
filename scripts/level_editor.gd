@@ -1,4 +1,5 @@
 extends Node
+const Lang = preload("res://scripts/editor/ed_lang.gd")
 # Level-Editor (Szene res://level_editor.tscn).
 #
 # Das Gebiet wird wie im Spiel aus dem Code gebaut; alle Änderungen liegen als Daten
@@ -115,6 +116,7 @@ func _ready():
 	G.new_game("ritter")
 	G.main = self
 	prefs.load_file()
+	Lang.set_lang(String(prefs.v("language")))
 	_setup_window()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	A.music("", 0.2)
@@ -123,6 +125,7 @@ func _ready():
 	LevelContent.reload()
 	BONFIRES = LevelContent.bonfires(preload("res://scripts/main.gd").BASE_BONFIRES)
 	_build_ui()
+	Lang.watch(self)
 	sub.add_child(fx_root)
 	camera = Camera3D.new()
 	camera.near = 0.1
@@ -178,7 +181,7 @@ func _setup_window():
 	var w := get_window()
 	old_window = {"mode": w.mode, "scale_mode": w.content_scale_mode, "factor": w.content_scale_factor, "title": w.title}
 	get_tree().auto_accept_quit = false
-	w.title = "Crown of Ashes – Level-Editor"
+	w.title = Lang.t("Crown of Ashes – Level-Editor")
 	if w.mode != Window.MODE_MAXIMIZED and DisplayServer.get_name() != "headless" and OS.get_cmdline_user_args().is_empty():
 		w.mode = Window.MODE_MAXIMIZED
 	w.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
@@ -344,7 +347,7 @@ func _build_ui():
 	outliner_box = VBoxContainer.new()
 	op.add_child(outliner_box)
 	outliner_search = LineEdit.new()
-	outliner_search.placeholder_text = "Szene durchsuchen …"
+	outliner_search.placeholder_text = Lang.t("Szene durchsuchen …")
 	outliner_search.clear_button_enabled = true
 	outliner_search.text_changed.connect(func(_t): refresh_outliner())
 	outliner_box.add_child(outliner_search)
@@ -388,6 +391,7 @@ func _menu(name: String, items: Array) -> void:
 	var m := PopupMenu.new()
 	m.name = name
 	menubar.add_child(m)
+	menubar.set_menu_title(menubar.get_menu_count() - 1, Lang.t(name))
 	var calls := {}
 	var n := 0
 	for it in items:
@@ -422,7 +426,7 @@ func refresh_menus() -> void:
 		c.queue_free()
 	var areas: Array = []
 	for a in Areas.all_names():
-		areas.append([LevelContent.area_name(a), switch_area.bind(a)])
+		areas.append([Lang.t(LevelContent.area_name(a)), switch_area.bind(a)])
 	_menu("Datei", [
 		["Gebiet öffnen", _submenu(areas)],
 		["Neues Gebiet …", func(): dialogs.new_area()],
@@ -467,6 +471,7 @@ func refresh_menus() -> void:
 		["Einrasten", toggle_pref.bind("snap"), "toggle_snap"], ["Achsen des Objekts (lokal)", toggle_pref.bind("local_axes"), "toggle_local"], null,
 		["Outliner zeigen", toggle_pref.bind("show_outliner")], ["Inspektor zeigen", toggle_pref.bind("show_inspector")], null,
 		["Animationsvorschau …", func(): show_animations()],
+		["Sprache / Language", _submenu([["Deutsch", set_language.bind("de")], ["English", set_language.bind("en")]])],
 		["Vollbild", toggle_fullscreen, "fullscreen"],
 		["Größe der Oberfläche", _submenu([["Automatisch", set_ui_scale.bind(0.0)], ["75 %", set_ui_scale.bind(0.75)], ["100 %", set_ui_scale.bind(1.0)], ["125 %", set_ui_scale.bind(1.25)], ["150 %", set_ui_scale.bind(1.5)], ["175 %", set_ui_scale.bind(1.75)], ["200 %", set_ui_scale.bind(2.0)]])]])
 	_menu("Karte", [
@@ -500,7 +505,7 @@ func _show_start() -> void:
 	grid.add_theme_constant_override("v_separation", 8)
 	v.add_child(grid)
 	for a in Areas.all_names():
-		var b := F.button(LevelContent.area_name(a), open_area.bind(a))
+		var b := F.button(Lang.t(LevelContent.area_name(a)), open_area.bind(a))
 		b.custom_minimum_size = Vector2(240, 44)
 		if a == prefs.v("last_area"):
 			b.add_theme_color_override("font_color", T.ACCENT)
@@ -509,7 +514,7 @@ func _show_start() -> void:
 
 
 func status(text: String) -> void:
-	status_label.text = text
+	status_label.text = Lang.t(text)
 
 
 # ================================================================ Gebiet laden und speichern
@@ -524,7 +529,7 @@ func open_area(a: String) -> void:
 	loading = true
 	dialogs.close()
 	cancel_transform()
-	status("Lade %s …" % LevelContent.area_name(a))
+	status(Lang.t("Lade %s …") % Lang.t(LevelContent.area_name(a)))
 	if start_screen:
 		start_screen.visible = false
 	await get_tree().process_frame
@@ -565,7 +570,7 @@ func open_area(a: String) -> void:
 	refresh_outliner()
 	inspector.rebuild()
 	_update_title()
-	status("%s geladen. %s öffnet „Hinzufügen“, F1 die Kurzanleitung." % [LevelContent.area_name(a), prefs.combo_of("add")])
+	status(Lang.t("%s geladen. %s öffnet „Hinzufügen“, F1 die Kurzanleitung.") % [Lang.t(LevelContent.area_name(a)), prefs.combo_of("add")])
 	loading = false
 
 
@@ -656,11 +661,11 @@ func save() -> bool:
 	get_viewport().gui_release_focus()
 	cancel_transform()
 	if not doc.save():
-		status("Speichern fehlgeschlagen (siehe Ausgabe).")
+		status(Lang.t("Speichern fehlgeschlagen (siehe Ausgabe)."))
 		return false
 	BONFIRES = LevelContent.bonfires(preload("res://scripts/main.gd").BASE_BONFIRES)
 	_update_title()
-	status("Gespeichert: maps/%s_edits.json (%d Änderungen)." % [doc.area, doc.change_count()])
+	status(Lang.t("Gespeichert: maps/%s_edits.json (%d Änderungen).") % [doc.area, doc.change_count()])
 	return true
 
 
@@ -700,6 +705,18 @@ func test_here(play := "") -> void:
 	_to_game()
 
 
+# Sprache wechseln: Editor neu aufbauen, ungespeicherter Stand und Kamera bleiben erhalten
+func set_language(id: String) -> void:
+	if id == String(prefs.v("language")):
+		return
+	prefs.put("language", id)
+	if world != null:
+		cancel_transform()
+		G.editor_test = {"area": doc.area, "cam": [camera.global_position, cam_yaw, cam_pitch, pivot_dist],
+			"stash": doc.stash(), "game": doc.game.duplicate(true)}
+	get_tree().change_scene_to_file.call_deferred("res://level_editor.tscn")
+
+
 # Änderungen, die während des Testspiels gemacht wurden, als einen Schritt übernehmen
 func _apply_live(live: Dictionary) -> void:
 	var ids: Array = live.keys().filter(func(i): return doc.recs.has(i))
@@ -718,7 +735,7 @@ func _update_title() -> void:
 	if world == null:
 		title_label.text = ""
 		return
-	title_label.text = "%s%s" % ["● " if doc.dirty() else "", LevelContent.area_name(doc.area)]
+	title_label.text = "%s%s" % ["● " if doc.dirty() else "", Lang.t(LevelContent.area_name(doc.area))]
 
 
 # ================================================================ Änderungen
@@ -754,13 +771,13 @@ func undo() -> void:
 		return
 	get_viewport().gui_release_focus()
 	var l: String = doc.undo()
-	_after_history("Rückgängig: " + l if l != "" else "Nichts rückgängig zu machen.")
+	_after_history(Lang.t("Rückgängig: ") + l if l != "" else "Nichts rückgängig zu machen.")
 
 
 func redo() -> void:
 	get_viewport().gui_release_focus()
 	var l: String = doc.redo()
-	_after_history("Wiederholt: " + l if l != "" else "Nichts zu wiederholen.")
+	_after_history(Lang.t("Wiederholt: ") + l if l != "" else "Nichts zu wiederholen.")
 
 
 func _after_history(text: String) -> void:
@@ -959,7 +976,7 @@ func _click(mouse: Vector2, shift: bool, alt: bool) -> void:
 	last_click = mouse
 	click_select(id, shift, alt)
 	if hits.size() > 1:
-		status("%s  (%d Objekte unter der Maus, nochmal klicken: nächstes)" % [display_name(id), hits.size()])
+		status(Lang.t("%s  (%d Objekte unter der Maus, nochmal klicken: nächstes)") % [display_name(id), hits.size()])
 	elif id != "":
 		status(display_name(id))
 
@@ -993,8 +1010,8 @@ func display_name(id: String) -> String:
 			"enemy": return String(p.get("name", C.enemy_name(String(p.get("kind", "")))))
 			"boss": return String(p.get("name", Boss.info(String(p.get("boss", ""))).get("name", "Boss")))
 			"npc": return String(p.get("name", id))
-			"bonfire": return "Glutmal „%s“" % p.get("title", "")
-			"tablet": return "Steintafel „%s“" % p.get("title", "")
+			"bonfire": return Lang.t("Glutmal „%s“") % p.get("title", "")
+			"tablet": return Lang.t("Steintafel „%s“") % p.get("title", "")
 			"item", "chest":
 				var items: Array = p.get("items", [])
 				return "%s: %s" % [C.TYPE_NAMES[rec.type], ", ".join(items.map(func(i): return LevelContent.item_label(i)))]
@@ -1012,7 +1029,7 @@ func display_name(id: String) -> String:
 	for mi: MeshInstance3D in MatLib.meshes_of(n):
 		var mat := mat_name(mi.material_override)
 		if mi.mesh == Lib_unit_box():
-			return "Block · %s" % mat if mat != "" else "Block"
+			return Lang.t("Block · %s") % mat if mat != "" else "Block"
 		if mi.mesh is PrimitiveMesh:
 			var shape: String = {"PlaneMesh": "Fläche", "QuadMesh": "Fläche", "BoxMesh": "Block", "SphereMesh": "Kugel", "CylinderMesh": "Zylinder", "TorusMesh": "Ring", "CapsuleMesh": "Kapsel", "PrismMesh": "Keil"}.get(mi.mesh.get_class(), "Form")
 			return "%s · %s" % [shape, mat] if mat != "" else shape
@@ -1069,7 +1086,7 @@ func door_ids() -> Array:
 			var n := ent_name(id).get_slice("#", 0)
 			if not seen.has(n):
 				seen[n] = true
-				out.append([n, "Tür %s" % n])
+				out.append([n, Lang.t("Tür %s") % n])
 	return out
 
 
@@ -1117,15 +1134,15 @@ func targets_of(a: String, self_id: String) -> Array:
 	var fires := all_bonfires()
 	for k in fires:
 		if fires[k][0] == a:
-			out.append([k, "Glutmal: %s" % fires[k][1]])
+			out.append([k, Lang.t("Glutmal: %s") % fires[k][1]])
 	if a == doc.area and world != null:
 		for id in doc.recs:
 			if doc.alive(id) and id != self_id and doc.recs[id].type == "teleport":
-				out.append(["tp:" + id, "Teleporter %s" % id])
+				out.append(["tp:" + id, Lang.t("Teleporter %s") % id])
 	else:
 		for e in LevelContent.read_json(LevelEdits.edits_path(a)).get("entities", []):
 			if e.get("type") == "teleport":
-				out.append(["tp:" + String(e.id), "Teleporter %s" % e.id])
+				out.append(["tp:" + String(e.id), Lang.t("Teleporter %s") % e.id])
 	return out
 
 
@@ -1142,7 +1159,7 @@ func refresh_outliner() -> void:
 	var q := outliner_search.text.strip_edges().to_lower()
 	var folder := func(parent: TreeItem, title: String, collapsed: bool) -> TreeItem:
 		var f := outliner.create_item(parent)
-		f.set_text(0, title)
+		f.set_text(0, Lang.t(title))
 		f.set_custom_color(0, T.DIM)
 		f.set_selectable(0, false)
 		f.collapsed = collapsed and q == ""
@@ -1152,7 +1169,7 @@ func refresh_outliner() -> void:
 		if q != "" and not (name + " " + id).to_lower().contains(q):
 			return false
 		var it := outliner.create_item(parent)
-		it.set_text(0, ("(versteckt) " if hidden_ids.has(id) else "") + name)
+		it.set_text(0, (Lang.t("(versteckt) ") if hidden_ids.has(id) else "") + Lang.t(name))
 		it.set_metadata(0, id)
 		if id in selection:
 			it.select(0)
@@ -1196,7 +1213,7 @@ func refresh_outliner() -> void:
 			# Gebietsobjekte gehen in die Tausende; ohne Suche nur einen Teil zeigen
 			if shown >= 300:
 				var more := outliner.create_item(f)
-				more.set_text(0, "… weitere über die Suche")
+				more.set_text(0, Lang.t("… weitere über die Suche"))
 				more.set_selectable(0, false)
 				break
 			if add.call(f, id):
@@ -1332,7 +1349,7 @@ func show_boss_phase(id: String, n: int) -> void:
 		b.rig.rotation.y = rec.r.y
 		b.rig.play(String(b.d.get("idle", "Idle")))
 	view.apply(view.mode)
-	status("Phase %d von „%s“. Im Inspektor „Aus“ beendet die Vorschau." % [n, display_name(id)])
+	status(Lang.t("Phase %d von „%s“. Im Inspektor „Aus“ beendet die Vorschau.") % [n, display_name(id)])
 
 
 func clear_boss_phase() -> void:
@@ -1381,7 +1398,7 @@ func phase_tags() -> Array:
 			var bid := String(rec.props.get("boss", ""))
 			var info: Dictionary = Boss.info(bid)
 			for n in int(info.get("phases", 1)):
-				out.append(["%s:%d" % [bid, n + 1], "%s: nur Phase %d" % [info.get("name", bid), n + 1]])
+				out.append(["%s:%d" % [bid, n + 1], Lang.t("%s: nur Phase %d") % [info.get("name", bid), n + 1]])
 	return out
 
 
@@ -1424,9 +1441,9 @@ func _drop(at: Vector2, data) -> void:
 			for i in targets:
 				doc.recs[i].mat = {"base": data.mat})
 		select(targets, id)
-		status("Material „%s“ auf %s gelegt." % [String(data.mat).trim_prefix("custom:"), display_name(id)])
+		status(Lang.t("Material „%s“ auf %s gelegt.") % [String(data.mat).trim_prefix("custom:"), display_name(id)])
 		return
-	status("Unter der Maus ist kein Objekt, das ein Material bekommen kann.")
+	status(Lang.t("Unter der Maus ist kein Objekt, das ein Material bekommen kann."))
 
 
 func open_add_menu(at_mouse := false) -> void:
@@ -1472,7 +1489,7 @@ func add_entry(e: Dictionary, at := Vector2.INF) -> void:
 		if type == "boss":
 			for id in doc.recs:
 				if doc.alive(id) and doc.recs[id].type == "boss" and doc.recs[id].props.get("boss") == e.sub:
-					status("Diesen Boss gibt es in diesem Gebiet schon.")
+					status(Lang.t("Diesen Boss gibt es in diesem Gebiet schon."))
 					return
 		var prefix := "e_" if type != "bonfire" else "g_neu_"
 		rec = Doc.record(doc.new_id(prefix), "ent", type, p)
@@ -1493,7 +1510,7 @@ func add_entry(e: Dictionary, at := Vector2.INF) -> void:
 	doc.recs[rec.id] = rec
 	doc.commit("Hinzufügen", before)
 	select([rec.id])
-	status("%s hinzugefügt. %s verschiebt, der Inspektor rechts ändert die Eigenschaften." % [e.name, prefs.combo_of("move")])
+	status(Lang.t("%s hinzugefügt. %s verschiebt, der Inspektor rechts ändert die Eigenschaften.") % [e.name, prefs.combo_of("move")])
 
 
 # ================================================================ Bearbeiten
@@ -1507,9 +1524,9 @@ func delete_selection() -> void:
 			for i in ids:
 				doc.recs[i].deleted = true)
 		select([])
-		status("%d gelöscht. %s holt es zurück." % [ids.size(), prefs.combo_of("undo")])
+		status(Lang.t("%d gelöscht. %s holt es zurück.") % [ids.size(), prefs.combo_of("undo")])
 	if prefs.v("confirm_delete"):
-		dialogs.confirm("Löschen", "%d Objekt(e) löschen?" % ids.size(), "Löschen", run)
+		dialogs.confirm("Löschen", Lang.t("%d Objekt(e) löschen?") % ids.size(), "Löschen", run)
 	else:
 		run.call()
 
@@ -1576,7 +1593,7 @@ func copy_selection() -> void:
 		var r := _as_new(id)
 		if not r.is_empty():
 			clipboard.append(r)
-	status("%d kopiert." % clipboard.size() if not clipboard.is_empty() else "Diese Auswahl lässt sich nicht kopieren.")
+	status(Lang.t("%d kopiert.") % clipboard.size() if not clipboard.is_empty() else Lang.t("Diese Auswahl lässt sich nicht kopieren."))
 
 
 func _insert(list: Array, offset: Vector3, label: String) -> void:
@@ -1590,7 +1607,7 @@ func _insert(list: Array, offset: Vector3, label: String) -> void:
 		ids.append(rec.id)
 		news.append(rec)
 	if ids.is_empty():
-		status("Diese Auswahl lässt sich nicht kopieren.")
+		status(Lang.t("Diese Auswahl lässt sich nicht kopieren."))
 		return
 	var before: Dictionary = doc.snapshot(ids)
 	for rec in news:
@@ -1626,7 +1643,7 @@ func duplicate_selection() -> void:
 
 func group_selection() -> void:
 	if selection.size() < 2:
-		status("Zum Gruppieren mindestens zwei Objekte auswählen (Shift+Klick oder Rahmen ziehen).")
+		status(Lang.t("Zum Gruppieren mindestens zwei Objekte auswählen (Shift+Klick oder Rahmen ziehen)."))
 		return
 	var ids := selection.duplicate()
 	change("Gruppieren", [], func():
@@ -1636,10 +1653,10 @@ func group_selection() -> void:
 		var n := 1
 		while doc.groups.any(func(g): return g.name == "Gruppe %d" % n):
 			n += 1
-		doc.groups.append({"id": doc.new_id("g_"), "name": "Gruppe %d" % n, "members": ids, "origin": _center_of(ids)}))
+		doc.groups.append({"id": doc.new_id("g_"), "name": Lang.t("Gruppe %d") % n, "members": ids, "origin": _center_of(ids)}))
 	refresh_outliner()
 	inspector.rebuild.call_deferred()
-	status("Gruppiert. Der Ursprung (für Drehen und Skalieren) lässt sich rechts einstellen.")
+	status(Lang.t("Gruppiert. Der Ursprung (für Drehen und Skalieren) lässt sich rechts einstellen."))
 
 
 func ungroup_selection() -> void:
@@ -1672,7 +1689,7 @@ func _active_group() -> Dictionary:
 func set_origin(how: String) -> void:
 	var g := _active_group()
 	if g.is_empty():
-		status("Dafür zuerst eine Gruppe auswählen.")
+		status(Lang.t("Dafür zuerst eine Gruppe auswählen."))
 		return
 	var p := _center_of(g.members)
 	if how == "active":
@@ -1699,16 +1716,16 @@ func start_origin_move() -> void:
 func toggle_hitbox_edit() -> void:
 	if hitbox_edit:
 		hitbox_edit = false
-		status("Hitbox-Bearbeitung beendet.")
+		status(Lang.t("Hitbox-Bearbeitung beendet."))
 		lines_dirty = true
 		return
 	if active == "" or selection.size() != 1 or doc.recs[active].kind == "ent" or not hitbox_of(active).has("size"):
-		status("Hitbox bearbeiten geht für ein einzelnes Objekt mit Box-Kollision (rechts unter „Hitbox“).")
+		status(Lang.t("Hitbox bearbeiten geht für ein einzelnes Objekt mit Box-Kollision (rechts unter „Hitbox“)."))
 		return
 	hitbox_edit = true
 	prefs.put("hitboxes", true)
 	lines_dirty = true
-	status("Hitbox-Bearbeitung: %s verschiebt, %s ändert die Größe, %s beendet." % [prefs.combo_of("move"), prefs.combo_of("scale"), prefs.combo_of("edit_hitbox")])
+	status(Lang.t("Hitbox-Bearbeitung: %s verschiebt, %s ändert die Größe, %s beendet.") % [prefs.combo_of("move"), prefs.combo_of("scale"), prefs.combo_of("edit_hitbox")])
 
 
 # {size, off} im Raum des Objekts (ohne dessen Skalierung bei eigenen Objekten)
@@ -1952,7 +1969,7 @@ func _apply_transform() -> void:
 				var step := float(prefs.v("snap_move"))
 				delta = B * (B.inverse() * delta).snapped(Vector3.ONE * step)
 			var local := B.inverse() * delta
-			info = "Verschieben  %.3f  %.3f  %.3f m" % [local.x, local.y, local.z]
+			info = Lang.t("Verschieben  %.3f  %.3f  %.3f m") % [local.x, local.y, local.z]
 		"rotate":
 			var ps := camera.unproject_position(pivot)
 			var ang := -((mouse - ps).angle_to((xf.start - ps))) * -1.0
@@ -1967,7 +1984,7 @@ func _apply_transform() -> void:
 			elif snap:
 				ang = deg_to_rad(snappedf(rad_to_deg(ang), float(prefs.v("snap_rot"))))
 			rot = Basis(about.normalized(), ang)
-			info = "Drehen  %.1f°" % rad_to_deg(ang)
+			info = Lang.t("Drehen  %.1f°") % rad_to_deg(ang)
 		"scale":
 			var ps := camera.unproject_position(pivot)
 			var f := mouse.distance_to(ps) / maxf(xf.start.distance_to(ps), 24.0)
@@ -1983,11 +2000,11 @@ func _apply_transform() -> void:
 			else:
 				factor = Vector3.ONE * (f if xf.plane else 1.0)
 				factor[ai] = 1.0 if xf.plane else f
-			info = "Skalieren  %.3f  %.3f  %.3f" % [factor.x, factor.y, factor.z]
+			info = Lang.t("Skalieren  %.3f  %.3f  %.3f") % [factor.x, factor.y, factor.z]
 	var axis_text := ""
 	if axis != "":
-		axis_text = "   Achse %s" % axis.to_upper() if not xf.plane else "   Ebene ohne %s" % axis.to_upper()
-	modal_label.text = info + axis_text + ("   [%s]" % xf.num if xf.num != "" else "") + "      Klick/Enter: OK · Rechtsklick/Esc: Abbruch · X Y Z: Achse"
+		axis_text = Lang.t("   Achse %s") % axis.to_upper() if not xf.plane else Lang.t("   Ebene ohne %s") % axis.to_upper()
+	modal_label.text = info + axis_text + ("   [%s]" % xf.num if xf.num != "" else "") + Lang.t("      Klick/Enter: OK · Rechtsklick/Esc: Abbruch · X Y Z: Achse")
 
 	if xf.target == "origin":
 		for g in doc.groups:
@@ -2380,7 +2397,7 @@ func _on_view_input(e: InputEvent) -> void:
 				var up := mb.button_index == MOUSE_BUTTON_WHEEL_UP
 				if flying:
 					prefs.put("fly_speed", clampf(float(prefs.v("fly_speed")) * (1.2 if up else 1.0 / 1.2), 1.0, 100.0))
-					status("Flugtempo %.0f m/s" % prefs.v("fly_speed"))
+					status(Lang.t("Flugtempo %.0f m/s") % prefs.v("fly_speed"))
 				else:
 					_zoom(0.88 if up else 1.0 / 0.88)
 	elif e is InputEventMouseMotion:
@@ -2474,7 +2491,7 @@ func _box_select(rect: Rect2, add_to: bool) -> void:
 				if not ids.has(i):
 					ids.append(i)
 	select(ids)
-	status("%d ausgewählt." % selection.size())
+	status(Lang.t("%d ausgewählt.") % selection.size())
 
 
 func _draw_overlay() -> void:
@@ -2613,7 +2630,7 @@ func _process(delta):
 		gizmo.update_view(camera, p, "" if xf.is_empty() else xf.axis)
 	else:
 		gizmo.visible = false
-	info_label.text = "%d ausgewählt · Kamera %.1f %.1f %.1f · %d FPS" % [selection.size(), cp.x, cp.y, cp.z, Engine.get_frames_per_second()]
+	info_label.text = Lang.t("%d ausgewählt · Kamera %.1f %.1f %.1f · %d FPS") % [selection.size(), cp.x, cp.y, cp.z, Engine.get_frames_per_second()]
 	var every := float(prefs.v("autosave_min"))
 	if every > 0.0:
 		autosave_t += delta

@@ -7,6 +7,7 @@ const PREFS = "user://editor_settings.json"
 
 static var lang := "de"
 static var table: Dictionary = {}
+static var game: Dictionary = {}		# Übersetzung des Spiels (Namen, Texte)
 
 
 static func set_lang(id: String) -> void:
@@ -15,6 +16,9 @@ static func set_lang(id: String) -> void:
 		var d = JSON.parse_string(FileAccess.get_file_as_string(FILE))
 		if d is Dictionary:
 			table = d
+		var g = JSON.parse_string(FileAccess.get_file_as_string("res://assets/lang/en.json"))
+		if g is Dictionary:
+			game = g
 
 
 static func t(s: String) -> String:
@@ -22,11 +26,15 @@ static func t(s: String) -> String:
 		return s
 	if table.has(s):
 		return String(table[s])
-	var game := TranslationServer.get_translation_object("en")
-	if game != null:
-		var out := String(game.get_message(s))
-		if out != "":
-			return out
+	if game.has(s):
+		return String(game[s])
+	# Listenzeilen wie "Gegner (4)" oder "Fläche · rock_dark (1)"
+	var at := s.rfind(" (")
+	if at > 0 and s.ends_with(")"):
+		return t(s.substr(0, at)) + s.substr(at)
+	at = s.find(" · ")
+	if at > 0:
+		return t(s.substr(0, at)) + " · " + t(s.substr(at + 3))
 	return s
 
 

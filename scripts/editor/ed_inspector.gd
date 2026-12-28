@@ -1,4 +1,5 @@
 extends ScrollContainer
+const Lang = preload("res://scripts/editor/ed_lang.gd")
 # Eigenschaften der Auswahl (rechts unten).
 
 const F = preload("res://scripts/editor/ed_fields.gd")
@@ -30,7 +31,7 @@ func rebuild() -> void:
 		return
 	var ids: Array = ed.selection.filter(func(i): return ed.doc.alive(i))
 	if ids.is_empty():
-		F.hint(box, "Nichts ausgewählt.\n\nLinksklick wählt ein Objekt, Shift+Klick mehrere. Erneuter Klick an derselben Stelle wählt das Objekt dahinter.\n\n%s öffnet das Hinzufügen-Menü." % ed.prefs.combo_of("add"))
+		F.hint(box, Lang.t("Nichts ausgewählt.\n\nLinksklick wählt ein Objekt, Shift+Klick mehrere. Erneuter Klick an derselben Stelle wählt das Objekt dahinter.\n\n%s öffnet das Hinzufügen-Menü.") % ed.prefs.combo_of("add"))
 		return
 	var id: String = ed.active if ed.active in ids else ids[0]
 	var rec: Dictionary = ed.doc.recs[id]
@@ -62,7 +63,7 @@ func _header(rec: Dictionary, ids: Array) -> void:
 	var title := Label.new()
 	title.add_theme_font_override("font", T.font(700))
 	title.add_theme_font_size_override("font_size", 14)
-	title.text = ed.display_name(rec.id) if ids.size() == 1 else "%d Objekte ausgewählt" % ids.size()
+	title.text = ed.display_name(rec.id) if ids.size() == 1 else Lang.t("%d Objekte ausgewählt") % ids.size()
 	title.clip_text = true
 	box.add_child(title)
 	F.hint(box, "%s · %s" % [C.TYPE_NAMES.get(rec.type, rec.type), "neu gesetzt" if rec.kind == "add" or rec.get("custom", false) else "aus dem Gebiet"])
@@ -86,7 +87,7 @@ func _group(g: Dictionary) -> void:
 	h.add_child(F.button("Mitte", ed.set_origin.bind("center"), "Ursprung in die Mitte der Gruppe"))
 	h.add_child(F.button("Aktives", ed.set_origin.bind("active"), "Ursprung auf das zuletzt angeklickte Objekt"))
 	h.add_child(F.button("Boden", ed.set_origin.bind("floor"), "Ursprung unten in die Mitte"))
-	h.add_child(F.button("Mit Maus setzen", ed.start_origin_move, "Nur den Ursprung verschieben (%s)" % ed.prefs.combo_of("move")))
+	h.add_child(F.button("Mit Maus setzen", ed.start_origin_move, Lang.t("Nur den Ursprung verschieben (%s)") % ed.prefs.combo_of("move")))
 	s.add_child(h)
 	s.add_child(F.button("Gruppe lösen", ed.ungroup_selection, ed.prefs.combo_of("ungroup")))
 
@@ -113,13 +114,13 @@ func _transform(rec: Dictionary) -> void:
 # ---------------------------------------------------------------- Eigenschaften je Art
 
 func _prop(id: String, key: String, value, rebuild_ := false) -> void:
-	ed.change("Eigenschaft %s" % key, [id], func(): ed.doc.recs[id].props[key] = value, true)
+	ed.change(Lang.t("Eigenschaft %s") % key, [id], func(): ed.doc.recs[id].props[key] = value, true)
 	if rebuild_:
 		rebuild.call_deferred()
 
 
 func _unprop(id: String, key: String) -> void:
-	ed.change("Zurücksetzen %s" % key, [id], func(): ed.doc.recs[id].props.erase(key))
+	ed.change(Lang.t("Zurücksetzen %s") % key, [id], func(): ed.doc.recs[id].props.erase(key))
 	rebuild.call_deferred()
 
 
@@ -217,7 +218,7 @@ func _props(rec: Dictionary) -> void:
 			_enum(s, id, p, "look", "Aussehen", C.LOOKS_DOOR, "gitter")
 			_num(s, id, p, "width", "Breite", 4.0, 0.5, 60, 0.1)
 			_num(s, id, p, "height", "Höhe", 4.0, 0.5, 40, 0.1)
-			F.hint(s, "Kennung für Hebel und Events: %s" % ed.ent_name(id))
+			F.hint(s, Lang.t("Kennung für Hebel und Events: %s") % ed.ent_name(id))
 		"lever":
 			_enum(s, id, p, "look", "Aussehen", C.LOOKS_LEVER, "hebel")
 			_text(s, id, p, "prompt", "Aufforderung", "Hebel ziehen")
@@ -285,7 +286,7 @@ func _phases(s: Node, id: String, p: Dictionary, count: int) -> void:
 		h.add_child(b)
 	s.add_child(h)
 	for n in range(2, count + 1):
-		_enum(s, id, p, "theme%d" % n, "Arena %s" % ["II", "III"][n - 2], THEMES, "")
+		_enum(s, id, p, "theme%d" % n, Lang.t("Arena %s") % ["II", "III"][n - 2], THEMES, "")
 	F.hint(s, "„Phase“ zeigt Gestalt und Arena direkt in der Ansicht. Eigene Objekte erscheinen nur in einer Phase, wenn man bei ihnen „Sichtbar in“ einstellt. Ihre Animationen: Menü Ansicht, Animationsvorschau.")
 
 
@@ -510,7 +511,7 @@ func _material(rec: Dictionary, ids: Array) -> void:
 			rebuild.call_deferred()
 	var h := HBoxContainer.new()
 	var pick := F.button("", ed.dialogs.material_picker.bind(func(v): put.call("base", v, true)), "Material wählen")
-	pick.text = String(m.get("base", "")).trim_prefix("custom:") if String(m.get("base", "")) != "" else "Original"
+	pick.text = String(m.get("base", "")).trim_prefix("custom:") if String(m.get("base", "")) != "" else Lang.t("Original")
 	pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(pick)
 	h.add_child(F.button("Importieren …", ed.dialogs.import_material))
@@ -526,7 +527,7 @@ func _material(rec: Dictionary, ids: Array) -> void:
 			cur[k] = v
 			put.call("uv_scale", cur))
 		sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		sp.tooltip_text = ["Wiederholung X", "Wiederholung Y"][k]
+		sp.tooltip_text = [Lang.t("Wiederholung X"), Lang.t("Wiederholung Y")][k]
 		sh.add_child(sp)
 	F.row(s, "Skalierung", sh)
 	F.row(s, "Drehung °", F.spin(float(m.get("uv_rot", 0.0)), -180, 180, 1, func(v): put.call("uv_rot", v)))

@@ -1,4 +1,5 @@
 extends PanelContainer
+const Lang = preload("res://scripts/editor/ed_lang.gd")
 # Content-Browser unten im Editor: Assets und Materialien mit Vorschau.
 # Ein Asset lässt sich in die 3D-Ansicht ziehen, ein Material auf ein Objekt.
 
@@ -32,7 +33,7 @@ func setup(editor) -> void:
 	tabs.tab_changed.connect(func(_i): refresh())
 	bar.add_child(tabs)
 	search = LineEdit.new()
-	search.placeholder_text = "Suchen …"
+	search.placeholder_text = Lang.t("Suchen …")
 	search.clear_button_enabled = true
 	search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	search.text_changed.connect(func(_t): fill())
@@ -91,7 +92,7 @@ func refresh() -> void:
 		category.set_item_metadata(category.item_count - 1, c)
 		if c == cat_value:
 			category.select(category.item_count - 1)
-	info.text = "Ein Material auf ein Objekt in der Ansicht ziehen. Doppelklick bearbeitet es." if mats else "Ein Asset in die Ansicht ziehen. Doppelklick setzt es in die Bildschirmmitte."
+	info.text = Lang.t("Ein Material auf ein Objekt in der Ansicht ziehen. Doppelklick bearbeitet es.") if mats else Lang.t("Ein Asset in die Ansicht ziehen. Doppelklick setzt es in die Bildschirmmitte.")
 	fill()
 
 

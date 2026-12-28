@@ -1,4 +1,5 @@
 class_name LevelEvents
+const Lang = preload("res://scripts/editor/ed_lang.gd")
 # Aktionen, die Hebel, Event-Boxen und Teleporter auslösen.
 
 const ACTION_TYPES = {
@@ -60,7 +61,7 @@ static func story_cutscenes() -> Array:
 		["story:ending_evening", "Ende: Abend"], ["story:ending_breath", "Ende: Atem"], ["story:ending_stern", "Ende: Sterne"],
 		["story:ending_mond", "Ende: Mond"], ["story:ending_usurp", "Ende: Thronraub"]]
 	for b in Boss.KITS:
-		out.append(["story:boss_" + String(b), "Auftritt: " + String(Boss.info(b).get("name", b))])
+		out.append(["story:boss_" + String(b), Lang.t("Auftritt: ") + Lang.t(String(Boss.info(b).get("name", b)))])
 	return out
 
 

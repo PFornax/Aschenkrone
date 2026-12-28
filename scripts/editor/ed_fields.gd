@@ -1,4 +1,5 @@
 extends RefCounted
+const Lang = preload("res://scripts/editor/ed_lang.gd")
 # Kleine Bausteine für Formulare.
 
 const T = preload("res://scripts/editor/ed_theme.gd")
@@ -22,6 +23,7 @@ static func hint(parent: Node, text: String) -> Label:
 
 # Aufklappbarer Abschnitt; merkt sich den Zustand im Dictionary "open"
 static func section(parent: Node, title: String, open: Dictionary) -> VBoxContainer:
+	title = Lang.t(title)
 	var head := Button.new()
 	head.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	head.focus_mode = Control.FOCUS_NONE

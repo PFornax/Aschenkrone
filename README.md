@@ -16,4 +16,4 @@ Steuerung und Neuerungen stehen in [LIESMICH.txt](LIESMICH.txt), Quellen und Liz
 
 ## Level-Editor
 
-Im Spiel unter **Einstellungen → Werkzeuge → Level-Editor**. Anleitung: [docs/KARTEN_BEARBEITEN.md](docs/KARTEN_BEARBEITEN.md).
+Im Spiel unter **Einstellungen → Werkzeuge → Level-Editor**. Deutsch oder Englisch. Anleitung: [docs/KARTEN_BEARBEITEN.md](docs/KARTEN_BEARBEITEN.md).

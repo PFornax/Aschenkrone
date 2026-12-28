@@ -1,4 +1,5 @@
 extends PanelContainer
+const Lang = preload("res://scripts/editor/ed_lang.gd")
 # Cutscene-Leiste rechts. Die 3D-Ansicht bleibt dabei voll bedienbar: Kamera hinfliegen,
 # als Start oder Ende übernehmen, direkt in der Ansicht abspielen.
 
@@ -91,9 +92,9 @@ func refresh(pick := "") -> void:
 
 func _new() -> void:
 	var n := 1
-	while ed.doc.cutscenes.has("Cutscene %d" % n):
+	while ed.doc.cutscenes.has(Lang.t("Cutscene %d") % n):
 		n += 1
-	var nm := "Cutscene %d" % n
+	var nm := Lang.t("Cutscene %d") % n
 	ed.change("Cutscene anlegen", [], func(): ed.doc.cutscenes[nm] = [_from_camera()])
 	refresh.call_deferred(nm)
 
@@ -143,7 +144,7 @@ func _shot_list() -> void:
 		panel.add_child(v)
 		var head := HBoxContainer.new()
 		v.add_child(head)
-		var l := F.label("Einstellung %d" % (i + 1))
+		var l := F.label(Lang.t("Einstellung %d") % (i + 1))
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		head.add_child(l)
 		head.add_child(F.button("▶", func(): start([shots()[i]]), "Nur diese abspielen"))

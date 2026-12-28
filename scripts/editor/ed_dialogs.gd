@@ -1,4 +1,5 @@
 extends Node
+const Lang = preload("res://scripts/editor/ed_lang.gd")
 # Fenster des Level-Editors: Hinzufügen-Menü, Asset-Browser, Material-Auswahl, Import,
 # Einstellungen, Tastenkürzel, Himmel & Atmosphäre, Glutmal-Reihenfolge, Cutscenes, Hilfe.
 
@@ -40,7 +41,7 @@ func _window(title: String, size: Vector2i) -> VBoxContainer:
 	close()
 	var w := AcceptDialog.new()
 	w.title = title
-	w.ok_button_text = "Schließen"
+	w.ok_button_text = Lang.t("Schließen")
 	w.theme = ed.ui_theme
 	w.exclusive = false
 	w.unresizable = false
@@ -78,7 +79,7 @@ func confirm(title: String, text: String, ok: String, action: Callable, other :=
 	w.title = title
 	w.dialog_text = text
 	w.ok_button_text = ok
-	w.cancel_button_text = "Abbrechen"
+	w.cancel_button_text = Lang.t("Abbrechen")
 	w.theme = ed.ui_theme
 	w.content_scale_factor = ed.ui_scale
 	if other != "":
@@ -262,7 +263,7 @@ func add_menu(at: Vector2, drop := Vector2.INF) -> void:
 	left.custom_minimum_size.x = 270
 	h.add_child(left)
 	var search := LineEdit.new()
-	search.placeholder_text = "Hinzufügen – tippen zum Suchen"
+	search.placeholder_text = Lang.t("Hinzufügen – tippen zum Suchen")
 	left.add_child(search)
 	var tree := Tree.new()
 	tree.hide_root = true
@@ -283,7 +284,7 @@ func add_menu(at: Vector2, drop := Vector2.INF) -> void:
 	var show := func(e: Dictionary):
 		var key := str(e.get("type", "")) + str(e.get("sub", "")) + str(e.get("asset", {}).get("key", ""))
 		wanted[0] = key
-		info.text = "%s\n%s" % [e.name, e.path]
+		info.text = "%s\n%s" % [Lang.t(e.name), Lang.t(e.path)]
 		var done := func(tex):
 			if is_instance_valid(preview) and wanted[0] == key:
 				preview.texture = tex
@@ -315,13 +316,13 @@ func add_menu(at: Vector2, drop := Vector2.INF) -> void:
 				acc += part + "/"
 				if not folders.has(acc):
 					var f := tree.create_item(parent)
-					f.set_text(0, part)
+					f.set_text(0, Lang.t(part))
 					f.set_custom_color(0, T.DIM)
 					f.collapsed = q == ""
 					folders[acc] = f
 				parent = folders[acc]
 			var it := tree.create_item(parent)
-			it.set_text(0, e.name)
+			it.set_text(0, Lang.t(e.name))
 			it.set_metadata(0, e)
 			# Namenstreffer vor Ordnertreffern
 			if q != "" and (first == null or (String(e.name).to_lower().begins_with(q) and not String(first.get_text(0)).to_lower().begins_with(q))):
@@ -376,7 +377,7 @@ func thumb_for_material(id: String, done: Callable) -> void:
 func material_picker(done: Callable) -> void:
 	var v := _window("Material wählen", Vector2i(760, 560))
 	var search := LineEdit.new()
-	search.placeholder_text = "Suchen …"
+	search.placeholder_text = Lang.t("Suchen …")
 	v.add_child(search)
 	var list := ItemList.new()
 	list.icon_mode = ItemList.ICON_MODE_TOP
@@ -489,7 +490,7 @@ func material_editor(id: String) -> void:
 				m.rotate_x(e.relative.y * 0.01))
 	var name_edit := LineEdit.new()
 	name_edit.text = id.substr(7) if custom else ""
-	name_edit.placeholder_text = "Name des Materials"
+	name_edit.placeholder_text = Lang.t("Name des Materials")
 	F.row(form, "Name", name_edit, 130)
 	var bases: Array = [["", "keine (nur Farbe / eigene Texturen)"]]
 	for b in MatLib.WORLD_MATS + MatLib.NAMED_MATS:
@@ -530,7 +531,7 @@ func material_editor(id: String) -> void:
 	v.add_child(F.button("Speichern", func():
 		var n := _safe(name_edit.text) if name_edit.text != "" else ""
 		if n == "":
-			ed.status("Bitte einen Namen für das Material eingeben.")
+			ed.status(Lang.t("Bitte einen Namen für das Material eingeben."))
 			return
 		var g := LevelContent.game_data().duplicate(true)
 		if not g.has("materials"):
@@ -542,7 +543,7 @@ func material_editor(id: String) -> void:
 		ed.thumbs.cache.erase("mat:custom:" + n)
 		ed.remat()
 		close()
-		ed.status("Material „%s“ gespeichert." % n)))
+		ed.status(Lang.t("Material „%s“ gespeichert.") % n)))
 	show.call()
 
 
@@ -587,10 +588,10 @@ func import_asset() -> void:
 	_file_dialog("3D-Modell importieren (glTF)", PackedStringArray(["*.glb, *.gltf ; glTF-Modelle"]), false, func(path: String):
 		var res := import_model(path)
 		if res == "":
-			message("Import", "Die Datei konnte nicht importiert werden:\n" + path)
+			message("Import", Lang.t("Die Datei konnte nicht importiert werden:\n") + path)
 			return
 		refresh_assets()
-		ed.status("Importiert: %s (im Asset-Browser unter „Importiert“)" % res.get_file())
+		ed.status(Lang.t("Importiert: %s (im Asset-Browser unter „Importiert“)") % res.get_file())
 		ed.add_entry({"asset": _asset(res), "name": res.get_file().get_basename()}))
 
 
@@ -638,7 +639,7 @@ static func guess_map(file: String) -> String:
 func import_material(paths: Dictionary = {}, name_ := "") -> void:
 	var v := _window("Material importieren", Vector2i(560, 440))
 	var name_edit := LineEdit.new()
-	name_edit.placeholder_text = "Name des Materials"
+	name_edit.placeholder_text = Lang.t("Name des Materials")
 	name_edit.text = name_
 	F.row(v, "Name", name_edit, 130)
 	var scale := F.spin(0.5, 0.02, 20, 0.02, func(_x): pass)
@@ -665,7 +666,7 @@ func import_material(paths: Dictionary = {}, name_ := "") -> void:
 	v.add_child(F.button("Material anlegen", func():
 		var n := _safe(name_edit.text if name_edit.text != "" else String(paths.get("albedo", "material")).get_file().get_basename())
 		if not paths.has("albedo"):
-			ed.status("Bitte mindestens die Farb-Textur wählen.")
+			ed.status(Lang.t("Bitte mindestens die Farb-Textur wählen."))
 			return
 		var entry := {"scale": scale.value}
 		for k in paths:
@@ -680,7 +681,7 @@ func import_material(paths: Dictionary = {}, name_ := "") -> void:
 		ed.doc.game["materials"] = g.materials
 		MatLib.clear_cache()
 		close()
-		ed.status("Material „%s“ angelegt. Es steht jetzt in der Material-Auswahl." % n)
+		ed.status(Lang.t("Material „%s“ angelegt. Es steht jetzt in der Material-Auswahl.") % n)
 		ed.inspector.rebuild()))
 
 
@@ -698,8 +699,14 @@ func settings() -> void:
 			p.put(key, x)
 			ed.apply_prefs()), 190)
 	v.add_child(F.label("Oberfläche"))
+	var langs := OptionButton.new()
+	langs.add_item("Deutsch")
+	langs.add_item("English")
+	langs.select(1 if String(p.v("language")) == "en" else 0)
+	langs.item_selected.connect(func(i): ed.set_language("en" if i == 1 else "de"))
+	F.row(v, "Sprache / Language", langs, 190)
 	num.call("Größe der Oberfläche (0 = automatisch)", "ui_scale", 0, 3, 0.05)
-	F.row(v, "Vollbild (%s)" % p.combo_of("fullscreen"), F.check(bool(p.v("fullscreen")), func(x): ed.toggle_fullscreen()), 190)
+	F.row(v, Lang.t("Vollbild (%s)") % p.combo_of("fullscreen"), F.check(bool(p.v("fullscreen")), func(x): ed.toggle_fullscreen()), 190)
 	chk.call("Nach Löschen fragen", "confirm_delete")
 	num.call("Automatisch speichern (Min.)", "autosave_min", 0, 60, 1)
 	v.add_child(HSeparator.new())
@@ -711,17 +718,17 @@ func settings() -> void:
 	num.call("Sichtweite (m)", "far", 100, 4000, 50)
 	v.add_child(HSeparator.new())
 	v.add_child(F.label("Raster und Einrasten"))
-	chk.call("Raster zeigen (%s)" % p.combo_of("toggle_grid"), "grid")
+	chk.call(Lang.t("Raster zeigen (%s)") % p.combo_of("toggle_grid"), "grid")
 	num.call("Rasterweite (m)", "grid_step", 0.1, 20, 0.1)
-	chk.call("Einrasten (%s)" % p.combo_of("toggle_snap"), "snap")
+	chk.call(Lang.t("Einrasten (%s)") % p.combo_of("toggle_snap"), "snap")
 	num.call("Schritt Verschieben (m)", "snap_move", 0.01, 20, 0.01)
 	num.call("Schritt Drehen (°)", "snap_rot", 1, 90, 1)
 	num.call("Schritt Skalieren", "snap_scale", 0.01, 2, 0.01)
 	F.hint(v, "Strg beim Verschieben kehrt das Einrasten kurz um.")
 	v.add_child(HSeparator.new())
 	v.add_child(F.label("Anzeige"))
-	chk.call("Hitboxen (%s)" % p.combo_of("toggle_hitboxes"), "hitboxes")
-	chk.call("Namen (%s)" % p.combo_of("toggle_labels"), "labels")
+	chk.call(Lang.t("Hitboxen (%s)") % p.combo_of("toggle_hitboxes"), "hitboxes")
+	chk.call(Lang.t("Namen (%s)") % p.combo_of("toggle_labels"), "labels")
 	chk.call("Event- und Teleport-Boxen", "triggers")
 	v.add_child(HSeparator.new())
 	v.add_child(F.button("Tastenkürzel …", keymap))
@@ -747,7 +754,7 @@ func keymap() -> void:
 		b.custom_minimum_size.x = 170
 		b.pressed.connect(func():
 			waiting[0] = [id, b]
-			b.text = "Taste drücken …")
+			b.text = Lang.t("Taste drücken …"))
 		F.row(list, a[1], b, 230)
 	win.window_input.connect(func(e):
 		if waiting[0] == null or not (e is InputEventKey) or not e.pressed:
@@ -773,8 +780,8 @@ func keymap() -> void:
 # ================================================================ Himmel und Atmosphäre
 
 func atmosphere() -> void:
-	var v := _window("Himmel, Wetter und Atmosphäre – " + LevelContent.area_name(ed.doc.area), Vector2i(500, 680))
-	F.hint(v, "Änderungen gelten sofort in der Ansicht „wie im Spiel“ (%s). ↺ stellt den Wert des Gebiets wieder her." % ed.prefs.combo_of("view_game"))
+	var v := _window(Lang.t("Himmel, Wetter und Atmosphäre – ") + Lang.t(LevelContent.area_name(ed.doc.area)), Vector2i(500, 680))
+	F.hint(v, Lang.t("Änderungen gelten sofort in der Ansicht „wie im Spiel“ (%s). ↺ stellt den Wert des Gebiets wieder her.") % ed.prefs.combo_of("view_game"))
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -883,7 +890,7 @@ func bonfire_order() -> void:
 		var id: String = sorted[n]
 		if all[id][0] != area:
 			area = all[id][0]
-			var head := F.label(LevelContent.area_name(area))
+			var head := F.label(Lang.t(LevelContent.area_name(area)))
 			head.add_theme_font_override("font", T.font(700))
 			list.add_child(head)
 		var h := HBoxContainer.new()
@@ -931,10 +938,11 @@ func help() -> void:
 		"Linksklick wählt, Shift+Klick ergänzt, Alt+Klick auf Gruppen wählt das einzelne Objekt",
 		"Erneuter Klick an derselben Stelle: das Objekt dahinter · Rechtsklick (kurz): Liste aller Objekte unter der Maus", "",
 		"[b]Bearbeiten[/b]",
-		"%s / %s / %s: verschieben, drehen, skalieren. Dann X, Y, Z (oder Klick auf eine Achse), mit Shift die Ebene." % [p.combo_of("move"), p.combo_of("rotate"), p.combo_of("scale")],
+		Lang.t("%s / %s / %s: verschieben, drehen, skalieren. Dann X, Y, Z (oder Klick auf eine Achse), mit Shift die Ebene.") % [p.combo_of("move"), p.combo_of("rotate"), p.combo_of("scale")],
 		"Zahl tippen für genaue Werte. Linksklick/Enter bestätigt, Rechtsklick/Esc bricht ab. Strg rastet ein.", "",
 		"[b]Alle Tasten[/b]"]
+	lines = lines.map(func(l): return Lang.t(l))
 	for a in Prefs.ACTIONS:
-		lines.append("%s  —  %s" % [p.combo_of(a[0]), a[1]])
+		lines.append("%s  —  %s" % [p.combo_of(a[0]), Lang.t(a[1])])
 	t.text = "\n".join(lines)
 	v.add_child(t)
