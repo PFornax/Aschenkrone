@@ -20,6 +20,7 @@ STEUERUNG
 
 NEU IN DIESEM STAND
   Das Spiel heißt jetzt "Crown of Ashes" und hat eine neue Oberfläche und neue Schriften.
+  Die Statusanzeige erscheint nur im Kampf und wenn du etwas davon benutzt.
   Zwei Sprachen: Einstellungen -> Sprache / Language (Deutsch oder English).
   Die Dialoge sind altertümlich gehalten (Ihr/Euch bzw. Early Modern English).
   Spielstand und Einstellungen aus "Aschenkrone" werden beim ersten Start übernommen.
