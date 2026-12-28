@@ -692,7 +692,7 @@ func _start_hop():
 	rig.set_trail(false)
 	lift = sqrt(2.0 * GRAVITY * HOP_HEIGHT)
 	iframes = max(iframes, 0.12)
-	rig.restart("Held_Sprung", 0.09)
+	rig.play("Held_Sprung", 0.14, 1.0, 0.0)      # blendet aus dem laufenden Schritt über, restart würde springen
 	A.at("cloth2", global_position, -2, 1.2)
 
 func _hop(_delta):

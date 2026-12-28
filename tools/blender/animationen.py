@@ -161,7 +161,7 @@ def arm_rechts(p, cq, brust, schulter):
     ziel = brust + cq @ (V(p["rhand"]) - BRUST0)
     pol = cq @ V(p["rell"])
     k, ende, _ = gelenk(schulter, ziel, LOK_T[NAME["lowerarm_r"]].length, LOK_T[NAME["hand_r"]].length, pol)
-    ober = richten(-X, -Z, k - schulter, pol) @ RUHE_R[NAME["upperarm_r"]]
+    ober = richten(-X, -Z, k - schulter, (ziel - schulter).cross(pol).cross(k - schulter)) @ RUHE_R[NAME["upperarm_r"]]
     unter = (ende - k).normalized()
     kl = (cq @ V(p["klinge"])).normalized()
     hand = rahmen(kl, unter) @ rahmen(KLINGE_LOK, Y).inverted()
@@ -172,9 +172,7 @@ def arm_rechts(p, cq, brust, schulter):
 def unterarm(arm0, unter, ruecken, pol):
     ruecken = (ruecken - unter * ruecken.dot(unter)).normalized()
     frei = unter.cross(pol).normalized()                              # Unterarm ohne Drehung
-    if frei.dot(ruecken) < 0:
-        frei.negate()
-    return richten(arm0, Y, unter, ruecken * 0.7 + frei * 0.3)
+    return richten(arm0, Y, unter, ruecken * 0.7 + frei * (0.3 * frei.dot(ruecken)))      # quadratisch, damit nichts umspringt
 
 
 def loesen(p, warn=None):
@@ -211,8 +209,10 @@ def loesen(p, warn=None):
             k, ende, ueber = gelenk(T[i], knoechel, LOK_T[NAME["calf_" + s]].length, LOK_T[NAME["foot_" + s]].length, pol)
             if warn is not None and ueber > 0.004:
                 warn.append((s, round(ueber, 3)))
+            # Vorderseite des Beins aus der Knieachse: bleibt stetig, auch wenn der Oberschenkel über die Waagerechte steigt
+            achse = (knoechel - T[i]).cross(pol).normalized()
             for b, a0, a1, von, bis in (("thigh_", "thigh_", "calf_", T[i], k), ("calf_", "calf_", "foot_", k, ende)):
-                g = richten(rt(a1 + s) - rt(a0 + s), Z, bis - von, pol) @ RUHE_R[NAME[b + s]]
+                g = richten(rt(a1 + s) - rt(a0 + s), Z, bis - von, achse.cross(bis - von)) @ RUHE_R[NAME[b + s]]
                 if b == "thigh_":
                     R[i] = g
                 else:
@@ -245,7 +245,7 @@ def loesen(p, warn=None):
                     warn.append(("Hand", round(ueber, 3)))
                 ziel = ziel.lerp(punkt - hq2 @ ort, fest)
             k, ende, _ = gelenk(T[i], ziel, l1, l2, pol)
-            R[i] = richten(X, -Z, k - T[i], pol) @ RUHE_R[i]
+            R[i] = richten(X, -Z, k - T[i], (ziel - T[i]).cross(pol).cross(k - T[i])) @ RUHE_R[i]
             unter = (ende - k).normalized()
             i_u, i_h = NAME["lowerarm_l"], NAME["hand_l"]
             q = richten(X, Y, unter, cq @ V(p["schild"]))
@@ -309,7 +309,7 @@ def mit_stab(p):
             R[i], T[i] = LOK_R[i], LOK_T[i]
             continue
         T[i] = T[e] + R[e] @ lt
-        R[i] = fertig[n] if n in fertig else R[e] @ (GRIFF.get(i, lr) if n.endswith("_r") and e in GRIFF and "hand" not in n else lr)
+        R[i] = fertig[n] if n in fertig else R[e] @ (GRIFF.get(i, lr) if n.endswith("_r") and n.startswith(("thumb", "index", "middle", "ring", "pinky")) else lr)
         if n == "upperarm_r":
             b = NAME["spine_03"]
             cq = R[b] @ RUHE_R[b].inverted()
