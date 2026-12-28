@@ -1126,6 +1126,8 @@ func settings(back: Callable, p: = false):
 	_slider(list, "sens", "Mausempfindlichkeit", 0.2, 2.4, 0.1, func(x): return "%.1f" % x)
 	_selector(list, "invert", "Y-Achse umkehren", "Ja" if cfg.invert_y else "Nein", func(_d):
 		cfg.invert_y = not cfg.invert_y, back, p)
+	_selector(list, "camturn", "Kamera dreht mit", "Ja" if cfg.cam_turn else "Nein", func(_d):
+		cfg.cam_turn = not cfg.cam_turn, back, p)
 
 	_section(list, "Anzeige")
 	_selector(list, "window", "Anzeigemodus", "Vollbild" if cfg.fullscreen else "Fenster", func(_d):

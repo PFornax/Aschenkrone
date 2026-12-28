@@ -389,10 +389,7 @@ func walk_through(link: Dictionary):
 	player.was_floor = true
 	safe_pos = at
 	_spawn_drop()
-	cam_rig.yaw = wrapf(cam_rig.yaw + turn, -PI, PI)
-	cam_rig.yaw_goal = null
-	cam_rig.focus = at + focus_off
-	cam_rig._apply(1.0)
+	cam_rig.carry(turn, at, focus_off)
 	cam_rig.cam.current = true
 	world._physics_process(0.0)
 	A.music(Areas.MUSIC[to[0]])
@@ -653,6 +650,7 @@ func enter_boss(b: Boss):
 	set_control(true)
 	player.lock = b
 	b.activate()
+	cam_rig.settle()
 
 
 
@@ -786,6 +784,7 @@ func boss_phase_cinematic(b: Boss):
 	set_control(true)
 	player.lock = b
 	b.end_transition()
+	cam_rig.settle()
 
 # Todesstoss: player.gd ruft das auf, wenn b.can_finish() und angegriffen wird.
 func boss_finisher(b: Boss):
