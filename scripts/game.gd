@@ -9,7 +9,7 @@ const CFG_PATH: = "user://aschenkrone_cfg.json"
 
 var S: = {}
 var main = null
-var cfg: = {"sens": 1.0, "music": 0.7, "sfx": 0.85, "quality": 2, "invert_y": false, "fullscreen": true, "dev": false, "god": false, "res": "native", "brightness": 1.0, "dev_show": false, "preset": "hoch"}
+var cfg: = {"sens": 1.0, "music": 0.7, "sfx": 0.85, "quality": 2, "invert_y": false, "cam_turn": true, "fullscreen": true, "dev": false, "god": false, "res": "native", "brightness": 1.0, "dev_show": false, "preset": "hoch"}
 var autotest: = false
 # Zeitweilige Stärkungen durch Gegenstände (Sekunden).
 var buffs: = {"atk": 0.0, "def": 0.0, "stam": 0.0, "heal": 0.0}

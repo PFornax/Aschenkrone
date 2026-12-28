@@ -21,6 +21,7 @@ static func build(area: String) -> World:
 	Biome.decorate(w)
 	Links.build(w)
 	w.rails()
+	CameraWalls.build(w)
 	w.optimize()
 	w.add_child(Gfx.new(w))
 	return w
