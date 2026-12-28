@@ -32,8 +32,8 @@ static func friedhof(w: World):
 	w.hw("coffin", Vector3(2.8, 0, -5.0), 0.7, 1.0, 0.7)
 	w.hw("tree_dead_large", Vector3(-6.5, 0, -4), 0.8, 1.1, 0.5)
 	_graves(w, -9, -8, 9, 18, 0.0, 26)
-	w.hint(Vector3(0, 0, -3), 4.0, "Bewegen: W A S D. Umsehen: Maus.")
-	w.hint(Vector3(2, 0, 8), 5.0, "Halte die Umschalttaste, um zu sprinten.")
+	w.hint(Vector3(0, 0, -3), 4.0, "Bewegen: {move}. Umsehen: {look}.")
+	w.hint(Vector3(2, 0, 8), 5.0, "Halte {sprint}, um zu sprinten.")
 
 	# ---- 2: Riss im Boden (Sprintsprung), mit Ausstiegsrampe
 	w.floor_(3.0, 18, 8.0, 23, 0.0, "ground", 1.0)
@@ -43,7 +43,7 @@ static func friedhof(w: World):
 	w.ramp(Vector3(5.5, -0.9, 24.9), Vector3(5.5, 0.0, 23.0), 5.0, "gravel")
 	for x in [2.6, 8.4]:
 		w.wall(Vector2(x, 18), Vector2(x, 30), -0.9, 5.4, "brick_dark")
-	w.hint(Vector3(5.5, 0, 19.5), 3.0, "Drücke beim Sprinten die Leertaste, um nach vorn zu springen.")
+	w.hint(Vector3(5.5, 0, 19.5), 3.0, "Drücke beim Sprinten {jumpkey}, um nach vorn zu springen.")
 
 	# ---- 3: Der lange Gräberweg nach Westen (Ausweichen, erster Kampf)
 	w.district(-30, 30, 10, 46, {"s": [[3.0, 8.0]], "n": [[-27.0, -21.0]]}, 4.5, "brick_dark", "ground", 0.0, "rock_dark")
@@ -51,8 +51,8 @@ static func friedhof(w: World):
 	for p in [[-4.0, 33.5], [-4.0, 42.5], [-16.0, 38.0]]:
 		w.prop("rubble", Vector3(p[0], 0, p[1]), w.rf(0, TAU), Vector3.ONE * 0.9)
 		w.hw("fence_broken", Vector3(p[0], 0, p[1]), 1.57, 1.0)
-	w.hint(Vector3(5, 0, 33), 4.0, "Leertaste: Ausweichrolle. Während der Rolle kann dich nichts treffen.")
-	w.hint(Vector3(-2, 0, 38), 6.0, "Linke Maustaste: Schlag. Q: schwerer Schlag. Tab: Gegner anvisieren.")
+	w.hint(Vector3(5, 0, 33), 4.0, "{evade}: Ausweichrolle. Während der Rolle kann dich nichts treffen.")
+	w.hint(Vector3(-2, 0, 38), 6.0, "{light}: Schlag. {heavy}: schwerer Schlag. {lock}: Gegner anvisieren.")
 	_enemy(w, Vector3(-10, 0.1, 38), PI / 2)
 	w.lantern(Vector3(-20, 0, 33), Color(1.0, 0.66, 0.3), 1.6)
 
@@ -76,7 +76,7 @@ static func friedhof(w: World):
 	w.district(0, 54, 30, 80, {"w": [[64.0, 70.0]], "n": [[20.0, 26.0]]}, 4.5, "brick_dark", "cobble", 0.0, "rock_dark")
 	w.wall(Vector2(14, 60), Vector2(14, 80), 0.0, 4.0, "brick_dark")
 	_graves(w, 0, 54, 30, 80, 0.0, 24)
-	w.hint(Vector3(2, 0, 67), 3.5, "Rechte Maustaste im Moment des Aufpralls: Parieren. Ein weißes Aufblitzen verrät den Schlag. Danach folgt der Gegenstoß.")
+	w.hint(Vector3(2, 0, 67), 3.5, "{block} im Moment des Aufpralls: Parieren. Ein weißes Aufblitzen verrät den Schlag. Danach folgt der Gegenstoß.")
 	_enemy(w, Vector3(9, 0.1, 58), -PI / 2)
 	_enemy(w, Vector3(23, 0.1, 68), PI)
 	w.lantern(Vector3(16.5, 0, 57), Color(1.0, 0.66, 0.3), 1.6)

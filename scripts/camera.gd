@@ -202,6 +202,7 @@ func punch(a: float):
 	fov_kick = max(fov_kick, a)
 
 func shake(a: float):
+	C.rumble(a * 0.5, a * 1.1, 0.12 + a * 0.35, true)
 	if a >= shake_amt:
 		shake_amt = a
 		shake_axis = Vector3.ZERO
@@ -212,6 +213,7 @@ func shake_dir(a: float, dir: Vector3):
 	if dir == Vector3.ZERO:
 		shake(a)
 		return
+	C.rumble(a * 0.6, a * 1.1, 0.1 + a * 0.3, true)
 	if a >= shake_amt:
 		shake_amt = a
 		var flat = Vector3(dir.x, 0.0, dir.z)
@@ -223,8 +225,8 @@ func _unhandled_input(e):
 		return
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		if player.lock == null:
-			yaw -= e.relative.x * 0.0028 * G.cfg.sens
-			pitch -= e.relative.y * 0.0024 * G.cfg.sens * (-1.0 if G.cfg.invert_y else 1.0)
+			yaw -= e.relative.x * 0.0028 * G.cfg.sens * (-1.0 if G.cfg.invert_x else 1.0)
+			pitch -= e.relative.y * 0.0024 * G.cfg.sens_y * (-1.0 if G.cfg.invert_y else 1.0)
 			pitch = clamp(pitch, -1.2, 0.55)
 			yaw_goal = null
 			look_t = 0.0
@@ -268,15 +270,17 @@ func _spring(x: float, v: float, to: float, time: float, delta: float) -> Array:
 	return [to + (d + k) * e, (v - w * k) * e]
 
 func _stick(delta: float):
-	var stick = Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
-	if stick.length() <= 0.2 or player.lock != null or not player.control:
+	var stick: = C.look_vector()
+	if player.lock != null or not player.control:
 		stick = Vector2.ZERO
-	else:
+	elif stick != Vector2.ZERO:
 		look_t = 0.0
 	stick_v = stick_v.lerp(stick, _ease(16.0, delta))
 	if stick_v.length() > 0.01:
-		yaw -= stick_v.x * 2.8 * delta * G.cfg.sens
-		pitch = clamp(pitch - stick_v.y * 1.8 * delta * G.cfg.sens, -1.2, 0.55)
+		var p: = C.pad_cfg()
+		yaw -= stick_v.x * 3.0 * delta * p.sens_x * (-1.0 if p.invert_x else 1.0)
+		pitch = clamp(pitch - stick_v.y * 2.0 * delta * p.sens_y * (-1.0 if p.invert_y else 1.0), -1.2, 0.55)
+		yaw_goal = null
 
 # Ort der Figur, wie er gerade gezeichnet wird
 func _player_pos() -> Vector3:

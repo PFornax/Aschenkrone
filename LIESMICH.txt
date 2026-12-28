@@ -37,6 +37,22 @@ NEU IN DIESEM STAND
   Pause -> "Zum letzten Glutmal", falls du irgendwo festhängst.
   Ein alter Spielstand bleibt nutzbar. Das Tutorial siehst du nur mit "Neues Spiel".
 
+CONTROLLER (Souls-Belegung; Xbox-Namen, PlayStation entsprechend)
+  Linker Stick Bewegen     Rechter Stick Kamera, kurz zur Seite: Ziel wechseln
+  B kurz Ausweichrolle     B halten Sprinten     A im Sprint: Sprung
+  RB leichter Angriff      RT schwerer Angriff (halten = aufladen)
+  LB Parieren / Blocken    LT Waffenkunst        Y Zauber
+  X Flasche                A Benutzen / Reden    R3 Anvisieren
+  Steuerkreuz: oben Flasche wechseln, unten Gegenstand wechseln,
+               rechts Gegenstand benutzen, links Wurfmesser
+  View Inventar            Menu Pause
+  Controller werden automatisch erkannt (Xbox, PlayStation, Nintendo, andere); Belegung und
+  Einstellungen werden je Art gespeichert.
+  Einstellungen -> Controller: Belegung, Empfindlichkeit, Totzonen, Vibration an/aus und Stärke.
+  Einstellungen -> Tastatur & Maus: Belegung und Mausempfindlichkeit.
+  Vibration mit Godot 4.4.1: Windows nur Xbox-kompatible (XInput) Controller; PlayStation dort
+  über Steam Input oder DS4Windows.
+
 PARIEREN
   Jede abgewehrte Klinge füllt die Haltung des Gegners (Balken unter seinen Lebenspunkten).
   Ist sie voll: roter Punkt -> Linksklick = Todesstoß.

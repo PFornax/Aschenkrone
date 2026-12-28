@@ -19,6 +19,13 @@ var dialog_hint: Label
 var screen: = ""
 var inv_tab: = "weapon"
 var inv_sel: = ""
+var capture: = {}              # laufende Neubelegung
+var capture_box: Control
+var _nav_dir: = Vector2i.ZERO
+var _nav_t: = 0.0
+var _last_list: = ""
+var _last_row: = 0
+var help_pad: = false
 
 const GOLD: = Color(0.72, 0.6, 0.36)
 
@@ -64,21 +71,61 @@ func _header(parent: Node, text: String) -> Label:
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	return l
 
-# Tastenhinweise unten links
-func _keys(text: String):
-	var l: = Label.new()
-	l.text = text
-	l.add_theme_font_size_override("font_size", 18)
-	l.add_theme_color_override("font_color", UI.DIM)
-	root.add_child(l)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
-	l.add_theme_constant_override("outline_size", 5)
-	l.anchor_top = 1.0
-	l.anchor_bottom = 1.0
-	l.anchor_right = 1.0
-	l.offset_top = -40
-	l.offset_bottom = -10
+# Tastenhinweise unten: [[Art, Text], ...] mit Art "nav", "ok", "back", "tabs", "clear", "next"
+func _keys(spec: Array):
+	var h: = HBoxContainer.new()
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_theme_constant_override("separation", 8)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(h)
+	h.anchor_top = 1.0
+	h.anchor_bottom = 1.0
+	h.anchor_right = 1.0
+	h.offset_top = -42
+	h.offset_bottom = -10
+	_fill_keys(h, spec)
+	var refill: = func(): _fill_keys(h, spec)
+	for sig in [C.device_changed, C.pad_changed]:
+		sig.connect(refill)
+		h.tree_exiting.connect(func(): sig.disconnect(refill))
+
+func _hint_codes(kind: String) -> Array:
+	var pad: bool = C.device == "pad"
+	match kind:
+		"nav":
+			return ["b:11", "b:12"] if pad else [C.code_for("forward"), C.code_for("back")]
+		"ok":
+			return ["b:%d" % C.confirm_button()] if pad else [C.code_for("interact")]
+		"next":
+			return ["b:%d" % C.confirm_button()] if pad else [C.code_for("interact")]
+		"back":
+			return ["b:%d" % C.cancel_button()] if pad else ["k:Escape"]
+		"tabs":
+			return ["b:9", "b:10"] if pad else []
+		"clear":
+			return ["b:2"] if pad else ["k:Delete"]
+	return []
+
+func _fill_keys(h: HBoxContainer, spec: Array):
+	for c in h.get_children():
+		h.remove_child(c)
+		c.queue_free()
+	for item in spec:
+		var codes: = _hint_codes(item[0])
+		if codes.is_empty():
+			continue
+		for code in codes:
+			h.add_child(Glyph.make(code, 24))
+		var l: = Label.new()
+		l.text = item[1]
+		l.add_theme_font_size_override("font_size", 18)
+		l.add_theme_color_override("font_color", UI.DIM)
+		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+		l.add_theme_constant_override("outline_size", 5)
+		h.add_child(l)
+		var gap: = Control.new()
+		gap.custom_minimum_size = Vector2(22, 0)
+		h.add_child(gap)
 
 func close():
 	if root:
@@ -87,6 +134,9 @@ func close():
 	dialog_lines = []
 	choosing = false
 	screen = ""
+	capture = {}
+	capture_box = null
+	_last_list = ""
 	open = false
 	if pausing:
 		get_tree().paused = false
@@ -105,10 +155,17 @@ func _begin(dim: = 0.35, pause: = false) -> Control:
 	dialog_lines = []
 	choosing = false
 	screen = ""
+	capture = {}
+	capture_box = null
+	# Was beim Öffnen schon gedrückt ist, zählt nicht als Eingabe
+	_nav_dir = _pad_dir()
+	_nav_t = 0.4
 	open = true
 	if pause:
 		pausing = true
 		get_tree().paused = true
+		if screen != "pad" and G.main.in_game:
+			C.stop_vibration()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if G.main.in_game:
 		G.main.set_control(false)
@@ -170,6 +227,10 @@ func show_list(title: String, entries: Array, back: Callable, info: = "", anchor
 	desc.add_theme_font_override("font", UI.ITALIC_FONT)
 	desc.custom_minimum_size = Vector2(0, 54)
 	var first: Button = null
+	var again: Button = null
+	var same: = title == _last_list
+	_last_list = title
+	var row: = 0
 	for e in entries:
 		var b = Button.new()
 		b.text = e.text
@@ -179,7 +240,11 @@ func show_list(title: String, entries: Array, back: Callable, info: = "", anchor
 		b.clip_text = true
 		list.add_child(b)
 		var d = e.get("desc", "")
-		b.focus_entered.connect( func(): desc.text = d)
+		var idx: = row
+		row += 1
+		b.focus_entered.connect( func():
+			desc.text = d
+			_last_row = idx)
 		b.mouse_entered.connect( func(): desc.text = d)
 		if e.has("cb"):
 			b.pressed.connect( func():
@@ -187,10 +252,14 @@ func show_list(title: String, entries: Array, back: Callable, info: = "", anchor
 				e.cb.call())
 		if first == null and not b.disabled:
 			first = b
+		if same and idx <= _last_row and not b.disabled:
+			again = b
+	if again:
+		first = again
 	var bb: Button = null
 	if back.is_valid():
 		bb = _back_button(v, back)
-	_keys("[W/S] Wählen     [E] Bestätigen     [Esc] Zurück")
+	_keys([["nav", "Wählen"], ["ok", "Bestätigen"], ["back", "Zurück"]])
 	if first or bb:
 		(first if first else bb).grab_focus.call_deferred()
 
@@ -199,6 +268,7 @@ func show_title(entries: Array):
 	_begin(0.18)
 	screen = "title"
 	back_cb = Callable()
+	_last_list = ""
 	var s: = get_viewport().get_visible_rect().size
 	var shade: = TextureRect.new()
 	var g: = GradientTexture2D.new()
@@ -262,34 +332,230 @@ func show_title(entries: Array):
 	first.grab_focus.call_deferred()
 
 func _unhandled_input(e):
-	if not open:
-		return
-	if choosing:
-		var f = get_viewport().gui_get_focus_owner()
-		if e.is_action_pressed("interact") and f is Button and not f.disabled:
-			get_viewport().set_input_as_handled()
-			f.pressed.emit()
-		elif (e.is_action_pressed("forward") or e.is_action_pressed("back")) and f is Button:
-			get_viewport().set_input_as_handled()
-			var list = choice_box.get_children()
-			var i = list.find(f) + (-1 if e.is_action_pressed("forward") else 1)
-			list[posmod(i, list.size())].grab_focus()
+	if not open or choosing:
 		return
 	if dialog_lines.size() > 0:
 		if e.is_action_pressed("interact") or e.is_action_pressed("ui_accept") or e.is_action_pressed("light") or e.is_action_pressed("evade"):
 			get_viewport().set_input_as_handled()
 			_advance()
 		return
-	if (screen == "inventory" and e.is_action_pressed("inventory")) or (screen == "quests" and e.is_action_pressed("quests")):
+	if (screen == "inventory" and C.pressed(e, "inventory")) or (screen == "quests" and C.pressed(e, "quests")):
 		get_viewport().set_input_as_handled()
 		if back_cb.is_valid():
 			back_cb.call()
 		return
 	if e.is_action_pressed("menu") or (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT):
 		get_viewport().set_input_as_handled()
-		if back_cb.is_valid():
-			A.play("back_001", -6)
-			back_cb.call()
+		_go_back()
+
+# Controller und Tastatur in Menüs, vor der eingebauten Fokussteuerung
+func _input(e):
+	if not open:
+		return
+	C.observe(e)
+	if not capture.is_empty():
+		_capture_input(e)
+		return
+	if e is InputEventJoypadMotion:
+		get_viewport().set_input_as_handled()
+		return
+	if e is InputEventJoypadButton:
+		get_viewport().set_input_as_handled()
+		if e.pressed:
+			_pad_button(e.button_index)
+		return
+	if not (e is InputEventKey and e.pressed) or dialog_lines.size() > 0 and not choosing:
+		return
+	var dir: = Vector2i.ZERO
+	if e.is_action("forward") or e.is_action("ui_up"):
+		dir.y = -1
+	elif e.is_action("back") or e.is_action("ui_down"):
+		dir.y = 1
+	elif e.is_action("left") or e.is_action("ui_left"):
+		dir.x = -1
+	elif e.is_action("right") or e.is_action("ui_right"):
+		dir.x = 1
+	if dir != Vector2i.ZERO:
+		get_viewport().set_input_as_handled()
+		_nav(dir)
+	elif e.is_action("interact") and not e.echo:
+		get_viewport().set_input_as_handled()
+		_accept()
+	elif e.physical_keycode == KEY_DELETE and not e.echo:
+		_clear_focused()
+
+func _pad_button(i: int):
+	if dialog_lines.size() > 0 and not choosing:
+		if i in [C.confirm_button(), C.cancel_button(), JOY_BUTTON_RIGHT_SHOULDER]:
+			_advance()
+		return
+	if i == C.confirm_button():
+		_accept()
+	elif choosing:
+		return
+	elif i == C.cancel_button() or i == JOY_BUTTON_START:
+		_go_back()
+	elif i == JOY_BUTTON_LEFT_SHOULDER:
+		_shoulder(-1)
+	elif i == JOY_BUTTON_RIGHT_SHOULDER:
+		_shoulder(1)
+	elif i == JOY_BUTTON_X:
+		_clear_focused()
+	elif (screen == "inventory" and C.binds("inventory", true).has("b:%d" % i)) or (screen == "quests" and C.binds("quests", true).has("b:%d" % i)):
+		_go_back()
+
+func _go_back():
+	if back_cb.is_valid():
+		A.play("back_001", -6)
+		back_cb.call()
+
+func _shoulder(d: int):
+	match screen:
+		"inventory":
+			var keys: = TABS.map(func(t): return t[0])
+			var i: = posmod(keys.find(inv_tab) + d, keys.size())
+			inv_tab = keys[i]
+			inv_sel = ""
+			A.play("click_001", -8)
+			inventory(back_cb, pausing)
+		"keys":
+			A.play("click_001", -8)
+			pad_page(back_cb, pausing)
+		"pad":
+			A.play("click_001", -8)
+			mouse_page(back_cb, pausing)
+		"controls":
+			A.play("click_001", -8)
+			help_pad = not help_pad
+			_controls_page(back_cb, pausing)
+
+func _focus() -> Control:
+	var f: = get_viewport().gui_get_focus_owner()
+	return f if f and root and root.is_ancestor_of(f) else null
+
+func _focusables() -> Array:
+	return root.find_children("*", "Control", true, false).filter(func(c):
+		return c.focus_mode == Control.FOCUS_ALL and c.is_visible_in_tree() and not (c is BaseButton and c.disabled) and not c is ScrollBar)
+
+func _accept():
+	var f: = _focus()
+	if f is BaseButton and not f.disabled:
+		f.pressed.emit()
+
+# Zum nächsten Feld in der Richtung; oben und unten geht es im Kreis
+func _nav(dir: Vector2i):
+	var list: = _focusables()
+	if list.is_empty():
+		return
+	var f: = _focus()
+	if f == null:
+		list[0].grab_focus()
+		return
+	if dir.x != 0:
+		if f is HSlider:
+			f.value += f.step * dir.x
+			return
+		if f.has_meta("cycle"):
+			f.get_meta("cycle").call(dir.x)
+			return
+	# Innerhalb einer Rollliste zählt erst die Liste, auch ihre gerade verdeckten Zeilen.
+	# Von außen zählen nur die Zeilen, die man sieht.
+	var home: = _scroll_of(f)
+	var best: Control = null
+	if home:
+		best = _closest(f, list.filter(func(c): return _scroll_of(c) == home), dir)
+	if best == null:
+		best = _closest(f, list.filter(func(c):
+			var sc: = _scroll_of(c)
+			return sc == null or (sc != home and sc.get_global_rect().has_point(c.get_global_rect().get_center()))), dir)
+	if best == null and dir.y != 0:
+		best = list[0] if dir.y > 0 else list[-1]
+	if best and best != f:
+		best.grab_focus()
+		A.play("click_001", -16, 1.3)
+
+func _scroll_of(c: Node) -> ScrollContainer:
+	var n: = c.get_parent()
+	while n and n != root:
+		if n is ScrollContainer:
+			return n
+		n = n.get_parent()
+	return null
+
+# Das nächste Feld von f aus in dieser Richtung, sonst null
+func _closest(f: Control, list: Array, dir: Vector2i) -> Control:
+	var from: = f.get_global_rect()
+	var at: = from.get_center()
+	var best: Control = null
+	var score: = INF
+	for c in list:
+		if c == f:
+			continue
+		var r: Rect2 = c.get_global_rect()
+		var m: = r.get_center()
+		var s: = INF
+		if dir.y != 0:
+			var dy: = (m.y - at.y) * dir.y
+			if dy > 6.0:
+				# erst die nächste Zeile, darin das Feld unter dem jetzigen
+				var dx: = maxf(0.0, maxf(r.position.x - at.x, at.x - r.end.x)) + absf(m.x - at.x) * 0.01
+				# aus einer breiten Zeile in eine Reihe schmaler Felder: beim ersten beginnen
+				if from.size.x > r.size.x * 1.8 and c.has_meta("bind"):
+					dx = r.position.x * 0.001
+				s = roundf(dy / 12.0) * 10000.0 + dx
+		else:
+			var dx: = (m.x - at.x) * dir.x
+			if dx > 6.0 and absf(m.y - at.y) < from.size.y:
+				s = dx
+		if s < score:
+			score = s
+			best = c
+	return best
+
+func _pad_dir() -> Vector2i:
+	if not C.connected():
+		return Vector2i.ZERO
+	var d: = C.pad_id
+	var v: = Vector2(Input.get_joy_axis(d, JOY_AXIS_LEFT_X), Input.get_joy_axis(d, JOY_AXIS_LEFT_Y))
+	if Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_UP) or (v.y < -0.6 and absf(v.y) >= absf(v.x)):
+		return Vector2i.UP
+	if Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_DOWN) or (v.y > 0.6 and absf(v.y) >= absf(v.x)):
+		return Vector2i.DOWN
+	if Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_LEFT) or v.x < -0.6:
+		return Vector2i.LEFT
+	if Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_RIGHT) or v.x > 0.6:
+		return Vector2i.RIGHT
+	return Vector2i.ZERO
+
+func _process(delta):
+	if not open:
+		return
+	delta = minf(delta / maxf(Engine.time_scale, 0.05), 0.1)
+	var mode: = Input.MOUSE_MODE_HIDDEN if C.device == "pad" else Input.MOUSE_MODE_VISIBLE
+	if Input.mouse_mode != mode:
+		Input.mouse_mode = mode
+	if not capture.is_empty():
+		capture.t -= delta
+		if capture.t <= 0.0:
+			_end_capture()
+		return
+	var dir: = _pad_dir()
+	if dir != _nav_dir:
+		_nav_dir = dir
+		_nav_t = 0.38
+		if dir != Vector2i.ZERO and (dialog_lines.is_empty() or choosing):
+			_nav(dir)
+	elif dir != Vector2i.ZERO:
+		_nav_t -= delta
+		if _nav_t <= 0.0:
+			_nav_t = 0.1
+			_nav(dir)
+	# Rechter Stick rollt lange Seiten
+	if C.connected() and root:
+		var y: = Input.get_joy_axis(C.pad_id, JOY_AXIS_RIGHT_Y)
+		if absf(y) > 0.3:
+			for sc in root.find_children("*", "ScrollContainer", true, false):
+				sc.scroll_vertical += int(y * 900.0 * delta)
 
 
 # Gespräch: Zeilen nacheinander, am Ende Antworten [[Text, Callable], ...].
@@ -314,7 +580,9 @@ func dialog(speaker: String, lines: Array, done: = Callable(), choices: Array = 
 	choice_box = VBoxContainer.new()
 	choice_box.add_theme_constant_override("separation", 5)
 	v.add_child(choice_box)
-	dialog_hint = _label(v, "[E] Weiter", 16, UI.DIM, true)
+	dialog_hint = _label(v, "", 16, UI.DIM, true)
+	dialog_hint.visible = false
+	_keys([["next", "Weiter"]])
 	dialog_lines = lines
 	dialog_choices = choices
 	dialog_i = 0
@@ -324,7 +592,10 @@ func dialog(speaker: String, lines: Array, done: = Callable(), choices: Array = 
 
 func _show_choices():
 	choosing = true
-	dialog_hint.text = "[W/S] Wählen · [E] Antworten"
+	var foot: Node = root.get_child(root.get_child_count() - 1)
+	if foot is HBoxContainer:
+		foot.queue_free()
+	_keys([["nav", "Wählen"], ["ok", "Antworten"]])
 	var first: Button = null
 	for c in dialog_choices:
 		var b = Button.new()
@@ -421,9 +692,11 @@ func level_up(id: String):
 		minus.custom_minimum_size = Vector2(46, 36)
 		minus.disabled = pending.get(k, 0) <= 0
 		var key: String = k
+		minus.name = "minus_" + key
 		minus.pressed.connect( func():
 			pending[key] -= 1
-			level_up(id))
+			level_up(id)
+			_refocus("minus_" + key, "plus_" + key))
 		row.add_child(minus)
 		var val = _label(row, str(newst[k]), 21, Color(0.55, 0.8, 1.0) if pending.get(k, 0) > 0 else Color.WHITE, true)
 		val.custom_minimum_size = Vector2(60, 0)
@@ -431,10 +704,12 @@ func level_up(id: String):
 		plus.text = "+"
 		plus.custom_minimum_size = Vector2(46, 36)
 		plus.disabled = G.S.runes < cost + next_cost or newst[k] >= 60
+		plus.name = "plus_" + key
 		plus.pressed.connect( func():
 			pending[key] = pending.get(key, 0) + 1
 			A.play("select_001", -6)
-			level_up(id))
+			level_up(id)
+			_refocus("plus_" + key, "minus_" + key))
 		row.add_child(plus)
 		if first == null and not plus.disabled:
 			first = plus
@@ -882,7 +1157,7 @@ func _detail(box: VBoxContainer, tab: String, id: String):
 		_label(box, G.t("Schaden: ") + Dmg.label(it), 17, Color(0.85, 0.8, 0.6))
 		var art: = Arts.of(id)
 		if not art.is_empty():
-			_label(box, G.t("Waffenkunst [T]: %s  (%d Mana)\n%s") % [G.t(art.name), art.mp, G.t(art.desc)], 17, Color(0.7, 0.85, 1.0))
+			_label(box, C.fmt(G.t("Waffenkunst ({art}): %s  (%d Mana)\n%s")) % [G.t(art.name), art.mp, G.t(art.desc)], 17, Color(0.7, 0.85, 1.0))
 	elif tab == "armor":
 		var parts: = []
 		for k in it.get("res", {}):
@@ -892,11 +1167,11 @@ func _detail(box: VBoxContainer, tab: String, id: String):
 			_label(box, G.t("Schutz je Art: ") + ", ".join(parts), 16, Color(0.85, 0.8, 0.6))
 	var hint: = ""
 	if tab == "item":
-		hint = G.t("Anzahl: %d\nKlick legt den Gegenstand auf die Schnelltaste [V]. [B] wechselt.") % Items.count(id)
+		hint = C.fmt(G.t("Anzahl: %d\nWählen legt den Gegenstand auf die Schnelltaste ({item}). {item_next} wechselt.")) % Items.count(id)
 	elif tab == "key":
 		hint = "Wichtiger Gegenstand."
 	else:
-		hint = "Angelegt." if _equipped(tab, id) else "Klick zum Anlegen."
+		hint = "Angelegt." if _equipped(tab, id) else "Wählen zum Anlegen."
 	_label(box, hint, 16, Color(0.95, 0.85, 0.55))
 
 func quest_log(back: Callable, pause: = false):
@@ -1073,19 +1348,94 @@ func pause():
 		entries.insert(1, {"text": "Entwicklermenü", "desc": "Werkzeuge zum Testen.", "cb": func(): DevMenu.open(self)})
 	show_list("Pause", entries, func(): close(), G.t("Spielzeit %d:%02d · Tode: %d") % [int(G.S.time) / 60, int(G.S.time) % 60, G.S.deaths], 0.5, true, 0.55, 420)
 
+func _refocus(first: String, second: = ""):
+	await get_tree().process_frame
+	if not root:
+		return
+	for n in [first, second]:
+		var c = root.find_child(n, true, false) if n != "" else null
+		if c and not (c is BaseButton and c.disabled):
+			c.grab_focus()
+			return
+
+# Übersicht der aktuellen Belegung, mit Umschalter zwischen beiden Geräten
 func controls(back: Callable, p: = false):
-	var lines = ["WASD / Pfeile  –  Bewegen", "Maus  –  Kamera", "Shift  –  Sprinten", "Leertaste  –  Ausweichrolle (ohne Richtung: Rückschritt)", "Leertaste im Sprint  –  kurzer Sprung nach vorn", "Linke Maustaste  –  leichter Angriff (Kombo)", "Rechte Maustaste  –  PARIEREN im Moment des Treffers, halten = Blocken", "Parieren füllt die Haltung des Gegners. Voll: Linksklick = Todesstoß", "Q / Daumentaste  –  schwerer Angriff (halten lädt)", "Mittlere Maustaste / Tab  –  Anvisieren", "Mausrad  –  Ziel wechseln", "R  –  Flasche trinken      G  –  Flasche wechseln", "F  –  Zauber / Klassenfertigkeit      T  –  Waffenkunst", "X  –  Wurfmesser      E  –  Benutzen / Sprechen", "V  –  Gegenstand benutzen      B  –  Gegenstand wechseln", "I  –  Inventar      J  –  Aufgaben"]
-	_begin(0.55, p)
+	help_pad = C.device == "pad"
+	_controls_page(back, p)
+
+func _controls_page(back: Callable, p: bool):
+	_begin(0.7, p)
+	screen = "controls"
 	back_cb = back
-	var v = _panel(0.5, 620)
+	var v = _panel(0.5, 1040)
 	_title(v, "Steuerung")
-	for l in lines:
-		_label(v, l, 17, Color(0.86, 0.83, 0.75), true)
-	var bb = Button.new()
-	bb.text = "Zurück"
-	bb.pressed.connect( func(): back.call())
-	v.add_child(bb)
+	_tab_bar(v, [["Tastatur & Maus", not help_pad], ["Controller", help_pad]], func(i):
+		help_pad = i == 1
+		_controls_page(back, p))
+	if help_pad:
+		_label(v, G.t(C.TYPES[C.glyph_type()]) + ("" if C.connected() else "  –  " + G.t("nicht verbunden")), 17, UI.DIM, true)
+		v.add_child(preload("res://scripts/pad_diagram.gd").new())
+	else:
+		var h: = HBoxContainer.new()
+		h.add_theme_constant_override("separation", 40)
+		v.add_child(h)
+		var cols: = [["Bewegung", "Gegenstände", "Sonstiges"], ["Kampf"]]
+		for groups in cols:
+			var col: = VBoxContainer.new()
+			col.add_theme_constant_override("separation", 3)
+			col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			h.add_child(col)
+			for group in groups:
+				var head: = _label(col, group, 19, UI.GOLD_HI)
+				UI.heading(head, 19, UI.GOLD_HI)
+				for r in C.ACTIONS:
+					if r[2] != group or r[0] == "jump":
+						continue
+					var row: = HBoxContainer.new()
+					row.add_theme_constant_override("separation", 6)
+					row.custom_minimum_size = Vector2(0, 24)
+					col.add_child(row)
+					var l: = _label(row, r[1], 16)
+					l.autowrap_mode = TextServer.AUTOWRAP_OFF
+					l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+					for code in C.binds(r[0], false).slice(0, 2):
+						row.add_child(Glyph.make(code, 22))
+	_label(v, "Parieren im Moment des Treffers füllt die Haltung des Gegners. Ist sie voll, folgt mit dem leichten Angriff der Todesstoß. Im Sprint: Sprung nach vorn.", 15, UI.DIM, true)
+	var bottom: = HBoxContainer.new()
+	bottom.add_theme_constant_override("separation", 12)
+	v.add_child(bottom)
+	var change: = Button.new()
+	change.text = "Belegung ändern"
+	change.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	change.custom_minimum_size = Vector2(0, 40)
+	change.pressed.connect(func():
+		A.play("click_001", -8)
+		var here: = func(): _controls_page(back, p)
+		if help_pad:
+			pad_page(here, p)
+		else:
+			mouse_page(here, p))
+	bottom.add_child(change)
+	var bb: = _back_button(bottom, back)
+	bb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_keys([["tabs", "Gerät wechseln"], ["ok", "Bestätigen"], ["back", "Zurück"]])
 	bb.grab_focus.call_deferred()
+
+func _tab_bar(parent: Node, tabs: Array, pick: Callable):
+	var h: = HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	parent.add_child(h)
+	for i in tabs.size():
+		var b: = Button.new()
+		b.text = tabs[i][0]
+		b.name = "tab%d" % i
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if tabs[i][1]:
+			b.add_theme_stylebox_override("normal", _marked())
+		b.pressed.connect(func():
+			A.play("click_001", -8)
+			pick.call(i))
+		h.add_child(b)
 
 func _grabber(col: Color) -> ImageTexture:
 	var img = Image.create(22, 22, false, Image.FORMAT_RGBA8)
@@ -1113,14 +1463,16 @@ func _row(parent: Node, text: String) -> HBoxContainer:
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	return h
 
-func _slider(parent: Node, key: String, text: String, lo: float, hi: float, step: float, fmt: Callable) -> HSlider:
+func _slider(parent: Node, key: String, text: String, lo: float, hi: float, step: float, fmt: Callable, store = null) -> HSlider:
+	if store == null:
+		store = G.cfg
 	var h = _row(parent, text)
 	var sl = HSlider.new()
 	sl.name = key
 	sl.min_value = lo
 	sl.max_value = hi
 	sl.step = step
-	sl.value = G.cfg[key]
+	sl.value = store[key]
 	sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	sl.custom_minimum_size = Vector2(0, 24)
@@ -1132,14 +1484,18 @@ func _slider(parent: Node, key: String, text: String, lo: float, hi: float, step
 	val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	val.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	sl.value_changed.connect( func(x: float):
-		G.cfg[key] = snapped(x, step)
+		store[key] = snapped(x, step)
 		val.text = fmt.call(x)
 		A.update_volume()
 		if key == "brightness":
 			G.main.apply_quality()
+		elif key in ["dead_l", "dead_r", "trigger"]:
+			C.apply()
 		G.save_cfg())
 	if key == "sfx":
 		sl.drag_ended.connect( func(_c): A.play("click_001", -4))
+	if key == "vib_level":
+		sl.value_changed.connect( func(_x): C.test_rumble())
 	return sl
 
 # Auswahl mit Pfeilen: Klick auf die Mitte oder die Pfeile blättert.
@@ -1149,6 +1505,25 @@ func _selector(parent: Node, key: String, text: String, shown: String, step: Cal
 # Wie _selector, baut danach aber die angegebene Seite neu auf und bleibt an der Stelle
 func _cycle(parent: Node, key: String, text: String, shown: String, step: Callable, redraw: Callable):
 	var h = _row(parent, text)
+	var apply: = func(dir: int, focus: String):
+		A.play("click_001", -8)
+		step.call(dir)
+		G.save_cfg()
+		var pos: = 0
+		var old = h.get_parent()
+		while old and not old is ScrollContainer:
+			old = old.get_parent()
+		if old:
+			pos = old.scroll_vertical
+		redraw.call()
+		# Erst nach dem Aufbau stimmen die Maße, dann Fokus und Position setzen
+		await get_tree().process_frame
+		var again = root.find_child(focus, true, false) if root else null
+		if again:
+			again.grab_focus()
+		if root:
+			for sc in root.find_children("*", "ScrollContainer", true, false):
+				sc.scroll_vertical = pos
 	for d in [-1, 0, 1]:
 		var b = Button.new()
 		b.text = "‹" if d < 0 else ("›" if d > 0 else shown)
@@ -1156,30 +1531,15 @@ func _cycle(parent: Node, key: String, text: String, shown: String, step: Callab
 		b.custom_minimum_size = Vector2(44, 34)
 		if d == 0:
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b.set_meta("cycle", func(dir: int): apply.call(dir, key + "1"))
+		else:
+			b.focus_mode = Control.FOCUS_NONE
 		var dir = d if d != 0 else 1
-		b.pressed.connect( func():
-			A.play("click_001", -8)
-			step.call(dir)
-			G.save_cfg()
-			var focus: String = String(b.name)
-			var pos: = 0
-			var old = h.get_parent()
-			while old and not old is ScrollContainer:
-				old = old.get_parent()
-			if old:
-				pos = old.scroll_vertical
-			redraw.call()
-			# Erst nach dem Aufbau stimmen die Maße, dann Fokus und Position setzen
-			await get_tree().process_frame
-			var again = root.find_child(focus, true, false)
-			if again:
-				again.grab_focus()
-			for sc in root.find_children("*", "ScrollContainer", true, false):
-				sc.scroll_vertical = pos)
+		b.pressed.connect( func(): apply.call(dir, key + "1"))
 		h.add_child(b)
 
 # Scrollbare Einstellungsseite: liefert [Außenfeld, Liste]
-func _settings_page(title: String, p: bool) -> Array:
+func _settings_page(title: String, p: bool, width: = 780.0) -> Array:
 	_begin(0.7, p)
 	var t: Theme = root.theme
 	var groove = _box(Color(0.1, 0.085, 0.06, 1.0), Color(0.4, 0.33, 0.2), 1, 4)
@@ -1189,9 +1549,9 @@ func _settings_page(title: String, p: bool) -> Array:
 	t.set_stylebox("grabber_area_highlight", "HSlider", filled)
 	t.set_icon("grabber", "HSlider", _grabber(Color(0.82, 0.66, 0.34)))
 	t.set_icon("grabber_highlight", "HSlider", _grabber(Color(1.0, 0.86, 0.52)))
-	var v = _panel(0.5, 780)
+	var v = _panel(0.5, width)
 	_title(v, title)
-	var list = _scroll(v, min(620.0, get_viewport().get_visible_rect().size.y - 200.0))
+	var list = _scroll(v, min(620.0, get_viewport().get_visible_rect().size.y - 250.0))
 	list.add_theme_constant_override("separation", 7)
 	var margin = MarginContainer.new()
 	margin.add_theme_constant_override("margin_right", 14)
@@ -1236,7 +1596,8 @@ func graphics(back: Callable, p: = false):
 				G.main.apply_quality(), redraw)
 	_label(list, "* wirkt erst, wenn ein Gebiet neu geladen wird. Cinematisch ist für starke Grafikkarten gedacht.", 14, Color(0.6, 0.57, 0.5))
 	_back_button(v, zurueck)
-	var f = root.find_child("preset0", true, false)
+	_keys([["nav", "Wählen"], ["ok", "Ändern"], ["back", "Zurück"]])
+	var f = root.find_child("preset1", true, false)
 	if f:
 		f.grab_focus.call_deferred()
 
@@ -1258,9 +1619,19 @@ func settings(back: Callable, p: = false):
 	_slider(list, "sfx", "Effekte", 0.0, 1.0, 0.05, percent)
 
 	_section(list, "Steuerung")
-	_slider(list, "sens", "Mausempfindlichkeit", 0.2, 2.4, 0.1, func(x): return "%.1f" % x)
-	_selector(list, "invert", "Y-Achse umkehren", "Ja" if cfg.invert_y else "Nein", func(_d):
-		cfg.invert_y = not cfg.invert_y, back, p)
+	for entry in [["to_keys", "Tastatur & Maus  ›", mouse_page], ["to_pad", "Controller  ›", pad_page]]:
+		var go: = Button.new()
+		go.name = entry[0]
+		go.text = entry[1]
+		go.custom_minimum_size = Vector2(0, 40)
+		var page_fn: Callable = entry[2]
+		var button_name: String = entry[0]
+		go.pressed.connect(func():
+			A.play("click_001", -8)
+			page_fn.call(func():
+				settings(back, p)
+				_refocus(button_name), p))
+		list.add_child(go)
 	_selector(list, "camturn", "Kamera dreht mit", "Ja" if cfg.cam_turn else "Nein", func(_d):
 		cfg.cam_turn = not cfg.cam_turn, back, p)
 
@@ -1303,4 +1674,284 @@ func settings(back: Callable, p: = false):
 			G.main.toggle_god(), back, p)
 		_label(list, "[F7] Bossphase überspringen   ·   [F9] Boss überspringen (auch im Pausemenü)", 14, Color(0.6, 0.57, 0.5))
 	_back_button(v, back)
+	_keys([["nav", "Wählen"], ["ok", "Ändern"], ["back", "Zurück"]])
 	first.grab_focus.call_deferred()
+
+
+# ---------------------------------------------------------------- Steuerungsseiten
+
+func _yes(v: bool) -> String:
+	return "Ja" if v else "Nein"
+
+# Kopf beider Seiten: Umschalter; back führt dorthin, wo man herkam
+func _input_page(title: String, pad: bool, back: Callable, p: bool, width: float) -> Array:
+	var page: = _settings_page(title, p, width)
+	screen = "pad" if pad else "keys"
+	back_cb = back
+	_tab_bar(page[0], [["Tastatur & Maus", not pad], ["Controller", pad]], func(i):
+		if i == 0:
+			mouse_page(back, p)
+		else:
+			pad_page(back, p))
+	page[0].move_child(page[0].get_child(page[0].get_child_count() - 1), 1)
+	return page
+
+func mouse_page(back: Callable, p: = false):
+	var cfg = G.cfg
+	var page: = _input_page("Tastatur & Maus", false, back, p, 860.0)
+	var v: VBoxContainer = page[0]
+	var list: VBoxContainer = page[1]
+	var redraw: = func(): mouse_page(back, p)
+	var num = func(x): return "%.1f" % x
+	_section(list, "Maus")
+	var first = _slider(list, "sens", "Empfindlichkeit waagrecht", 0.1, 3.0, 0.1, num)
+	_slider(list, "sens_y", "Empfindlichkeit senkrecht", 0.1, 3.0, 0.1, num)
+	_cycle(list, "m_invx", "X-Achse umkehren", _yes(cfg.invert_x), func(_d): cfg.invert_x = not cfg.invert_x, redraw)
+	_cycle(list, "m_invy", "Y-Achse umkehren", _yes(cfg.invert_y), func(_d): cfg.invert_y = not cfg.invert_y, redraw)
+	_bind_rows(list, false, redraw)
+	_reset_button(list, "Tastatur & Maus zurücksetzen", func():
+		C.reset_mouse()
+		redraw.call())
+	_back_button(v, back)
+	_keys([["tabs", "Gerät wechseln"], ["ok", "Ändern"], ["clear", "Belegung entfernen"], ["back", "Zurück"]])
+	_focus_top(first)
+
+func pad_page(back: Callable, p: = false):
+	var c: Dictionary = C.pad_cfg()
+	var page: = _input_page("Controller", true, back, p, 1000.0)
+	var v: VBoxContainer = page[0]
+	var list: VBoxContainer = page[1]
+	var redraw: = func(): pad_page(back, p)
+	var percent = func(x): return "%d %%" % roundi(x * 100)
+	var num = func(x): return "%.1f" % x
+	var flip = func(key: String): return func(_d):
+		c[key] = not c[key]
+		C.apply()
+
+	var status: = _label(list, "", 21, UI.GOLD_HI, true)
+	if C.connected():
+		status.text = G.t("Erkannt: %s") % G.t(C.TYPES[C.pad_type])
+		_label(list, C.pad_name + "  –  " + G.t("Diese Einstellungen gelten für diese Controller-Art."), 15, UI.DIM, true)
+	else:
+		status.text = G.t("Kein Controller verbunden")
+		_label(list, G.t("Die Einstellungen gelten für: %s. Ein neuer Controller wird sofort erkannt.") % G.t(C.TYPES[C.pad_type]), 15, UI.DIM, true)
+	list.add_child(preload("res://scripts/pad_diagram.gd").new())
+
+	_section(list, "Kamera und Sticks")
+	var first = _slider(list, "sens_x", "Kamera waagrecht", 0.2, 3.0, 0.1, num, c)
+	_slider(list, "sens_y", "Kamera senkrecht", 0.2, 3.0, 0.1, num, c)
+	_cycle(list, "p_invx", "X-Achse umkehren", _yes(c.invert_x), flip.call("invert_x"), redraw)
+	_cycle(list, "p_invy", "Y-Achse umkehren", _yes(c.invert_y), flip.call("invert_y"), redraw)
+	_cycle(list, "curve", "Ansprechkurve der Kamera", C.CURVES[int(c.curve)][0], func(d):
+		c.curve = posmod(int(c.curve) + d, C.CURVES.size()), redraw)
+	_slider(list, "dead_l", "Totzone Bewegen", 0.05, 0.5, 0.01, percent, c)
+	_slider(list, "dead_r", "Totzone Kamera", 0.05, 0.5, 0.01, percent, c)
+	list.add_child(preload("res://scripts/stick_view.gd").new())
+	_cycle(list, "swap_sticks", "Sticks tauschen", _yes(c.swap_sticks), flip.call("swap_sticks"), redraw)
+
+	_section(list, "Spielgefühl")
+	_cycle(list, "sprint", "Sprinten", "Umschalten" if c.sprint_toggle else "Halten", flip.call("sprint_toggle"), redraw)
+	_cycle(list, "flick", "Zielwechsel mit dem Kamera-Stick", _yes(c.flick), flip.call("flick"), redraw)
+	_slider(list, "trigger", "Auslösepunkt der Trigger", 0.1, 0.9, 0.05, percent, c)
+	_cycle(list, "camturn", "Kamera dreht mit", _yes(G.cfg.cam_turn), func(_d): G.cfg.cam_turn = not G.cfg.cam_turn, redraw)
+
+	_section(list, "Vibration")
+	_cycle(list, "vib", "Vibration", "An" if c.vib else "Aus", func(_d):
+		c.vib = not c.vib
+		if c.vib:
+			C.test_rumble()
+		else:
+			C.stop_vibration(), redraw)
+	_slider(list, "vib_level", "Stärke", 0.1, 1.0, 0.1, percent, c)
+	var test: = Button.new()
+	test.text = "Vibration testen"
+	test.disabled = not c.vib
+	test.custom_minimum_size = Vector2(0, 36)
+	test.pressed.connect(func(): C.test_rumble())
+	list.add_child(test)
+
+	_section(list, "Anzeige")
+	var styles: = ["auto", "xbox", "ps", "nintendo", "generic"]
+	var style_names: = {"auto": "Automatisch", "xbox": "Xbox", "ps": "PlayStation", "nintendo": "Nintendo", "generic": "Neutral"}
+	_cycle(list, "glyphs", "Tastensymbole", style_names[c.glyphs], func(d):
+		c.glyphs = styles[posmod(styles.find(c.glyphs) + d, styles.size())], redraw)
+	var sides: = ["auto", "bottom", "right"]
+	var side_names: = {"auto": "Automatisch", "bottom": "Untere Taste", "right": "Rechte Taste"}
+	_cycle(list, "confirm", "Bestätigen in Menüs", side_names[c.confirm], func(d):
+		c.confirm = sides[posmod(sides.find(c.confirm) + d, sides.size())], redraw)
+
+	_bind_rows(list, true, redraw)
+	_reset_button(list, "Controller zurücksetzen", func():
+		C.reset_pad()
+		redraw.call())
+	_back_button(v, back)
+	_keys([["tabs", "Gerät wechseln"], ["ok", "Ändern"], ["clear", "Belegung entfernen"], ["back", "Zurück"]])
+	_focus_top(first)
+
+# Erst fokussieren, wenn die Zeilen ihre Maße haben, sonst springt die Seite beim Öffnen nach unten
+func _focus_top(first: Control):
+	await get_tree().process_frame
+	if not root or not is_instance_valid(first) or not first.is_inside_tree():
+		return
+	var sc: Node = first.get_parent()
+	while sc and not sc is ScrollContainer:
+		sc = sc.get_parent()
+	if sc:
+		sc.scroll_vertical = 0
+	first.grab_focus()
+
+func _reset_button(list: Node, text: String, cb: Callable):
+	var b: = Button.new()
+	b.name = "reset"
+	b.text = text
+	b.custom_minimum_size = Vector2(0, 40)
+	b.pressed.connect(func():
+		A.play("confirmation_001", -6)
+		cb.call()
+		_refocus("reset"))
+	list.add_child(b)
+
+func _bind_rows(list: Node, pad: bool, redraw: Callable):
+	var slots: int = 2 if pad else C.MAX_SLOTS
+	var group: = ""
+	_section(list, "Tastenbelegung")
+	_label(list, "Feld wählen und dann die neue Taste drücken. Ist sie schon vergeben, werden die beiden getauscht.", 15, UI.DIM)
+	if pad:
+		_label(list, "Bewegen, Kamera und Start (Pause) sind fest auf Sticks und Start gelegt.", 15, UI.DIM)
+	for r in C.ACTIONS:
+		var a: String = r[0]
+		if pad and a in C.PAD_MOVES:
+			continue
+		if r[2] != group:
+			group = r[2]
+			var head: = _label(list, group, 18, UI.GOLD)
+			UI.heading(head, 18, UI.GOLD)
+		var h: = _row(list, r[1])
+		var codes: = C.binds(a, pad)
+		for slot in slots:
+			var b: = Button.new()
+			b.name = "bind_%s_%d" % [a, slot]
+			b.custom_minimum_size = Vector2(0, 36)
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b.set_meta("bind", [a, pad, slot, redraw])
+			var code: String = codes[slot] if slot < codes.size() else ""
+			var g: = Glyph.make(code, 26)
+			g.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+			g.grow_horizontal = Control.GROW_DIRECTION_BOTH
+			g.grow_vertical = Control.GROW_DIRECTION_BOTH
+			b.add_child(g)
+			b.pressed.connect(func(): _start_capture(a, pad, slot, r[1], redraw))
+			h.add_child(b)
+
+func _clear_focused():
+	var f: = _focus()
+	if f == null or not f.has_meta("bind"):
+		return
+	var m: Array = f.get_meta("bind")
+	C.unbind(m[0], m[1], m[2])
+	A.play("back_001", -6)
+	_redraw_at(m[3], String(f.name))
+
+func _scroll_pos() -> int:
+	for sc in root.find_children("*", "ScrollContainer", true, false):
+		return sc.scroll_vertical
+	return 0
+
+func _redraw_at(redraw: Callable, focus: String):
+	var pos: = _scroll_pos()
+	redraw.call()
+	await get_tree().process_frame
+	if not root:
+		return
+	var again = root.find_child(focus, true, false)
+	if again:
+		again.grab_focus()
+	for sc in root.find_children("*", "ScrollContainer", true, false):
+		sc.scroll_vertical = pos
+
+func _start_capture(a: String, pad: bool, slot: int, label: String, redraw: Callable):
+	if pad and not C.connected():
+		C.toast(G.t("Kein Controller verbunden"))
+		return
+	A.play("select_001", -6)
+	capture = {"a": a, "pad": pad, "slot": slot, "t": 7.0, "redraw": redraw, "focus": "bind_%s_%d" % [a, slot]}
+	capture_box = ColorRect.new()
+	capture_box.color = Color(0, 0, 0, 0.72)
+	capture_box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(capture_box)
+	var center: = CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	capture_box.add_child(center)
+	var pc: = PanelContainer.new()
+	pc.custom_minimum_size = Vector2(620, 0)
+	center.add_child(pc)
+	var v: = VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	pc.add_child(v)
+	_title(v, label, 30)
+	UI.divider(v)
+	_label(v, "Drücke jetzt eine Taste am Controller." if pad else "Drücke jetzt eine Taste oder Maustaste.", 22, UI.TEXT, true)
+	_label(v, "Start oder Esc bricht ab." if pad else "Esc bricht ab, Entf entfernt die Belegung.", 16, UI.DIM, true)
+
+func _end_capture():
+	if capture.is_empty():
+		return
+	var redraw: Callable = capture.redraw
+	var focus: String = capture.focus
+	capture = {}
+	capture_box = null
+	_nav_dir = _pad_dir()
+	_nav_t = 0.4
+	_redraw_at(redraw, focus)
+
+func _capture_input(e: InputEvent):
+	if e is InputEventMouseMotion:
+		return
+	get_viewport().set_input_as_handled()
+	var a: String = capture.a
+	var pad: bool = capture.pad
+	var slot: int = capture.slot
+	var code: = ""
+	if e is InputEventKey:
+		if not e.pressed or e.echo:
+			return
+		if e.physical_keycode == KEY_ESCAPE:
+			_end_capture()
+			return
+		if pad:
+			return
+		if e.physical_keycode == KEY_DELETE:
+			C.unbind(a, pad, slot)
+			_end_capture()
+			return
+		if e.physical_keycode in [KEY_F4, KEY_F7, KEY_F9]:
+			return
+		code = C.code_of(e)
+	elif e is InputEventMouseButton:
+		if not e.pressed or pad:
+			return
+		code = C.code_of(e)
+	elif e is InputEventJoypadButton:
+		if not e.pressed:
+			return
+		if e.button_index == JOY_BUTTON_START or e.button_index == JOY_BUTTON_GUIDE:
+			_end_capture()
+			return
+		if not pad:
+			return
+		code = C.code_of(e)
+	elif e is InputEventJoypadMotion:
+		# Trigger immer; Stickrichtungen nur für den Zielwechsel (rechter Stick)
+		if not pad or absf(e.axis_value) < 0.65:
+			return
+		var stick: bool = e.axis in [JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y] and a in ["next_target", "prev_target"]
+		if not (e.axis >= JOY_AXIS_TRIGGER_LEFT or stick):
+			return
+		code = C.code_of(e)
+	if code == "":
+		return
+	var moved: = C.rebind(a, pad, slot, code)
+	if not moved.is_empty():
+		C.toast(G.t("Getauscht mit: %s") % ", ".join(moved.map(func(n): return G.t(n))), 3.0)
+	A.play("confirmation_001", -4)
+	_end_capture()

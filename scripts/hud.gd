@@ -129,10 +129,11 @@ func _draw_hint(s: Vector2):
 		return
 	var a: float = clamp(min(hint_t / 0.35, (hint_dur - hint_t) / 0.6), 0.0, 1.0)
 	var w: float = min(720.0, s.x - 80.0)
-	var th: = font.get_multiline_string_size(G.t(hint_text), HORIZONTAL_ALIGNMENT_CENTER, w - 48.0, 20).y
+	var shown: = C.fmt(G.t(hint_text))
+	var th: = font.get_multiline_string_size(shown, HORIZONTAL_ALIGNMENT_CENTER, w - 48.0, 20).y
 	var r: = Rect2(s.x / 2 - w / 2, 172, w, th + 28)
 	c.draw_style_box(UI.panel(), r.grow_individual(34, 10, 34, 10)) if a > 0.5 else UI.band(c, r, a)
-	c.draw_multiline_string(font, r.position + Vector2(24, 34), G.t(hint_text), HORIZONTAL_ALIGNMENT_CENTER, w - 48.0, 20, -1, Color(0.95, 0.91, 0.8, a))
+	c.draw_multiline_string(font, r.position + Vector2(24, 34), shown, HORIZONTAL_ALIGNMENT_CENTER, w - 48.0, 20, -1, Color(0.95, 0.91, 0.8, a))
 
 func hurt():
 	hurt_t = 0.5
@@ -272,6 +273,16 @@ func _text(pos: Vector2, t: String, sz: int, col: = Color.WHITE, align: = HORIZO
 	c.draw_string_outline(f, p, t, align, w, sz, 5, Color(0, 0, 0, col.a * 0.75))
 	c.draw_string(f, p, t, align, w, sz, col)
 
+# Zeile mit Tastensymbol davor; liefert ihre Breite
+func _keyed(pos: Vector2, action: String, text: String, sz: int, col: = Color.WHITE) -> float:
+	var code: = C.code_for(action)
+	var h: = sz + 6.0
+	var w: = 0.0
+	if code != "":
+		w = Glyph.draw(c, pos + Vector2(0, -sz * 0.34), code, h, col.a) + 6.0
+	_text(pos + Vector2(w, 0), text, sz, col)
+	return w + font.get_string_size(G.t(text), HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
+
 # Schmale Leiste mit feinem Rahmen und Rauten an den Enden.
 func _bar(pos: Vector2, w: float, h: float, f: float, col: Color, trail: = -1.0):
 	c.draw_rect(Rect2(pos - Vector2(1, 1), Vector2(w + 2, h + 2)), Color(0.03, 0.025, 0.02, 0.82))
@@ -356,13 +367,13 @@ func _draw_stats():
 		var up = base + Vector2(0, -78)
 		_slot(up, 62, null)
 		_spell_icon(up, S.spell, p.mp < sp.cost)
-		_text(up + Vector2(40, -14), "[F] %s" % G.t(sp.name), 16, Color(0.8, 0.78, 0.7))
+		_keyed(up + Vector2(40, -14), "skill", G.t(sp.name), 16, Color(0.8, 0.78, 0.7))
 		var sh = G.SHIELDS[S.shield]
 		_slot(base + Vector2(-70, -6), 62, icon(sh.mesh, {}, "", 0.0) if sh.mesh != "" else null)
 		_slot(base + Vector2(70, -6), 62, icon(G.WEAPONS[S.weapon].mesh, {"steel": Lib.emat("icon_steel", Color(0.62, 0.66, 0.74), 0.35)}))
 		var art: = Arts.of(S.weapon)
 		if not art.is_empty():
-			_text(base + Vector2(42, -54), "[T] %s  %d" % [G.t(art.name), art.mp], 16, Color(0.86, 0.83, 0.74) if p.mp >= art.mp else Color(0.55, 0.45, 0.45))
+			_keyed(base + Vector2(42, -54), "art", "%s  %d" % [G.t(art.name), art.mp], 16, Color(0.86, 0.83, 0.74) if p.mp >= art.mp else Color(0.55, 0.45, 0.45))
 		var wl = int(S.weapons.get(S.weapon, 0))
 		if wl > 0:
 			_text(base + Vector2(94, -28), "+%d" % wl, 15, Color(0.95, 0.85, 0.5), HORIZONTAL_ALIGNMENT_RIGHT, 40)
@@ -371,9 +382,13 @@ func _draw_stats():
 		var cnt = p.flask_hp if sel == 0 else p.flask_mp
 		var tex = icon("flask", {"glass": Lib.emat("flask_hp", Color(0.85, 0.16, 0.03), 0.6)}, "flask_hp", 0.0) if sel == 0 else icon("flask", {"glass": Lib.emat("flask_mp", Color(0.05, 0.2, 0.9), 0.7)}, "flask_mp", 0.0)
 		_slot(down, 68, tex, str(cnt), cnt <= 0)
-		_text(down + Vector2(44, 2), "[R] " + G.t("Karmesin-Flasche" if sel == 0 else "Azur-Flasche"), 18)
-		_text(down + Vector2(44, 24), G.t("[G] wechseln   HP %d · MP %d") % [p.flask_hp, p.flask_mp], 15, Color(0.7, 0.68, 0.62))
-		_text(Vector2(44, s.y - 24), G.t("[X] Wurfmesser %d     [I] Inventar     [J] Aufgaben") % S.knives, 16, Color(0.75, 0.73, 0.68))
+		_keyed(down + Vector2(44, 2), "use", G.t("Karmesin-Flasche" if sel == 0 else "Azur-Flasche"), 18)
+		_keyed(down + Vector2(44, 26), "swap", G.t("wechseln   HP %d · MP %d") % [p.flask_hp, p.flask_mp], 15, Color(0.7, 0.68, 0.62))
+		var fx: float = 44.0
+		for entry in [["knife", G.t("Wurfmesser %d") % S.knives], ["inventory", G.t("Inventar")], ["quests", G.t("Aufgaben")]]:
+			if C.code_for(entry[0]) == "" or (entry[0] == "quests" and C.device == "pad" and C.code_for("quests") == "b:15" and C.glyph_type() in ["generic", "ps"]):
+				continue
+			fx += _keyed(Vector2(fx, s.y - 24), entry[0], entry[1], 16, Color(0.75, 0.73, 0.68)) + 28.0
 		_item_slot(base + Vector2(146, -6), S)
 		var by: = 156.0
 		for b in [["atk", "Blutharz"], ["def", "Eisensalbe"], ["stam", "Bitterwurzel"], ["heal", "Heilkraut"]]:
@@ -423,11 +438,14 @@ func _draw_hud():
 		DevMenu.markers(self, k)
 
 	if p.interact_obj and p.control and not p.dead and p.state in ["idle", "move"]:
-		var t = "[E]  " + G.t(p.interact_obj.prompt)
-		var tw = font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+		var t = G.t(p.interact_obj.prompt)
+		var code: = C.code_for("interact")
+		var gw: = Glyph.width(code, 28.0)
+		var tw = font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x + gw + 10.0
 		var r = Rect2(s.x / 2 - tw / 2 - 110, s.y * 0.68, tw + 220, 42)
 		UI.band(c, r)
-		_text(Vector2(s.x / 2, r.position.y + 28), t, 22, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+		Glyph.draw(c, Vector2(s.x / 2 - tw / 2, r.position.y + 21), code, 28.0)
+		_text(Vector2(s.x / 2 - tw / 2 + gw + 10.0, r.position.y + 28), t, 22, Color.WHITE)
 	# Meldungen und Banner nicht durch offene Menüs scheinen lassen
 	var quiet: bool = m.menus != null and m.menus.open
 	if msg_t > 0 and not quiet:
@@ -451,7 +469,7 @@ func _draw_hud():
 	if not quiet and (m.cam_rig == null or m.cam_rig.rest_k < 0.3):
 		_draw_hint(s)
 	if help_t > 0:
-		var lines = ["WASD Bewegen · Shift Sprinten", "Linke Maus Schlag · Q schwerer Schlag (halten = laden)", "Rechte Maus PARIEREN (halten = Blocken)", "Leertaste Ausweichrolle · im Sprint: Sprung", "Mittlere Maus / Tab Anvisieren · Mausrad wechseln", "R Flasche · G Flasche wechseln", "F Zauber · T Waffenkunst · X Wurfmesser · E Sprechen", "V Gegenstand · B wechseln · I Inventar · J Aufgaben"]
+		var lines = [C.fmt(G.t("{move} Bewegen · {sprint} Sprinten")), C.fmt(G.t("{light} Schlag · {heavy} schwerer Schlag (halten = laden)")), C.fmt(G.t("{block} PARIEREN (halten = Blocken)")), C.fmt(G.t("{evade} Ausweichrolle · im Sprint: Sprung")), C.fmt(G.t("{lock} Anvisieren")), C.fmt(G.t("{use} Flasche · {swap} Flasche wechseln")), C.fmt(G.t("{skill} Zauber · {art} Waffenkunst · {knife} Wurfmesser · {interact} Sprechen")), C.fmt(G.t("{item} Gegenstand · {item_next} wechseln · {inventory} Inventar"))]
 		var a = clamp(help_t, 0.0, 1.0)
 		c.draw_style_box(UI.panel(30, 20, true), Rect2(s.x - 540, 24, 520, 232)) if a > 0.5 else null
 		for i in lines.size():
@@ -487,8 +505,8 @@ func _item_slot(at: Vector2, S: Dictionary):
 	c.draw_circle(at, 17, col.darkened(0.3))
 	c.draw_circle(at + Vector2(-5, -5), 5, col.lightened(0.4))
 	_text(at + Vector2(22, 24), str(Items.count(id)), 18, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, 50)
-	_text(at + Vector2(34, -4), "[V] " + G.t(Items.DATA[id].name), 16, Color(0.85, 0.82, 0.74))
-	_text(at + Vector2(34, 16), "[B] wechseln", 15, Color(0.7, 0.68, 0.62))
+	_keyed(at + Vector2(34, -6), "item", G.t(Items.DATA[id].name), 16, Color(0.85, 0.82, 0.74))
+	_keyed(at + Vector2(34, 18), "item_next", G.t("wechseln"), 15, Color(0.7, 0.68, 0.62))
 
 func _posture(center: Vector2, w: float, h: float, e):
 	var f: float = clamp(1.0 - e.poise / e.max_poise, 0.0, 1.0)
@@ -587,4 +605,9 @@ func _world_markers(k: float, s: Vector2):
 		_posture(Vector2(s.x / 2, pos.y + 32), min(600.0, w * 0.75), 9.0, b)
 		if b.state == "parried":
 			_deathblow(Vector2(s.x / 2 - 150, pos.y - 46))
-			_text(Vector2(s.x / 2, pos.y - 40), "Todesstoß – Linksklick!", 20, Color(1.0, 0.8, 0.3), HORIZONTAL_ALIGNMENT_CENTER)
+			var label: = G.t("Todesstoß!")
+			var code: = C.code_for("light")
+			var lw: = font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
+			var left: float = s.x / 2 - (lw + 10.0 + Glyph.width(code, 26.0)) / 2.0
+			_text(Vector2(left, pos.y - 40), label, 20, Color(1.0, 0.8, 0.3))
+			Glyph.draw(c, Vector2(left + lw + 10.0, pos.y - 47), code, 26.0)

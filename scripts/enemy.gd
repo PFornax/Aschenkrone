@@ -68,6 +68,9 @@ func update_attack(delta: float) -> bool:
 		if left <= TELL_T:
 			told = true
 			glint()
+			# Feiner Tick zum Parierfenster, nur für den Gegner vor einem
+			if global_position.distance_to(player.global_position) < 6.0:
+				C.rumble(0.18, 0.0, 0.05)
 	elif aphase >= 1:
 		_end_red()
 	return done
@@ -725,6 +728,7 @@ func break_posture():
 	A.at("impactGlass_heavy_000", global_position, -4, 0.8)
 	Fx.burst(G.main.fx_root, global_position + Vector3(0, height * 0.6, 0), Color(1.0, 0.2, 0.05), 50, 5.0, 0.07, 0.6)
 	G.main.hud.subtitle("Haltung gebrochen!", 1.2)
+	C.rumble(0.7, 0.9, 0.3, true)
 	HitFx.screenshake(0.6, -forward())
 
 
@@ -777,6 +781,8 @@ func receive_hit(from, dmg: float, poise_dmg: float, _parryable: bool, info: = {
 	if state == "guard" and front:
 		var heavy = poise_dmg >= 38.0 or info.get("kind", "") == "heavy"
 		A.at("impactMetal_heavy_001", global_position, 2, 1.0)
+		if from == G.main.player:
+			C.rumble(0.5, 0.35, 0.12)
 		Fx.burst(G.main.fx_root, global_position + Vector3(0, 1.3, 0) + forward() * 0.6, Color(1.0, 0.8, 0.45), 18, 5.0, 0.04, 0.3)
 		if heavy:
 			poise = max_poise

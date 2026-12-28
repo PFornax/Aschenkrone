@@ -410,6 +410,7 @@ func use_bonfire(id: String):
 		A.play("bell-3", -2, 0.8)
 		A.play("campfire-1", 0)
 		hud.banner("GLUTMAL ENTFACHT", BONFIRES[id][1], 3.0, Color(1.0, 0.75, 0.3))
+		C.rumble(0.35, 0.6, 1.2, true)
 	world.light_bonfire(id)
 	G.S.bonfire = id
 	_rest()
@@ -888,6 +889,7 @@ func boss_defeated(b: Boss):
 	if world.fog_gate:
 		world.fog_gate.queue_free()
 		world.fog_gate = null
+	C.rumble_double(0.5, 0.8, 0.35, 0.2)
 	hud.banner(G.t("FEIND BESIEGT"), G.t("+%d Runen") % int(info.get("runes", 5000)), 4.5, Color(1.0, 0.82, 0.35))
 	A.music(Areas.MUSIC[G.S.area], 3.0)
 	busy = false
