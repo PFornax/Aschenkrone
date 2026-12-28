@@ -4,7 +4,7 @@ extends Node3D
 # nach und dreht beim Seitwärtslaufen leicht mit. Bei Bossen geht sie auf die weite Übersicht.
 
 # Abstand hinter der Figur in Metern. Beim Laufen kommt der Nachlauf (FOLLOW) noch dazu.
-const DIST_IDLE: = 3.1
+const DIST_IDLE: = 2.5
 const DIST_RUN: = 3.55
 const DIST_SPRINT: = 4.3
 const DIST_COMBAT: = 4.0      # im Kampf und beim Anvisieren nie näher
@@ -338,7 +338,7 @@ func _wanted() -> Array:
 func _follow(delta: float):
 	var want: = _wanted()
 	# zurück zur Figur langsamer als von ihr weg, sonst pumpt das Bild bei kurzen Schritten
-	var s: = _spring(goal, goal_v, want[0], 0.55 if want[0] > goal else 0.95, delta)
+	var s: = _spring(goal, goal_v, want[0], 0.55 if want[0] > goal else 0.75, delta)
 	goal = s[0]
 	goal_v = s[1]
 	s = _spring(over, over_v, want[1], 0.6, delta)
