@@ -5,6 +5,7 @@ const F = preload("res://scripts/editor/ed_fields.gd")
 const C = preload("res://scripts/editor/ed_catalog.gd")
 const T = preload("res://scripts/editor/ed_theme.gd")
 const Doc = preload("res://scripts/editor/ed_doc.gd")
+const LevelEdits = preload("res://scripts/world/level_edits.gd")
 
 var ed			# Level-Editor
 var box: VBoxContainer
@@ -447,10 +448,36 @@ func _material(rec: Dictionary, ids: Array) -> void:
 	var s := F.section(box, "Material", open_sections)
 	var m: Dictionary = rec.mat
 	var targets: Array = ids.filter(func(i): return ed.doc.recs[i].kind != "ent" and ed.doc.recs[i].type == "object")
+	var preview := TextureRect.new()
+	preview.custom_minimum_size = Vector2(120, 120)
+	preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	s.add_child(preview)
+	var rid: String = rec.id
+	var draw_preview := func():
+		var cur: Dictionary = (ed.doc.recs[rid].mat as Dictionary).duplicate(true)
+		var key := "spec:%s:%s" % [rid if String(cur.get("base", "")) == "" else "", JSON.stringify(cur)]
+		ed.thumbs.request(key, func():
+			var n := LevelEdits.make_shape("sphere")
+			if String(cur.get("base", "")) == "":
+				var source: Dictionary = ed.material_sources(rid)
+				if source.has("albedo"):
+					var sm := StandardMaterial3D.new()
+					sm.albedo_texture = source.albedo
+					sm.albedo_color = source.get("tint", Color.WHITE)
+					sm.uv1_scale = Vector3(2, 2, 2)
+					n.material_override = sm
+			if not cur.is_empty():
+				MatLib.apply(n, cur)
+			return n, func(tex):
+				if is_instance_valid(preview):
+					preview.texture = tex)
+	draw_preview.call()
 	var put := func(key: String, value, rb := false):
 		ed.change("Material", targets, func():
 			for i in targets:
 				ed.doc.recs[i].mat[key] = value, true)
+		draw_preview.call()
 		if rb:
 			rebuild.call_deferred()
 	var h := HBoxContainer.new()
@@ -460,6 +487,7 @@ func _material(rec: Dictionary, ids: Array) -> void:
 	h.add_child(pick)
 	h.add_child(F.button("Importieren …", ed.dialogs.import_material))
 	F.row(s, "Material", h)
+	s.add_child(F.button("Im Material-Editor öffnen", ed.dialogs.material_editor.bind(String(m.get("base", "")))))
 	var src: Dictionary = ed.material_sources(rec.id)
 	F.row(s, "Farbton", F.color(Color.from_string(String(m.get("tint", "")), src.get("tint", Color.WHITE)), func(c): put.call("tint", c.to_html(false))))
 	var sc: Array = m.get("uv_scale", [1.0, 1.0])

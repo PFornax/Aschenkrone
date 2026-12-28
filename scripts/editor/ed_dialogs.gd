@@ -311,87 +311,17 @@ func add_menu(at: Vector2, drop := Vector2.INF) -> void:
 	search.grab_focus()
 
 
-# ================================================================ Asset-Browser
+# ================================================================ Content-Browser
 
 func asset_browser() -> void:
-	refresh_assets()
-	var v := _window("Asset-Browser", Vector2i(900, 620))
-	var bar := HBoxContainer.new()
-	v.add_child(bar)
-	var search := LineEdit.new()
-	search.placeholder_text = "Suchen …"
-	search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bar.add_child(search)
-	var cats: Array = []
-	for a in assets:
-		if not cats.has(a.category):
-			cats.append(a.category)
-	cats.sort()
-	var cat := [""]
-	var h := HBoxContainer.new()
-	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var list := ItemList.new()
-	list.icon_mode = ItemList.ICON_MODE_TOP
-	list.fixed_icon_size = Vector2i(96, 96)
-	list.fixed_column_width = 112
-	list.max_columns = 0
-	list.same_column_width = true
-	list.max_text_lines = 2
-	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	h.add_child(list)
-	var side := VBoxContainer.new()
-	side.custom_minimum_size.x = 240
-	var preview := TextureRect.new()
-	preview.custom_minimum_size = Vector2(240, 240)
-	preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	side.add_child(preview)
-	var info := F.hint(side, "Doppelklick setzt das Asset in die Mitte der Ansicht.")
-	info.custom_minimum_size.x = 240
-	var shown: Array = []
-	var fill := func():
-		if not is_instance_valid(list):
-			return
-		list.clear()
-		shown.clear()
-		var q := search.text.to_lower()
-		for a in assets:
-			if cat[0] != "" and a.category != cat[0]:
-				continue
-			if q != "" and not (String(a.name) + " " + String(a.key)).to_lower().contains(q):
-				continue
-			var i := list.add_item(a.name)
-			list.set_item_tooltip(i, a.key)
-			shown.append(a)
-			if i < 240:
-				thumb_for_asset(a, func(tex):
-					if is_instance_valid(list) and i < shown.size() and shown[i] == a:
-						list.set_item_icon(i, tex))
-	var opt := F.option([["", "Alle Kategorien"]] + cats.map(func(c): return [c, c]), "", func(x):
-		cat[0] = x
-		fill.call())
-	opt.custom_minimum_size.x = 200
-	bar.add_child(opt)
-	bar.add_child(F.button("Importieren …", import_asset))
-	v.add_child(h)
-	h.add_child(side)
-	var place := func():
-		var sel := list.get_selected_items()
-		if not sel.is_empty():
-			var a: Dictionary = shown[sel[0]]
-			close()
-			ed.add_entry({"asset": a, "name": a.name})
-	list.item_selected.connect(func(i):
-		var a: Dictionary = shown[i]
-		info.text = "%s\n%s" % [a.name, a.key]
-		thumb_for_asset(a, func(tex):
-			if is_instance_valid(preview):
-				preview.texture = tex))
-	list.item_activated.connect(func(_i): place.call())
-	side.add_child(F.button("In die Szene setzen", place))
-	search.text_changed.connect(func(_t): fill.call())
-	fill.call()
-	search.grab_focus()
+	ed.show_browser(true)
+
+
+func thumb_for_material(id: String, done: Callable) -> void:
+	ed.thumbs.request("mat:" + id, func():
+		var n := LevelEdits.make_shape("sphere")
+		MatLib.apply(n, {"base": id})
+		return n, done)
 
 
 # ================================================================ Material-Auswahl
@@ -439,6 +369,134 @@ func material_picker(done: Callable) -> void:
 			done.call(id))
 	search.text_changed.connect(func(_t): fill.call())
 	fill.call()
+
+
+# ================================================================ Material-Editor
+
+const MAT_PREVIEW = "__vorschau"
+
+# id "" = neues Material; sonst wird von diesem ausgegangen
+func material_editor(id: String) -> void:
+	var custom := id.begins_with("custom:")
+	var all: Dictionary = LevelContent.game_data().get("materials", {})
+	var d: Dictionary = all.get(id.substr(7), {}).duplicate(true) if custom else {"base": id if id != "" else "stone"}
+	var v := _window("Material-Editor", Vector2i(760, 620))
+	var h := HBoxContainer.new()
+	v.add_child(h)
+	var form := VBoxContainer.new()
+	form.custom_minimum_size.x = 380
+	form.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(form)
+	var right := VBoxContainer.new()
+	h.add_child(right)
+	# Vorschau mit eigener kleiner Bühne: Kugel und Würfel
+	var box := SubViewportContainer.new()
+	box.custom_minimum_size = Vector2(320, 320)
+	box.stretch = true
+	right.add_child(box)
+	var view := SubViewport.new()
+	view.own_world_3d = true
+	view.msaa_3d = Viewport.MSAA_4X
+	box.add_child(view)
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color("1d1f25")
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.7, 0.72, 0.8)
+	env.ambient_light_energy = 0.6
+	env.glow_enabled = true
+	var we := WorldEnvironment.new()
+	we.environment = env
+	view.add_child(we)
+	var sun := DirectionalLight3D.new()
+	sun.rotation = Vector3(-0.8, 0.7, 0)
+	sun.light_energy = 1.5
+	view.add_child(sun)
+	var cam := Camera3D.new()
+	cam.fov = 35.0
+	cam.position = Vector3(0, 0.9, 4.2)
+	cam.rotation.x = -0.2
+	view.add_child(cam)
+	var shapes: Array = []
+	for spec in [["sphere", Vector3(-0.6, 0, 0)], ["box", Vector3(0.75, 0, 0)]]:
+		var m := LevelEdits.make_shape(spec[0])
+		m.position = spec[1]
+		view.add_child(m)
+		shapes.append(m)
+	shapes[1].rotation.y = 0.7
+	var show := func():
+		var g := LevelContent.game_data()
+		var mats: Dictionary = g.get("materials", {})
+		mats[MAT_PREVIEW] = d
+		g["materials"] = mats
+		MatLib.clear_cache()
+		for m in shapes:
+			MatLib.apply(m, {"base": "custom:" + MAT_PREVIEW})
+		mats.erase(MAT_PREVIEW)
+		MatLib.clear_cache()
+	F.hint(right, "Mit der Maus über die Vorschau ziehen dreht die Formen.")
+	box.gui_input.connect(func(e):
+		if e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			for m in shapes:
+				m.rotate_y(e.relative.x * 0.01)
+				m.rotate_x(e.relative.y * 0.01))
+	var name_edit := LineEdit.new()
+	name_edit.text = id.substr(7) if custom else ""
+	name_edit.placeholder_text = "Name des Materials"
+	F.row(form, "Name", name_edit, 130)
+	var bases: Array = [["", "keine (nur Farbe / eigene Texturen)"]]
+	for b in MatLib.WORLD_MATS + MatLib.NAMED_MATS:
+		bases.append([b, b])
+	var src := func() -> Dictionary:
+		return MatLib.sources(String(d.get("base", "")), null)
+	F.row(form, "Grundlage", F.option(bases, d.get("base", ""), func(x):
+		d["base"] = x
+		show.call()), 130)
+	F.row(form, "Farbton", F.color(Color.from_string(String(d.get("tint", "")), src.call().get("tint", Color.WHITE)), func(c):
+		d["tint"] = c.to_html(false)
+		show.call()), 130)
+	var num := func(label: String, key: String, fallback: float, lo: float, hi: float, step: float):
+		F.row(form, label, F.spin(float(d.get(key, fallback)), lo, hi, step, func(x):
+			d[key] = x
+			show.call()), 130)
+	var s0: Dictionary = src.call()
+	num.call("Rauheit", "roughness", float(s0.get("roughness", 0.9)), 0, 1, 0.01)
+	num.call("Metall", "metallic", float(s0.get("metallic", 0.0)), 0, 1, 0.01)
+	num.call("Normal-Stärke", "normal_strength", float(s0.get("normal_strength", 1.0)), 0, 4, 0.05)
+	num.call("Kacheln je Meter", "scale", float(s0.get("scale", Vector2.ONE).x) if not custom else 0.5, 0.02, 20, 0.02)
+	F.row(form, "Leuchtfarbe", F.color(Color.from_string(String(d.get("emission", "")), Color.BLACK), func(c):
+		d["emission"] = c.to_html(false)
+		show.call()), 130)
+	num.call("Leuchtstärke", "emission_energy", 0.0, 0, 30, 0.1)
+	for k in MAP_NAMES:
+		var b := F.button(String(d.get(k, "")).get_file() if d.has(k) else "wählen …", func(): pass)
+		b.pressed.connect(func():
+			_file_dialog(MAP_NAMES[k], PackedStringArray(["*.png, *.jpg, *.jpeg, *.webp ; Bilder"]), false, func(p):
+				var n := _safe(name_edit.text if name_edit.text != "" else "material")
+				var dest := "res://assets/custom/materials/%s/%s.%s" % [n, k, String(p).get_extension().to_lower()]
+				if _copy(p, dest):
+					d[k] = dest
+					if is_instance_valid(b):
+						b.text = dest.get_file()
+					show.call()))
+		F.row(form, MAP_NAMES[k], b, 130)
+	v.add_child(F.button("Speichern", func():
+		var n := _safe(name_edit.text) if name_edit.text != "" else ""
+		if n == "":
+			ed.status("Bitte einen Namen für das Material eingeben.")
+			return
+		var g := LevelContent.game_data().duplicate(true)
+		if not g.has("materials"):
+			g["materials"] = {}
+		g.materials[n] = d
+		LevelContent.save_game_data(g)
+		ed.doc.game["materials"] = g.materials
+		MatLib.clear_cache()
+		ed.thumbs.cache.erase("mat:custom:" + n)
+		ed.remat()
+		close()
+		ed.status("Material „%s“ gespeichert." % n)))
+	show.call()
 
 
 # ================================================================ Import

@@ -33,15 +33,25 @@ static func base_material(id: String) -> Material:
 static func sources(id: String, fallback: Material) -> Dictionary:
 	if id.begins_with("custom:"):
 		var d: Dictionary = LevelContent.game_data().get("materials", {}).get(id.substr(7), {})
-		var o := {"triplanar": true, "scale": Vector2(float(d.get("scale", 0.5)), float(d.get("scale", 0.5)))}
+		# Aufbauend auf einem Spielmaterial oder ganz aus eigenen Texturen
+		var base_id := String(d.get("base", ""))
+		var o := {"triplanar": true, "scale": Vector2.ONE} if base_id == "" or base_id.begins_with("custom:") else _from_material(base_material(base_id))
+		if d.has("scale") or base_id == "":
+			o["scale"] = Vector2(float(d.get("scale", 0.5)), float(d.get("scale", 0.5)))
 		for k in ["albedo", "normal", "rough", "metal", "ao", "height"]:
 			var t = LevelContent.load_texture(String(d.get(k, "")))
 			if t != null:
 				o[k] = t
 		if o.has("metal"):
 			o["metallic"] = 1.0
-		if o.has("height"):
+		if d.has("height"):
 			o["height_scale"] = 0.04
+		for k in ["roughness", "metallic", "normal_strength", "emission_energy"]:
+			if d.has(k):
+				o[k] = float(d[k])
+		for k in ["tint", "emission"]:
+			if d.has(k):
+				o[k] = Color.from_string(String(d[k]), Color.WHITE)
 		return o
 	var m: Material = base_material(id) if id != "" else fallback
 	return _from_material(m)

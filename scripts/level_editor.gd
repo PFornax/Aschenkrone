@@ -15,6 +15,7 @@ const ViewModes = preload("res://scripts/editor/ed_view.gd")
 const Gizmo = preload("res://scripts/editor/ed_gizmo.gd")
 const Inspector = preload("res://scripts/editor/ed_inspector.gd")
 const Dialogs = preload("res://scripts/editor/ed_dialogs.gd")
+const Browser = preload("res://scripts/editor/ed_browser.gd")
 
 const VOLUMES = ["teleport", "event", "wall", "passage", "hint"]
 const ACTORS = ["enemy", "boss", "npc"]
@@ -93,6 +94,7 @@ var lines_dirty := true
 var outliner_dirty := false
 var name_cache: Dictionary = {}
 var pending: Dictionary = {}
+var browser: PanelContainer
 var env_dirty := false
 var grid_center := Vector3.INF
 var autosave_t := 0.0
@@ -278,10 +280,13 @@ func _build_ui():
 	bar.add_child(F.button("▶ Testen", test_here, "An dieser Stelle spielen, ohne zu speichern (F5 führt zurück)"))
 
 	# ---- Mitte: Werkzeuge | 3D-Ansicht | Outliner und Inspektor
+	var over_browser := VSplitContainer.new()
+	over_browser.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root_ui.add_child(over_browser)
 	var mid := HBoxContainer.new()
 	mid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	mid.add_theme_constant_override("separation", 0)
-	root_ui.add_child(mid)
+	over_browser.add_child(mid)
 	var tools := PanelContainer.new()
 	mid.add_child(tools)
 	var tv := VBoxContainer.new()
@@ -294,7 +299,7 @@ func _build_ui():
 		tool_buttons[t[0]] = b
 	tv.add_child(HSeparator.new())
 	tv.add_child(F.button("+ Neu", func(): open_add_menu(), "Hinzufügen (Shift+A)"))
-	tv.add_child(F.button("Assets", func(): dialogs.asset_browser(), "Asset-Browser mit Vorschau"))
+	tv.add_child(F.button("Assets", func(): show_browser(not browser.visible), "Content-Browser: Assets und Materialien"))
 
 	var split := HSplitContainer.new()
 	split.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -349,6 +354,11 @@ func _build_ui():
 	inspector = Inspector.new()
 	ip.add_child(inspector)
 	inspector.setup(self)
+
+	browser = Browser.new()
+	browser.visible = false
+	over_browser.add_child(browser)
+	sub_box.set_drag_forwarding(Callable(), _can_drop, _drop)
 
 	var bottom := PanelContainer.new()
 	root_ui.add_child(bottom)
@@ -431,7 +441,7 @@ func refresh_menus() -> void:
 	for e in C.GAMEPLAY:
 		adds.append([e[1], add_entry.bind({"type": e[0], "sub": "", "name": e[1]})])
 	adds.append(null)
-	adds.append(["Asset mit Vorschau …", func(): dialogs.asset_browser(), "assets"])
+	adds.append(["Content-Browser", func(): show_browser(true), "assets"])
 	_menu("Hinzufügen", adds)
 	_menu("Objekt", [
 		["Verschieben", start_transform.bind("move"), "move"], ["Drehen", start_transform.bind("rotate"), "rotate"], ["Skalieren", start_transform.bind("scale"), "scale"], null,
@@ -608,6 +618,17 @@ func _apply_env() -> void:
 		for k in world.weather_kinds:
 			world.make_weather(k, true)
 	view.apply(int(prefs.v("view_mode")))
+
+
+func remat() -> void:
+	view.restore()
+	for id in doc.recs:
+		if not doc.recs[id].mat.is_empty():
+			visuals.sync(doc, id)
+	view.apply(view.mode)
+	if browser.visible:
+		browser.refresh()
+	inspector.rebuild.call_deferred()
 
 
 func queue_env() -> void:
@@ -1229,6 +1250,39 @@ func _outliner_pick() -> void:
 
 
 # ================================================================ Hinzufügen
+
+# ---- Content-Browser und Ziehen in die Ansicht
+
+func show_browser(on: bool) -> void:
+	if browser.ed == null:
+		browser.setup(self)
+	browser.visible = on
+	if on:
+		browser.refresh()
+
+
+func _can_drop(_at: Vector2, data) -> bool:
+	return world != null and data is Dictionary and (data.has("asset") or data.has("mat"))
+
+
+func _drop(at: Vector2, data) -> void:
+	if data.has("asset"):
+		add_entry({"asset": data.asset, "name": data.asset.name}, at)
+		return
+	for hit in hits_at(at):
+		var id: String = hit[1]
+		var rec: Dictionary = doc.recs[id]
+		if rec.kind == "ent" or rec.type != "object":
+			continue
+		var targets: Array = selection.filter(func(i): return doc.recs[i].kind != "ent" and doc.recs[i].type == "object") if id in selection else [id]
+		change("Material", targets, func():
+			for i in targets:
+				doc.recs[i].mat = {"base": data.mat})
+		select(targets, id)
+		status("Material „%s“ auf %s gelegt." % [String(data.mat).trim_prefix("custom:"), display_name(id)])
+		return
+	status("Unter der Maus ist kein Objekt, das ein Material bekommen kann.")
+
 
 func open_add_menu(at_mouse := false) -> void:
 	if world == null:
@@ -2360,7 +2414,7 @@ func run_action(action: String) -> void:
 		"view_top": look_from("top")
 		"view_front": look_from("front")
 		"view_side": look_from("side")
-		"assets": dialogs.asset_browser()
+		"assets": show_browser(not browser.visible)
 		"import": dialogs.import_asset()
 		"test": test_here()
 		"fullscreen": toggle_fullscreen()
