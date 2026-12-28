@@ -233,6 +233,7 @@ func confirm_class(id: String):
 	preview.outfit(Rig.ARMOR_SETS[S.armor])
 	preview.set_weapon(G.WEAPONS[S.weapon].mesh)
 	preview.set_shield(G.SHIELDS[S.shield].mesh)
+	preview.haltung(G.WEAPONS[S.weapon].mesh, G.SHIELDS[S.shield].mesh)
 	preview.position = Vector3(1.6, 0, 3.4)
 	preview.rotation.y = -0.15
 	preview.play("Sword_Idle", 0.0)

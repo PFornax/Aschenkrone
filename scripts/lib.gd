@@ -423,7 +423,7 @@ static func animations() -> AnimationLibrary:
 			if anim_lib.has_animation(n):
 				continue
 			var a: Animation = ap.get_animation(n)
-			if n == "Sword_Idle" or (n.begins_with("Held_") and not n in HELD_EINMAL):
+			if n == "Sword_Idle" or (n.begins_with("Held_") and not HELD_EINMAL.any(func(e): return n.begins_with(e))):
 				a.loop_mode = Animation.LOOP_LINEAR
 			anim_lib.add_animation(n, a)
 		s.free()

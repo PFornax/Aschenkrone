@@ -17,10 +17,10 @@ var sprinting: = false
 var iframes: = 0.0
 # Eigene Clips (assets/anim/held.glb): Tempo in m/s, bei dem die Füße genau mit dem Boden laufen
 const RICHTUNGEN: = ["vor", "vor_l", "l", "rueck_l", "rueck", "rueck_r", "r", "vor_r"]
-const TEMPO_LAUF: = 4.4
+const TEMPO_LAUF: = 3.8
 const TEMPO_BLOCK: = 2.2
 const TEMPO_GEHEN: = 1.65
-const SPRINT: = 1.46
+const SPRINT: = 1.66
 const BLOCK_SPEED: = 2.2
 var gang_i: = 0
 var schritt_i: = -1
@@ -90,6 +90,7 @@ func refresh_equipment():
 	rig.outfit(Rig.ARMOR_SETS[S.armor])
 	rig.set_weapon(G.WEAPONS[S.weapon].mesh)
 	rig.set_shield(G.SHIELDS[S.shield].mesh)
+	rig.haltung(G.WEAPONS[S.weapon].mesh, G.SHIELDS[S.shield].mesh)
 	max_hp = G.max_hp()
 	max_mp = G.max_mp()
 	max_stamina = G.max_stam()
@@ -395,7 +396,7 @@ func _locomotion(delta):
 		return
 	var dir = input_dir()
 	var wc = G.weight_class()
-	var base = [5.0, 4.4, 3.5][wc]
+	var base = [4.4, 3.85, 3.1][wc]
 	sprinting = control and Input.is_action_pressed("sprint") and dir != Vector3.ZERO and (stamina > 1.0 or not in_combat())
 	if sprinting:
 		base *= SPRINT

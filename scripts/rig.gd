@@ -132,8 +132,29 @@ func show_flask(v: bool):
 const HELD: = {"Sword_Idle": "Held_Idle", "Walk": "Held_Gehen"}
 var alias: = {}
 
+# Dieselben Clips gibt es ohne Schild, mit Zauberstab und für beides zusammen
+const STAEBE: = ["w_staff", "w_bellstaff", "w_starstaff", "w_lanternstaff", "w_antlerstaff", "w_sunstaff", "w_riftstaff",
+	"w_stormscepter", "w_stormspear", "w_sunlance"]
+var stil: = ""
+
+func haltung(waffe: String, schild: String):
+	var neu: = ("_stab" if waffe in STAEBE else "") + ("frei" if schild == "" else "")
+	if neu == "frei":
+		neu = "_frei"
+	if neu == stil:
+		return
+	stil = neu
+	if cur != "" and not locked and ap.is_playing() and ap.current_animation != clip(cur) and ap.get_animation(clip(cur)).loop_mode != Animation.LOOP_NONE:
+		ap.play(clip(cur), 0.25)
+
 func clip(n: String) -> String:
-	return alias.get(n, n)
+	n = alias.get(n, n)
+	if stil == "":
+		return n
+	for k in [n + stil, "Held_" + n + stil]:
+		if ap.has_animation(k):
+			return k
+	return n
 
 # Einmalige Bewegung des Oberkörpers über dem laufenden Clip (Parade, Abwehr, Schlag auf den Schild).
 # Die Beine machen nur mit, solange die Figur steht, sonst laufen sie einfach weiter.
@@ -152,6 +173,7 @@ var oben_spur: = {}             # Knochen -> Spur im Clip
 var becken_spur: = -1
 
 func overlay(n: String, ein: = 0.04):
+	n = clip(n)
 	if locked or not ap.has_animation(n):
 		return
 	oben = n

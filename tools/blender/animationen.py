@@ -1,4 +1,5 @@
 """Eigene Animationen der Spielfigur: Stand, Gehen, Laufen, Blocken in acht Richtungen, Parade, Sprung.
+Jeder Clip entsteht viermal: mit Schild, ohne (_frei), mit Zauberstab (_stab), Stab ohne Schild (_stabfrei).
 
 Alles wird hier berechnet (Beine und Arme per IK, Füße ohne Rutschen) und nach
 assets/anim/held.glb geschrieben. Der Clipname steht im Spiel in scripts/rig.gd.
@@ -83,6 +84,20 @@ for a in J["animations"]:
                 GRIFF[c["target"]["node"]] = quat(werte(a["samplers"][c["sampler"]]["output"])[0])
 
 
+# Linke Faust: die rechte gespiegelt
+def spiegel(q):
+    return Quaternion((q.w, q.x, -q.y, -q.z))
+
+
+FAUST_L = {}
+for n, i in NAME.items():
+    if n.endswith("_l") and n[:-1] + "r" in NAME and NAME[n[:-1] + "r"] in GRIFF and any(w in n for w in ("thumb", "index", "middle", "ring", "pinky")):
+        ir = NAME[n[:-1] + "r"]
+        er, el = RUHE_R[ELTERN[ir]], RUHE_R[ELTERN[i]]
+        d = er @ GRIFF[ir] @ LOK_R[ir].inverted() @ er.inverted()
+        FAUST_L[i] = el.inverted() @ spiegel(d) @ el @ LOK_R[i]
+
+
 # ---------------------------------------------------------------- Rechnen
 
 def dreh(p, y=0.0, r=0.0):
@@ -127,6 +142,10 @@ FERSE = V((0, -FUSS_H, -0.055))
 KLINGE_LOK = V((0.0, math.sin(0.21), math.cos(0.21)))
 
 
+FAUST_ORT = RUHE_R[NAME["hand_r"]] @ V((-0.025, 0.085, 0.0))        # Mitte der Faust, vom Handgelenk aus (Ruhelage)
+FAUST_ACHSE = RUHE_R[NAME["hand_r"]] @ KLINGE_LOK
+
+
 def fusspunkt(f, s):
     """f = (x, z, Drehung, Höhe, Neigung). Neigung > 0: Ferse hoch, dreht über den Ballen; < 0: über die Ferse."""
     x, z, yaw, h, neig = f
@@ -137,8 +156,31 @@ def fusspunkt(f, s):
     return V((x, FUSS_H + h, z)) + q0 @ piv - q @ piv, q
 
 
+def arm_rechts(p, cq, brust, schulter):
+    """Rechter Arm mit Waffe: Drehungen von Ober-, Unterarm und Hand, dazu Handgelenk und Klingenrichtung."""
+    ziel = brust + cq @ (V(p["rhand"]) - BRUST0)
+    pol = cq @ V(p["rell"])
+    k, ende, _ = gelenk(schulter, ziel, LOK_T[NAME["lowerarm_r"]].length, LOK_T[NAME["hand_r"]].length, pol)
+    ober = richten(-X, -Z, k - schulter, pol) @ RUHE_R[NAME["upperarm_r"]]
+    unter = (ende - k).normalized()
+    kl = (cq @ V(p["klinge"])).normalized()
+    hand = rahmen(kl, unter) @ rahmen(KLINGE_LOK, Y).inverted()
+    r_hand = hand @ (RUHE_R[NAME["hand_r"]].inverted() @ Y)          # Handrücken
+    return ober, unterarm(-X, unter, r_hand, pol) @ RUHE_R[NAME["lowerarm_r"]], hand, ende, kl
+
+
+def unterarm(arm0, unter, ruecken, pol):
+    ruecken = (ruecken - unter * ruecken.dot(unter)).normalized()
+    frei = unter.cross(pol).normalized()                              # Unterarm ohne Drehung
+    if frei.dot(ruecken) < 0:
+        frei.negate()
+    return richten(arm0, Y, unter, ruecken * 0.7 + frei * 0.3)
+
+
 def loesen(p, warn=None):
     """Haltung (dict) -> lokale Drehungen aller Knochen und Ort des Beckens (glTF-Raum)."""
+    if "quelle" in p:
+        return mit_stab(p)
     R, T = {}, {}
     bq, cq, hq = dreh(*p["bec"]), dreh(*p["brust"]), dreh(*p["kopf"])
     welt = {"spine_01": bq.slerp(cq, 0.3), "spine_02": bq.slerp(cq, 0.68), "spine_03": cq,
@@ -180,38 +222,99 @@ def loesen(p, warn=None):
             zeh = f[4] - max(0.0, min(f[4], 55.0)) * max(0.0, 1.0 - f[3] / 0.10)
             fertig["ball_" + s] = dreh(zeh, f[2]) @ RUHE_R[NAME["ball_" + s]]
         elif n.startswith("upperarm_"):
-            s = n[-1]
-            h = "r" if s == "r" else "l"
             brust = T[NAME["spine_03"]]
-            ziel = brust + cq @ (V(p[h + "hand"]) - BRUST0)
-            pol = cq @ V(p[h + "ell"])
-            l1, l2 = LOK_T[NAME["lowerarm_" + s]].length, LOK_T[NAME["hand_" + s]].length
+            if n[-1] == "r":
+                R[i], fertig["lowerarm_r"], fertig["hand_r"], _, _ = arm_rechts(p, cq, brust, T[i])
+                continue
+            ziel = brust + cq @ (V(p["lhand"]) - BRUST0)
+            pol = cq @ V(p["lell"])
+            l1, l2 = LOK_T[NAME["lowerarm_l"]].length, LOK_T[NAME["hand_l"]].length
+            weite, fest = p["lgriff"]
+            if fest > 0.001:                                              # linke Hand fasst mit an die Waffe
+                c = NAME["clavicle_r"]
+                t_c = brust + R[NAME["spine_03"]] @ LOK_T[c]
+                _, _, h_r, gel, kl = arm_rechts(p, cq, brust, t_c + welt["clavicle_r"] @ RUHE_R[c] @ LOK_T[NAME["upperarm_r"]])
+                punkt = gel + h_r @ RUHE_R[NAME["hand_r"]].inverted() @ FAUST_ORT + kl * weite
+                achse, ort = V((-FAUST_ACHSE.x, FAUST_ACHSE.y, FAUST_ACHSE.z)), V((-FAUST_ORT.x, FAUST_ORT.y, FAUST_ORT.z))
+                unter = (punkt - T[i]).normalized()
+                for _ in range(6):
+                    hq2 = rahmen(kl, unter) @ rahmen(achse, X).inverted()
+                    k, ende, ueber = gelenk(T[i], punkt - hq2 @ ort, l1, l2, pol)
+                    unter = (ende - k).normalized()
+                if warn is not None and ueber > 0.01 and fest > 0.99:
+                    warn.append(("Hand", round(ueber, 3)))
+                ziel = ziel.lerp(punkt - hq2 @ ort, fest)
             k, ende, _ = gelenk(T[i], ziel, l1, l2, pol)
-            arm0 = X if s == "l" else -X
-            R[i] = richten(arm0, -Z, k - T[i], pol) @ RUHE_R[i]
+            R[i] = richten(X, -Z, k - T[i], pol) @ RUHE_R[i]
             unter = (ende - k).normalized()
-            i_u, i_h = NAME["lowerarm_" + s], NAME["hand_" + s]
-            if s == "l":
-                ruecken = cq @ V(p["schild"])
-                q = richten(arm0, Y, unter, ruecken)
-                fertig["lowerarm_l"] = q @ RUHE_R[i_u]
-                fertig["hand_l"] = q @ dreh(0, 0, p["lgelenk"][0]) @ RUHE_R[i_h]
-            else:
-                kl = (cq @ V(p["klinge"])).normalized()
-                hand = rahmen(kl, unter) @ rahmen(KLINGE_LOK, Y).inverted()
-                fertig["hand_r"] = hand
-                r_hand = hand @ (RUHE_R[i_h].inverted() @ Y)          # Handrücken
-                r_hand = (r_hand - unter * r_hand.dot(unter)).normalized()
-                frei = unter.cross(pol).normalized()                  # Unterarm ohne Drehung
-                if frei.dot(r_hand) < 0:
-                    frei.negate()
-                fertig["lowerarm_r"] = richten(arm0, Y, unter, r_hand * 0.7 + frei * 0.3) @ RUHE_R[i_u]
+            i_u, i_h = NAME["lowerarm_l"], NAME["hand_l"]
+            q = richten(X, Y, unter, cq @ V(p["schild"]))
+            u_q, h_q = q @ RUHE_R[i_u], q @ dreh(0, 0, p["lgelenk"][0]) @ RUHE_R[i_h]
+            if fest > 0.001:
+                u_q = u_q.slerp(unterarm(X, unter, hq2 @ Y, pol) @ RUHE_R[i_u], fest)
+                h_q = h_q.slerp(hq2 @ RUHE_R[i_h], fest)
+            fertig["lowerarm_l"], fertig["hand_l"] = u_q, h_q
+        elif i in FAUST_L:
+            R[i] = R[e] @ LOK_R[i].slerp(FAUST_L[i], p["lfinger"][0])
         else:
             R[i] = R[e] @ GRIFF.get(i, LOK_R[i])
+    return oertlich(R, T)
+
+
+def oertlich(R, T):
     lokal = {i: (R[ELTERN[i]].inverted() @ R[i]) for i in KNOCHEN if i in ELTERN}
     e = ELTERN[NAME["pelvis"]]
     becken = R[e].inverted() @ (T[NAME["pelvis"]] - T[e])
     return lokal, becken, R, T
+
+
+# Rennen bleibt der Clip aus UAL1; für Stäbe wird nur der rechte Arm neu gesetzt
+QUELLEN = {}
+
+
+def quelle(name):
+    if name not in QUELLEN:
+        a = next(a for a in J["animations"] if a["name"] == name)
+        sp = {}
+        for c in a["channels"]:
+            sm = a["samplers"][c["sampler"]]
+            sp[c["target"]["node"], c["target"]["path"]] = ([t[0] for t in werte(sm["input"])], werte(sm["output"]))
+        QUELLEN[name] = sp, max(z[-1] for z, _ in sp.values())
+    return QUELLEN[name]
+
+
+def mit_stab(p):
+    name, t = p["quelle"]
+    sp, _ = quelle(name)
+
+    def wert(i, art, sonst):
+        if (i, art) not in sp:
+            return sonst
+        zt, w = sp[i, art]
+        j = max(0, min(len(zt) - 2, next((k for k, z in enumerate(zt) if z > t), len(zt)) - 1)) if len(zt) > 1 else 0
+        if len(zt) == 1:
+            return quat(w[0]) if art == "rotation" else V(w[0])
+        u = max(0.0, min(1.0, (t - zt[j]) / (zt[j + 1] - zt[j])))
+        if art == "rotation":
+            a, b = quat(w[j]), quat(w[j + 1])
+            if a.dot(b) < 0:
+                b = -b
+            return a.slerp(b, u)
+        return V(w[j]).lerp(V(w[j + 1]), u)
+    R, T, fertig = {}, {}, {}
+    for i in FOLGE:
+        n, e = KN[i]["name"], ELTERN.get(i)
+        lt, lr = wert(i, "translation", LOK_T[i]) if n == "pelvis" else LOK_T[i], wert(i, "rotation", LOK_R[i])
+        if e is None:
+            R[i], T[i] = LOK_R[i], LOK_T[i]
+            continue
+        T[i] = T[e] + R[e] @ lt
+        R[i] = fertig[n] if n in fertig else R[e] @ (GRIFF.get(i, lr) if n.endswith("_r") and e in GRIFF and "hand" not in n else lr)
+        if n == "upperarm_r":
+            b = NAME["spine_03"]
+            cq = R[b] @ RUHE_R[b].inverted()
+            R[i], fertig["lowerarm_r"], fertig["hand_r"], _, _ = arm_rechts(p, cq, T[b], T[i])
+    return oertlich(R, T)
 
 
 # ---------------------------------------------------------------- Haltungen
@@ -237,6 +340,7 @@ STAND = {
     "schulter": (-3, 3, -5, 0),
     "rhand": (-0.35, 0.86, 0.07), "rell": (-0.55, -0.1, -0.85), "klinge": (-0.12, -0.44, 0.88),
     "lhand": (0.26, 1.04, 0.28), "lell": (0.4, -0.6, -0.7), "schild": (0.93, 0.12, 0.30), "lgelenk": (0,),
+    "lgriff": (0.0, 0.0), "lfinger": (1.0,),          # Abstand der linken Hand auf dem Griff und wie fest sie dort sitzt
 }
 
 # Deckung: tiefer Stand, Schild vor der linken Brust, Klinge aufrecht davor rechts
@@ -252,23 +356,24 @@ def atem(t, dauer, n=1):
     return math.sin(2 * math.pi * n * t / dauer)
 
 
-def stand(t, d):
+def stand(t, d, grund=STAND):
     a, g = atem(t, d, 2), atem(t - 0.9, d, 1)          # Atem und langsames Verlagern
     b = atem(t - 0.35, d, 2)
-    p = dict(STAND)
+    p = dict(grund)
     p["pos"] = plus(p["pos"], (0.005 * g, 0.0022 * a, 0))
     p["bec"] = plus(p["bec"], (0, 0.5 * g, 0.25 * g))
     p["brust"] = plus(p["brust"], (-0.7 * a, 0.7 * g, 0))
     p["kopf"] = plus(p["kopf"], (0.25 * b, 1.1 * atem(t - 1.6, d, 1), 0))
     p["schulter"] = plus(p["schulter"], (0.9 * a, 0, 0.9 * a, 0))
     p["rhand"] = plus(p["rhand"], (0, 0.002 * b, 0.002 * g))
+    p["lhand"] = plus(p["lhand"], (0, 0.002 * a, 0.003 * g))
     p["klinge"] = plus(p["klinge"], (0.006 * g, 0.010 * b, 0))
     return p
 
 
-def deckung(t, d):
+def deckung(t, d, grund=DECKUNG):
     a, b = atem(t, d), atem(t - 0.3, d)
-    p = dict(DECKUNG)
+    p = dict(grund)
     p["pos"] = plus(p["pos"], (0, 0.003 * a, 0))
     p["brust"] = plus(p["brust"], (-0.7 * a, 0, 0))
     p["schulter"] = plus(p["schulter"], (0.8 * a, 0, 0.8 * a, 0))
@@ -358,17 +463,20 @@ def gang(g, grund, winkel):
         p["pos"] = (last * g["wiegen"], g["tief"] + auf, g.get("zp", 0.0) + g.get("vorpos", 0.0) * k)
         neig = g["neigung"] * k
         p["bec"] = (neig * 0.55 + g.get("grundneigung", 0), huefte - s1 * g["beckendreh"] * k, -last * g["kippen"] - g["neigung"] * 0.3 * math.sin(math.radians(w)))
-        ruck = math.cos(4 * math.pi * (ph - 0.06))
+        ruck = math.cos(4 * math.pi * (ph - g.get("ruck", 0.06)))
         p["brust"] = (grund["brust"][0] * g["halt"] + neig + ruck * g.get("nicken", 1.2),
                       grund["brust"][1] * g["halt"] + s1 * g["brustdreh"] * k,
                       last * g["kippen"] * 0.5 - g["neigung"] * 0.5 * math.sin(math.radians(w)))
-        p["kopf"] = (g.get("blick", 4) + ruck * 0.5, s1 * 1.0, 0)
+        p["kopf"] = (g.get("blick", 4) + ruck * 0.5, s1 * 1.0, last * g.get("kopfkippen", 0.0))
         s2 = math.cos(2 * math.pi * (ph - g.get("vor", 0.0) - 0.05))       # Arme folgen etwas später
+        s3 = math.cos(2 * math.pi * (ph - g.get("vor", 0.0) - 0.13))       # Klinge und Schultern noch etwas mehr
         a, b = g["arm_r"] * s2, g["arm_l"] * s2
         fall = -math.cos(4 * math.pi * (ph - mitte - 0.07)) * g["wippen"] * g.get("traeg", 0.6)
         p["rhand"] = plus(grund["rhand"], (-0.02 * s2 * g["arm_r"] * 10, abs(a) * 0.35 + fall * -1, a))
-        p["klinge"] = plus(grund["klinge"], (0, g.get("klingenschwung", 0.0) * s2 - fall * 2.0, 0))
-        p["lhand"] = plus(grund["lhand"], (0.15 * b, -b * 0.25 - fall, -b))
+        p["klinge"] = plus(grund["klinge"], (0, g.get("klingenschwung", 0.0) * s3 - fall * 2.0, 0))
+        p["lhand"] = plus(grund["lhand"], (0.15 * b, -b * g.get("arm_heb", 0.25) - fall, -b))
+        sh = g.get("schulter", 0.0)                                        # Schultern gehen mit den Armen und federn
+        p["schulter"] = plus(grund["schulter"], (-fall * 60 * sh, -s3 * 5 * sh, -fall * 60 * sh, s3 * 5 * sh))
         p["schild"] = plus(grund["schild"], (0, -fall, 0))
         return p
     return pose
@@ -385,10 +493,11 @@ LAUFEN = mit(TRAGEN,
 GEHEN = dict(v=1.65, T=0.98, stand=0.60, vorn=0.36, hub=0.075, auf=-18, ab=56, loesen=0.42, spur=0.085, fuss=7,
              wippen=0.016, tief=-0.050, wiegen=0.022, neigung=3.0, beckendreh=6, brustdreh=5, kippen=2.4, halt=0.8,
              arm_r=0.07, arm_l=0.025, huefte=45, klingenschwung=0.05, nicken=0.6)
-# Schwerer Trab: vorgebeugt, wenig Flugphase, Klinge tief an der Seite
-LAUF = dict(kurz=0.80, v=4.4, T=0.70, stand=0.31, vorn=0.31, hub=0.27, auf=-10, ab=58, loesen=0.42, spur=0.075, fuss=5,
-            wippen=-0.027, tief=-0.080, wiegen=0.014, neigung=12.0, beckendreh=8, brustdreh=9, kippen=2.6, halt=0.6,
-            arm_r=0.12, arm_l=0.045, huefte=52, klingenschwung=0.10, frueh=0.62, kick=1.35, nicken=1.5, blick=6, vor=-0.04, nach=0.35)
+# Schwerer, lockerer Trab: der Rumpf arbeitet gegen das Becken, das Gewicht fällt in jeden Schritt
+LAUF = dict(kurz=0.80, v=3.8, T=0.78, stand=0.36, vorn=0.31, hub=0.25, auf=-12, ab=58, loesen=0.42, spur=0.075, fuss=6,
+            wippen=-0.034, tief=-0.104, wiegen=0.024, neigung=11.0, beckendreh=12, brustdreh=15, kippen=4.5, halt=0.6,
+            arm_r=0.19, arm_l=0.075, huefte=52, klingenschwung=0.20, frueh=0.62, kick=1.35, nicken=2.8, ruck=0.10, blick=6,
+            vor=-0.04, nach=0.35, schulter=1.0, kopfkippen=-1.2, traeg=0.75)
 WACHE = dict(kurz=0.90, v=2.2, T=0.80, stand=0.54, vorn=0.40, hub=0.085, auf=-12, ab=36, loesen=0.55, spur=0.12, fuss=9,
              wippen=0.010, tief=-0.115, wiegen=0.018, neigung=4.0, beckendreh=5, brustdreh=2, kippen=1.4, halt=1.0,
              arm_r=0.010, arm_l=0.010, huefte=50, grundneigung=5, knie=6, nicken=0.5, blick=5, traeg=0.8)
@@ -472,25 +581,110 @@ def fallen(t, d):
         lell=(0.4, -0.5, -0.8))
 
 
-# Name: (Dauer, Schleife, Haltung(t, Dauer))
-CLIPS = {
-    "Held_Idle": (7.0, True, stand),
-    "Held_Gehen": (takt(GEHEN, 0), True, gang(GEHEN, TRAGEN, 0)),
+# ---------------------------------------------------------------- Ohne Schild, mit Stab
+
+# Ohne Schild hängt der linke Arm frei und schwingt mit; im Block fasst er mit an die Waffe.
+# Stäbe und Speere werden aufrecht getragen, damit die Spitze nicht über den Boden schleift.
+def links(hand, ell=(0.35, -0.05, -1.0), ruecken=(0.95, 0.0, 0.25)):
+    return dict(lhand=hand, lell=ell, schild=ruecken, lfinger=(0.42,))
+
+
+def rechts(hand, klinge, ell=(-0.55, -0.45, -0.75)):
+    return dict(rhand=hand, klinge=klinge, rell=ell)
+
+
+FREI = {
+    "stand": links((0.33, 0.865, 0.05)), "gehen": links((0.33, 0.875, 0.05)),
+    "laufen": links((0.30, 1.03, 0.10), (0.30, -0.15, -1.0), (0.95, 0.15, 0.1)),
+    "ab": links((0.34, 1.08, 0.30)), "hoch": links((0.50, 1.20, 0.10), (0.3, -0.5, -0.9)), "ab2": links((0.47, 1.10, 0.10), (0.3, -0.5, -0.9)),
+    "kontakt": links((0.45, 1.05, 0.12)), "tief": links((0.34, 0.92, 0.24)), "auf": links((0.33, 0.89, 0.10)),
+    "fall": links((0.53, 1.24, 0.08), (0.3, -0.6, -0.8)),
 }
-for n, w in RICHTUNG.items():
-    CLIPS["Held_Lauf_" + n] = (takt(LAUF, w), True, gang(LAUF, LAUFEN, w))
-CLIPS["Held_Block"] = (3.6, True, deckung)
-for n, w in RICHTUNG.items():
-    CLIPS["Held_Block_" + n] = (takt(WACHE, w), True, gang(WACHE, DECKUNG, w))
-CLIPS.update({
-    "Held_Parade": (0.40, False, folge([(0, P_VOR), (0.085, P_SCHLAG), (0.17, P_SCHLAG), (0.40, DECKUNG)])),
-    "Held_Abwehr_A": (0.52, False, folge([(0, P_SCHLAG), (0.045, A_TREFFER), (0.15, A_AUS), (0.24, A_AUS), (0.52, DECKUNG)])),
-    "Held_Abwehr_B": (0.52, False, folge([(0, P_SCHLAG), (0.045, B_TREFFER), (0.15, B_AUS), (0.24, B_AUS), (0.52, DECKUNG)])),
-    "Held_Blocktreffer": (0.45, False, folge([(0, DECKUNG), (0.055, S_TREFFER), (0.16, S_TREFFER), (0.45, DECKUNG)])),
-    "Held_Sprung": (0.52, False, folge([(0, J_AB), (0.08, J_AB), (0.26, J_HOCH), (0.52, J_AB2)])),
-    "Held_Landung": (0.55, False, folge([(0, L_KONTAKT), (0.09, L_TIEF), (0.17, L_TIEF), (0.38, L_AUF), (0.55, STAND)])),
-    "Held_Fall": (0.9, True, fallen),
-})
+STAB = {
+    "stand": rechts((-0.36, 1.08, 0.20), (-0.07, 0.98, 0.14)), "gehen": rechts((-0.36, 1.10, 0.18), (-0.08, 0.97, 0.20)),
+    "laufen": rechts((-0.35, 1.15, 0.17), (-0.15, 0.98, 0.10)),
+    "ab": rechts((-0.35, 1.17, 0.22), (-0.17, 0.96, 0.16)), "hoch": rechts((-0.42, 1.23, 0.12), (-0.24, 0.96, 0.02)),
+    "ab2": rechts((-0.42, 1.18, 0.12), (-0.20, 0.97, 0.08)), "kontakt": rechts((-0.40, 1.12, 0.14), (-0.18, 0.96, 0.10)),
+    "tief": rechts((-0.38, 1.10, 0.22), (-0.14, 0.97, 0.05)), "auf": rechts((-0.36, 1.09, 0.20), (-0.09, 0.97, 0.20)),
+    "fall": rechts((-0.45, 1.24, 0.08), (-0.30, 0.92, 0.12)),
+}
+# Zweihändig: Klinge quer vor Brust und Gesicht, linke Hand am Griffende
+K2 = dict(lgriff=(-0.105, 1.0), lell=(0.7, -0.9, 0.0), rell=(-0.8, -0.75, 0.0))
+D_KLINGE = mit(DECKUNG, bec=(8, -12, 0), brust=(13, -6, 0), rhand=(-0.02, 1.15, 0.30), klinge=(0.42, 0.89, 0.14), **K2)
+KLINGE2 = {
+    "d": D_KLINGE,
+    "vor": mit(P_VOR, rhand=(-0.08, 1.05, 0.25), klinge=(0.05, 0.80, 0.55), **K2),
+    "schlag": mit(P_SCHLAG, **dict(K2, rhand=(0.00, 1.32, 0.36), klinge=(0.78, 0.60, 0.16))),
+    "a1": mit(A_TREFFER, rhand=(-0.13, 1.30, 0.27), klinge=(-0.42, 0.88, 0.08), **K2),
+    "a2": mit(A_AUS, rhand=(-0.15, 1.20, 0.24), klinge=(-0.55, 0.80, 0.18), **K2),
+    "b1": mit(B_TREFFER, rhand=(0.06, 1.18, 0.33), klinge=(0.85, 0.30, 0.42), **K2),
+    "b2": mit(B_AUS, rhand=(0.06, 1.08, 0.33), klinge=(0.86, 0.02, 0.50), **K2),
+    "s": mit(S_TREFFER, brust=(3, -10, 0), bec=(1, -14, 0), rhand=(-0.02, 1.14, 0.21), klinge=(0.44, 0.88, -0.14), **K2),
+}
+# Stab: Hände weit auseinander, der Schaft fängt den Schlag
+S2 = dict(lgriff=(0.40, 1.0), lell=(0.8, -0.7, 0.0), rell=(-0.85, -0.6, 0.0))
+D_STAB = mit(DECKUNG, bec=(8, -14, 0), brust=(13, -10, 0), rhand=(-0.21, 1.06, 0.33), klinge=(0.52, 0.85, 0.06), **S2)
+STAB2 = {
+    "d": D_STAB,
+    "vor": mit(P_VOR, rhand=(-0.24, 1.00, 0.24), klinge=(0.36, 0.92, 0.10), **S2),
+    "schlag": mit(P_SCHLAG, **dict(S2, rhand=(-0.24, 1.20, 0.43), klinge=(0.82, 0.56, 0.08))),
+    "a1": mit(A_TREFFER, rhand=(-0.26, 1.18, 0.33), klinge=(0.60, 0.80, -0.04), **S2),
+    "a2": mit(A_AUS, rhand=(-0.28, 1.10, 0.28), klinge=(0.50, 0.86, -0.06), **S2),
+    "b1": mit(B_TREFFER, **dict(S2, rhand=(-0.21, 1.14, 0.38), klinge=(0.95, 0.28, 0.10))),
+    "b2": mit(B_AUS, **dict(S2, rhand=(-0.19, 1.05, 0.38), klinge=(0.96, 0.16, 0.14))),
+    "s": mit(S_TREFFER, brust=(3, -14, 0), bec=(1, -16, 0), rhand=(-0.22, 1.05, 0.23), klinge=(0.52, 0.84, -0.14), **S2),
+}
+MIT_SCHILD = {"d": DECKUNG, "vor": P_VOR, "schlag": P_SCHLAG, "a1": A_TREFFER, "a2": A_AUS, "b1": B_TREFFER, "b2": B_AUS, "s": S_TREFFER}
+SCHILD_STAB = dict(MIT_SCHILD, d=mit(DECKUNG, **rechts((-0.32, 1.14, 0.24), (0.02, 0.98, 0.16), (-0.7, -0.6, -0.4))),
+    s=mit(S_TREFFER, **rechts((-0.34, 1.10, 0.18), (-0.04, 0.99, 0.02), (-0.7, -0.6, -0.4))))
+
+
+# Name: (Dauer, Schleife, Haltung(t, Dauer)). Endungen: _frei ohne Schild, _stab mit Stab, _stabfrei beides
+CLIPS = {}
+
+
+def bauen(endung, frei, stab):
+    def arme(lage):
+        return {**(FREI[lage] if frei else {}), **(STAB[lage] if stab else {})}
+
+    def neu(name, dauer, schleife, pose):
+        CLIPS[name + endung] = (dauer, schleife, pose)
+    ruhe, tragen, laufen_ = mit(STAND, **arme("stand")), mit(TRAGEN, **arme("gehen")), mit(LAUFEN, **arme("laufen"))
+    geh, lauf = dict(GEHEN), dict(LAUF)
+    if frei:
+        geh.update(arm_l=0.15, arm_heb=0.30)
+        lauf.update(arm_l=0.23, arm_heb=0.60)
+    if stab:
+        geh.update(arm_r=0.05, klingenschwung=0.0)
+        lauf.update(arm_r=0.10, klingenschwung=0.0)
+    neu("Held_Idle", 7.0, True, lambda t, d: stand(t, d, ruhe))
+    neu("Held_Gehen", takt(geh, 0), True, gang(geh, tragen, 0))
+    for n, w in RICHTUNG.items():
+        neu("Held_Lauf_" + n, takt(lauf, w), True, gang(lauf, laufen_, w))
+    k = (STAB2 if stab else KLINGE2) if frei else (SCHILD_STAB if stab else MIT_SCHILD)
+    neu("Held_Block", 3.6, True, lambda t, d: deckung(t, d, k["d"]))
+    for n, w in RICHTUNG.items():
+        neu("Held_Block_" + n, takt(WACHE, w), True, gang(WACHE, k["d"], w))
+    neu("Held_Parade", 0.40, False, folge([(0, k["vor"]), (0.085, k["schlag"]), (0.17, k["schlag"]), (0.40, k["d"])]))
+    neu("Held_Abwehr_A", 0.52, False, folge([(0, k["schlag"]), (0.045, k["a1"]), (0.15, k["a2"]), (0.24, k["a2"]), (0.52, k["d"])]))
+    neu("Held_Abwehr_B", 0.52, False, folge([(0, k["schlag"]), (0.045, k["b1"]), (0.15, k["b2"]), (0.24, k["b2"]), (0.52, k["d"])]))
+    neu("Held_Blocktreffer", 0.45, False, folge([(0, k["d"]), (0.055, k["s"]), (0.16, k["s"]), (0.45, k["d"])]))
+    ab, hoch, ab2 = mit(J_AB, **arme("ab")), mit(J_HOCH, **arme("hoch")), mit(J_AB2, **arme("ab2"))
+    neu("Held_Sprung", 0.52, False, folge([(0, ab), (0.08, ab), (0.26, hoch), (0.52, ab2)]))
+    kon, tief, auf = mit(L_KONTAKT, **arme("kontakt")), mit(L_TIEF, **arme("tief")), mit(L_AUF, **arme("auf"))
+    neu("Held_Landung", 0.55, False, folge([(0, kon), (0.09, tief), (0.17, tief), (0.38, auf), (0.55, ruhe)]))
+    neu("Held_Fall", 0.9, True, lambda t, d: mit(fallen(t, d), **arme("fall")))
+    if stab:
+        _, dauer = quelle("Sprint")
+
+        def rennen(t, d):
+            s = math.cos(2 * math.pi * t / d)
+            return dict(quelle=("Sprint", t), rhand=(-0.35, 1.17, 0.18 + 0.05 * s), klinge=(-0.20, 0.96, -0.16 + 0.05 * s), rell=(-0.6, -0.5, -0.7))
+        neu("Held_Sprint", dauer, True, rennen)
+
+
+for endung, frei, stab in (("", False, False), ("_frei", True, False), ("_stab", False, True), ("_stabfrei", True, True)):
+    bauen(endung, frei, stab)
 
 
 def backen(name):

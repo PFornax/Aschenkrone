@@ -27,6 +27,7 @@ NEU IN DIESEM STAND
   Seitwärtslaufen leicht mit (abschaltbar: Einstellungen -> Kamera dreht mit). Bei Bossen Übersicht.
   Neue Figurenanimationen: ruhiger Stand, schwerer Gang, Laufen in acht Richtungen, auch mit
   erhobenem Schild, eigene Parade und ein Sprung. Rennen ist etwas langsamer.
+  Ohne Schild und mit Zauberstab bewegt sich die Figur anders: freier Arm, Block mit der Waffe, Stab aufrecht.
   Neues Spiel beginnt im Gräberfeld der Wache (Tutorial mit eigenem Boss).
   Jedes Gebiet hat einen verschlungenen Hauptweg mit Hebeln, Brücken, Schlüsseln oder Rätseln.
   Die Sternwächter wechseln sich ab und haben gemeinsame Attacken.
