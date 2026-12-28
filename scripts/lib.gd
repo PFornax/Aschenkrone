@@ -409,18 +409,21 @@ static func armor_piece(n: String, sk: Skeleton3D, override: = {}) -> MeshInstan
 		skin_materials(mi, override)
 	return mi
 
+# Clips aus held.glb (tools/blender/animationen.py), die nicht als Schleife laufen
+const HELD_EINMAL: = ["Held_Parade", "Held_Abwehr_A", "Held_Abwehr_B", "Held_Blocktreffer", "Held_Sprung", "Held_Landung"]
+
 static func animations() -> AnimationLibrary:
 	if anim_lib:
 		return anim_lib
 	anim_lib = AnimationLibrary.new()
-	for p in ["res://assets/anim/UAL1.glb", "res://assets/anim/UAL2.glb"]:
+	for p in ["res://assets/anim/UAL1.glb", "res://assets/anim/UAL2.glb", "res://assets/anim/held.glb"]:
 		var s = load(p).instantiate()
 		var ap: AnimationPlayer = s.find_children("*", "AnimationPlayer", true, false)[0]
 		for n in ap.get_animation_list():
 			if anim_lib.has_animation(n):
 				continue
 			var a: Animation = ap.get_animation(n)
-			if n == "Sword_Idle":
+			if n == "Sword_Idle" or (n.begins_with("Held_") and not HELD_EINMAL.any(func(e): return n.begins_with(e))):
 				a.loop_mode = Animation.LOOP_LINEAR
 			anim_lib.add_animation(n, a)
 		s.free()
