@@ -7,6 +7,7 @@ var kill_y: = -30.0
 var step_sound: = "footstep_concrete"
 var arena_center: = Vector3.ZERO
 var arena_radius: = 0.0
+var cam_blocks: Array = []    # [Ort, Radius, Höhe]: Säulen nur für die Kamera (camera_walls.gd)
 var boss: Boss = null
 var spawns: = {}
 var enemy_list: Array = []
@@ -632,6 +633,7 @@ func brazier(pos: Vector3, col: = Color(1.0, 0.45, 0.1)):
 	# Neue Feuerschale aus Blender (tools/blender/fackelhalter.py): Krone auf der Schale, Glutbett, Steinplatte
 	prop("fackelhalter", pos, rf(0.0, TAU))
 	cylinder_col(pos, 0.5, 1.2)
+	cam_blocks.append([pos, 0.55, 2.4])    # auch nicht durch die Flammen schauen
 	Fx.fire(deco, pos + Vector3(0, 1.06, 0), 1.3, col, true)
 
 func lantern(pos: Vector3, col: = Color(1.0, 0.65, 0.3), energy: = 2.2):

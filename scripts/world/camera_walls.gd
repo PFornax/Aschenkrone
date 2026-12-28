@@ -41,6 +41,14 @@ static func build(w: Node3D):
 		cs.shape = shapes[mi.mesh]
 		cs.transform = xf
 		body.add_child(cs)
+	for b in w.cam_blocks:
+		var shape: = CylinderShape3D.new()
+		shape.radius = b[1]
+		shape.height = b[2]
+		var c: = CollisionShape3D.new()
+		c.shape = shape
+		c.position = b[0] + Vector3(0, b[2] / 2.0, 0)
+		body.add_child(c)
 	# Hat die Arena im Bosskampf ein eigenes Aussehen, ist die übrige Welt ausgeblendet
 	body.visibility_changed.connect(func(): body.collision_layer = LAYER if body.visible else 0)
 
