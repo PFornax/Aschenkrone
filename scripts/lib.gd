@@ -260,6 +260,11 @@ static func _load_props():
 	for c in tf.find_children("*", "MeshInstance3D", true, false):
 		props[String(c.name)] = c.mesh
 	tf.free()
+	# Marktstaende aus Einzelteilen, tools/blender/staende.py
+	var st = load("res://assets/models/staende.glb").instantiate()
+	for c in st.find_children("*", "MeshInstance3D", true, false):
+		props[String(c.name)] = c.mesh
+	st.free()
 	# Eigenes Glutmal mit gebackenen Texturen statt des alten aus props.glb
 	var g = load("res://assets/models/glutmal/glutmal.gltf").instantiate()
 	props["bonfire"] = g.find_children("*", "MeshInstance3D", true, false)[0].mesh

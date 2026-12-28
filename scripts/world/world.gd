@@ -1251,18 +1251,25 @@ func ruin(c: Vector3, wx: float, dz: float, teile: Array):
 		ruine(t[0], c + Vector3(t[1], 0, t[2]), PI + (t[4] if t.size() > 4 else 0.0) + sin(c.x + c.z * 1.7 + t[1]) * 0.12, t[3])
 	litter(c.x - wx / 2.0 + 0.8, c.z - dz / 2.0 + 0.8, c.x + wx / 2.0 - 0.8, c.z + dz / 2.0 - 0.8, c.y, 10, "wood")
 
-# Marktstand mit Stoffdach und Waren
+# Marktstand aus Einzelteilen (assets/models/staende.glb, tools/blender/staende.py)
 func stall(pos: Vector3, yaw: float, cloth: = "cloth_red"):
 	var b = Basis(Vector3.UP, yaw)
-	for x in [-1.6, 1.6]:
-		for z in [-1.0, 1.0]:
-			deco_box(pos + b * Vector3(x, 1.25, z), Vector3(0.14, 2.5, 0.14), "wood", Vector3(0, yaw, 0))
-	for i in 6:
-		var m = deco_box(pos + b * Vector3(-1.5 + i * 0.6, 2.55, 0), Vector3(0.6, 0.05, 2.5), "wood", Vector3(0.14, yaw, 0))
-		m.get_child(0).material_override = Lib.named(cloth if i % 2 == 0 else "cloth")
-	box(pos + b * Vector3(0, 0.5, 0.5), Vector3(3.2, 1.0, 0.8), "wood", Vector3(0, yaw, 0))
-	for i in 5:
-		dungeon(["keg", "box_small", "candle_triple", "coin_stack_medium", "barrel_small"][i % 5], pos + b * Vector3(-1.3 + i * 0.65, 1.0, 0.5), yaw + i, 0.3)
+	for x in [-1.55, 1.55]:
+		for z in [-0.95, 0.95]:
+			prop("stand_pfosten", pos + b * Vector3(x, 0, z), yaw)
+	for z in [-0.95, 0.95]:
+		prop("stand_balken", pos + b * Vector3(0, 2.52, z), yaw)
+	prop("stand_plane", pos + b * Vector3(0, 2.52, 0), yaw, Vector3.ONE, false, {"cloth_red": cloth})
+	prop("stand_tresen", pos + b * Vector3(0, 0, 0.5), yaw)
+	box(pos + b * Vector3(0, 0.49, 0.5), Vector3(3.2, 0.98, 0.85), "wood", Vector3(0, yaw, 0), true, false)
+	prop("stand_schild", pos + b * Vector3(0, 2.40, 1.02), yaw)
+	prop("stand_laterne", pos + b * Vector3(1.28, 2.44, 0.95), yaw)
+	glow(pos + b * Vector3(1.28, 2.05, 0.95), Color(1.0, 0.6, 0.28), 0.8, 4.0)
+	# Waren auf dem Tresen: zwei Sorten je Stand, fest nach Position gewaehlt
+	var k = int(absf(pos.x * 0.37 + pos.z * 0.53) * 10.0) % 3
+	var waren = [["stand_waren_brot", "stand_waren_krug"], ["stand_waren_tuch", "stand_waren_brot"], ["stand_waren_krug", "stand_waren_tuch"]][k]
+	prop(waren[0], pos + b * Vector3(-0.82, 0.977, 0.5), yaw + 0.06)
+	prop(waren[1], pos + b * Vector3(0.84, 0.977, 0.5), yaw - 0.05)
 	dungeon("crates_stacked", pos + b * Vector3(-0.8, 0, -0.6), yaw, 0.5)
 	dungeon("barrel_large", pos + b * Vector3(1.0, 0, -0.6), yaw, 0.55)
 
