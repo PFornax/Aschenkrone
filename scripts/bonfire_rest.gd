@@ -47,7 +47,10 @@ func start(id: String):
 	phase = APPROACH
 	t = 0.0
 	sit_k = 0.0
-	rig.play("Walk" if _path_length() > 0.35 else "Sword_Idle", 0.2)
+	if _path_length() > 0.35:
+		rig.play("Walk", 0.2, 1.3)
+	else:
+		rig.play("Sword_Idle", 0.2)
 	player.cam.rest_begin(plan_data.cam, FOV, plan_data.focus_dist)
 
 func stand():

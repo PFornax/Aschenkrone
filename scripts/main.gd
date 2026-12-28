@@ -228,6 +228,7 @@ func confirm_class(id: String):
 	_drop_preview()
 	var S = G.S
 	preview = Rig.new()
+	preview.alias = Rig.HELD
 	add_child(preview)
 	preview.outfit(Rig.ARMOR_SETS[S.armor])
 	preview.set_weapon(G.WEAPONS[S.weapon].mesh)

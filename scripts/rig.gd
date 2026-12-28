@@ -127,20 +127,98 @@ func show_flask(v: bool):
 	if shield:
 		shield.visible = not v
 
+# Die Spielfigur hat eigene Clips für Stand und Gehen (tools/blender/animationen.py). Zwischensequenzen
+# und Glutmal nennen weiter die alten Namen; cur behält den Namen, der verlangt wurde.
+const HELD: = {"Sword_Idle": "Held_Idle", "Walk": "Held_Gehen"}
+var alias: = {}
+
+func clip(n: String) -> String:
+	return alias.get(n, n)
+
+# Einmalige Bewegung des Oberkörpers über dem laufenden Clip (Parade, Abwehr, Schlag auf den Schild).
+# Die Beine machen nur mit, solange die Figur steht, sonst laufen sie einfach weiter.
+const OBEN: = ["spine_01", "spine_02", "spine_03", "neck_01", "Head", "clavicle_l", "upperarm_l", "lowerarm_l", "hand_l",
+	"clavicle_r", "upperarm_r", "lowerarm_r", "hand_r"]
+const UNTEN: = ["pelvis", "thigh_l", "calf_l", "foot_l", "ball_l", "thigh_r", "calf_r", "foot_r", "ball_r"]
+const OBEN_AUS: = 0.12
+var oben: = ""
+var oben_t: = 0.0
+var oben_k: = 0.0
+var oben_ein: = 0.04
+var oben_ende: = false
+var beine: = 1.0                # 1 = Beine machen mit
+var beine_ziel: = 1.0
+var oben_spur: = {}             # Knochen -> Spur im Clip
+var becken_spur: = -1
+
+func overlay(n: String, ein: = 0.04):
+	if locked or not ap.has_animation(n):
+		return
+	oben = n
+	oben_t = 0.0
+	oben_k = 0.0
+	oben_ein = ein
+	oben_ende = false
+	beine = beine_ziel
+	oben_spur.clear()
+	var a: = ap.get_animation(n)
+	for i in a.get_track_count():
+		var bone: = String(a.track_get_path(i).get_concatenated_subnames())
+		if a.track_get_type(i) == Animation.TYPE_ROTATION_3D:
+			oben_spur[bone] = i
+		elif bone == "pelvis":
+			becken_spur = i
+	if not ap.mixer_applied.is_connected(_overlay):
+		ap.mixer_applied.connect(_overlay)
+
+func overlay_end():
+	oben_ende = true
+
+func _overlay():
+	if oben == "":
+		return
+	var delta: = get_physics_process_delta_time()
+	var a: = ap.get_animation(oben)
+	oben_t += delta
+	var aus: = oben_ende or oben_t > a.length - OBEN_AUS
+	oben_k = move_toward(oben_k, 0.0 if aus else 1.0, delta / (OBEN_AUS if aus else maxf(oben_ein, 0.001)))
+	beine = move_toward(beine, beine_ziel, delta * 8.0)
+	if aus and oben_k <= 0.0:
+		oben = ""
+		return
+	var t: = minf(oben_t, a.length)
+	var pel: = skel.find_bone("pelvis")
+	var soll: = a.rotation_track_interpolate(oben_spur["pelvis"], t)
+	if beine > 0.0:
+		for n in UNTEN:
+			_misch(skel.find_bone(n), a.rotation_track_interpolate(oben_spur[n], t), oben_k * beine)
+		skel.set_bone_pose_position(pel, skel.get_bone_pose_position(pel).lerp(a.position_track_interpolate(becken_spur, t), oben_k * beine))
+	for n in OBEN:
+		var q: = a.rotation_track_interpolate(oben_spur[n], t)
+		if n == "spine_01":
+			# Der Rumpf bleibt nach vorn gerichtet, auch wenn das Becken seitlich läuft
+			q = skel.get_bone_pose_rotation(pel).inverse() * soll * q
+		_misch(skel.find_bone(n), q, oben_k)
+
+func _misch(i: int, q: Quaternion, k: float):
+	skel.set_bone_pose_rotation(i, skel.get_bone_pose_rotation(i).slerp(q.normalized(), k))
+
 # Nach dem Tod eines Gegners darf nichts mehr die Todesanimation überschreiben
 var locked: = false
 
 func play(n: String, blend: = 0.15, speed: = 1.0, from: = -1.0):
 	if locked:
 		return
-	if not ap.has_animation(n):
+	if not ap.has_animation(clip(n)):
 		return
+	if not n.begins_with("Held_Block"):
+		overlay_end()
 	if cur == n and ap.is_playing() and from < 0.0:
 		ap.speed_scale = speed
 		return
 	cur = n
 	ap.speed_scale = speed
-	ap.play(n, blend)
+	ap.play(clip(n), blend)
 	if from >= 0.0:
 		ap.seek(from, false)
 
@@ -148,12 +226,14 @@ func restart(n: String, blend: = 0.1, speed: = 1.0):
 	if locked:
 		return
 	cur = n
+	if not n.begins_with("Held_Block"):
+		overlay_end()
 	ap.stop(true)
 	ap.speed_scale = speed
-	ap.play(n, blend)
+	ap.play(clip(n), blend)
 
 func length(n: String) -> float:
-	return ap.get_animation(n).length if ap.has_animation(n) else 1.0
+	return ap.get_animation(clip(n)).length if ap.has_animation(clip(n)) else 1.0
 
 
 func set_trail(on: bool, col: = Color(1, 0.9, 0.7)):

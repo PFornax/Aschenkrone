@@ -15,7 +15,17 @@ var buffer_t: = 0.0
 var combo: = 0
 var sprinting: = false
 var iframes: = 0.0
-const BLOCK_POSE: = 0.2
+# Eigene Clips (assets/anim/held.glb): Tempo in m/s, bei dem die Füße genau mit dem Boden laufen
+const RICHTUNGEN: = ["vor", "vor_l", "l", "rueck_l", "rueck", "rueck_r", "r", "vor_r"]
+const TEMPO_LAUF: = 4.4
+const TEMPO_BLOCK: = 2.2
+const TEMPO_GEHEN: = 1.65
+const SPRINT: = 1.46
+const BLOCK_SPEED: = 2.2
+var gang_i: = 0
+var schritt_i: = -1
+var land_t: = 0.0
+var abwehr_b: = false
 # Anteil der Ausdauerkosten, der bei einem normalen Block (Parade verpasst) anfaellt
 const BLOCK_STAM: = 0.3
 const SPAM_FACTOR: = [1.0, 0.45, 0.15, 0.03]
@@ -61,6 +71,7 @@ func _ready():
 	target_group = "enemy"
 	setup_body(0.38, 1.8, 2)
 	rig = Rig.new()
+	rig.alias = Rig.HELD
 	add_child(rig)
 	rest = BonfireRest.new(self)
 	add_child(rest)
@@ -310,7 +321,10 @@ func _falling():
 			elif h > 4.0:
 				damage_raw((h - 4.0) * 40.0)
 				set_state("stagger")
-				rig.restart("NinjaJump_Land")
+				rig.restart("Held_Landung", 0.06, 0.6)
+			elif h > 0.7 and state in ["idle", "move"]:
+				land_t = 0.15 if input_dir() != Vector3.ZERO else 0.42
+				rig.restart("Held_Landung", 0.06)
 		was_floor = true
 		fall_start = global_position.y
 		last_floor = global_position
@@ -377,19 +391,21 @@ func _locomotion(delta):
 		return
 	if control and Input.is_action_pressed("block") and is_on_floor():
 		set_state("block")
-		rig.play("Idle_Shield", 0.1)
+		rig.play("Held_Block", 0.14)
 		return
 	var dir = input_dir()
 	var wc = G.weight_class()
 	var base = [5.0, 4.4, 3.5][wc]
 	sprinting = control and Input.is_action_pressed("sprint") and dir != Vector3.ZERO and (stamina > 1.0 or not in_combat())
 	if sprinting:
-		base *= 1.55
+		base *= SPRINT
 		if in_combat():
 			use_stam(11.0 * delta)
 			stam_delay = 0.2
 	if slow > 0:
 		base *= 0.55
+	land_t -= delta
+	var faellt: = not is_on_floor() and air_t > 0.22
 	var tg = current_target()
 	if dir != Vector3.ZERO:
 		move_vel = dir * base
@@ -397,33 +413,64 @@ func _locomotion(delta):
 		if tg and not sprinting:
 			move_vel *= 0.86
 			face_dir(tg.global_position - global_position, 12.0, delta)
-			var l = Basis(Vector3.UP, - yaw) * dir.normalized()
-			var anim = "Jog_Fwd"
-			if abs(l.z) >= abs(l.x):
-				anim = "Jog_Fwd" if l.z > 0 else "Jog_Bwd"
-			else:
-				anim = "Jog_Left" if l.x > 0 else "Jog_Right"
-			rig.play(anim, 0.2, base / 4.4 * 1.0)
 		else:
 			face_dir(dir, 11.0, delta)
-			if sprinting:
-				rig.play("Sprint", 0.18, 1.0)
-			elif dir.length() < 0.55:
-				rig.play("Walk", 0.2, 1.3)
-			else:
-				rig.play("Jog_Fwd", 0.18, base / 4.4)
-		step_acc += delta * move_vel.length()
-		if step_acc > 1.9 and is_on_floor():
-			step_acc = 0.0
-			var snd = G.main.world.step_sound
-			A.at(A.rnd(snd, 3), global_position, -12.0 if wc == 0 else -8.0)
-			if wc == 2:
-				A.at(A.rnd("impactPlate_medium", 1), global_position, -18.0, 1.3)
+		if faellt:
+			rig.play("Held_Fall", 0.25)
+		elif land_t > 0.0:
+			pass
+		elif sprinting:
+			rig.play("Sprint", 0.18, clampf(base / 7.6, 0.78, 0.95))
+		elif tg:
+			_gang("Held_Lauf_", dir, move_vel.length() / TEMPO_LAUF)
+		elif dir.length() < 0.55:
+			rig.play("Walk", 0.2, clampf(move_vel.length() / TEMPO_GEHEN, 0.6, 1.5))
+		else:
+			gang_i = 0
+			_gang("Held_Lauf_", forward(), move_vel.length() / TEMPO_LAUF)
+		_schritte(delta, wc)
 	else:
 		state = "idle"
 		if tg:
 			face_dir(tg.global_position - global_position, 12.0, delta)
-		rig.play("Sword_Idle", 0.25)
+		if faellt:
+			rig.play("Held_Fall", 0.25)
+		elif land_t <= 0.0:
+			rig.play("Sword_Idle", 0.3)
+
+# Clip für die Laufrichtung relativ zur Blickrichtung. Beim Wechsel läuft der Schritt an derselben Stelle weiter.
+func _gang(art: String, dir: Vector3, tempo: float):
+	var l: Vector3 = Basis(Vector3.UP, - yaw) * dir
+	var w: = atan2(l.x, l.z)
+	if absf(angle_difference(gang_i * PI / 4.0, w)) > deg_to_rad(29.0) or not rig.cur.begins_with(art):
+		gang_i = posmod(roundi(w / (PI / 4.0)), 8)
+	var n: String = art + RICHTUNGEN[gang_i]
+	tempo = clampf(tempo, 0.55, 1.4)
+	if rig.cur == n:
+		rig.play(n, 0.0, tempo)
+		return
+	var von: = -1.0
+	if rig.cur.begins_with("Held_Lauf_") or rig.cur.begins_with("Held_Block_"):
+		von = rig.ap.current_animation_position / rig.length(rig.cur) * rig.length(n)
+	rig.play(n, 0.2, tempo, von)
+
+# Schrittgeräusche, wenn in den eigenen Clips ein Fuß aufsetzt (bei 0 und bei der Hälfte)
+func _schritte(delta: float, wc: int, leiser: = 0.0):
+	var tritt: = false
+	if rig.cur.begins_with("Held_") or rig.cur == "Walk":
+		var i: = int(rig.ap.current_animation_position / rig.length(rig.cur) * 2.0 + 0.1) % 2
+		tritt = i != schritt_i
+		schritt_i = i
+	else:
+		step_acc += delta * move_vel.length()
+		tritt = step_acc > 1.9
+		if tritt:
+			step_acc = 0.0
+	if not tritt or not is_on_floor():
+		return
+	A.at(A.rnd(G.main.world.step_sound, 3), global_position, (-12.0 if wc == 0 else -8.0) - leiser)
+	if wc == 2:
+		A.at(A.rnd("impactPlate_medium", 1), global_position, -18.0 - leiser, 1.3)
 
 func _can_deflect() -> bool:
 	if not is_on_floor():
@@ -473,8 +520,9 @@ func press_deflect():
 		face_now(tg.global_position - global_position)
 	set_state("block")
 
-	rig.restart("Sword_Block", 0.03, 0.0)
-	rig.ap.seek(BLOCK_POSE, true)
+	if not rig.cur.begins_with("Held_Block"):
+		rig.play("Held_Block", 0.08)
+	rig.overlay("Held_Parade", 0.03)
 	A.at("cloth1", global_position, -8, 1.3)
 
 func _block(delta):
@@ -489,13 +537,14 @@ func _block(delta):
 		face_dir(tg.global_position - global_position, 14.0, delta)
 	elif dir != Vector3.ZERO:
 		face_dir(dir, 8.0, delta)
-	move_vel = dir * 2.2
-
-	if rig.cur != "Sword_Block":
-		rig.restart("Sword_Block", 0.1, 0.0)
-		rig.ap.seek(BLOCK_POSE, true)
-	if rig.ap.current_animation_position >= BLOCK_POSE:
-		rig.ap.speed_scale = 0.0
+	move_vel = dir * BLOCK_SPEED * (0.55 if slow > 0 else 1.0)
+	if dir != Vector3.ZERO:
+		rig.beine_ziel = 0.0
+		_gang("Held_Block_", dir, move_vel.length() / TEMPO_BLOCK)
+		_schritte(delta, G.weight_class(), 5.0)
+	else:
+		rig.beine_ziel = 1.0
+		rig.play("Held_Block", 0.2)
 
 func _deflect(from, poise_dmg: float, info: Dictionary, dir: Vector3):
 	deflect_done = true
@@ -510,8 +559,9 @@ func _deflect(from, poise_dmg: float, info: Dictionary, dir: Vector3):
 	HitFx.screenshake(0.32, -dir)
 	HitFx.impact_sparks(G.main.fx_root, spot, -dir, Color(0.95, 0.52, 0.18), 18, 6.0)
 
-	rig.restart("Sword_Block", 0.0, 1.4)
-	rig.ap.seek(0.09, true)
+	# Abwechselnd nach außen und nach innen abgelenkt
+	rig.overlay("Held_Abwehr_B" if abwehr_b else "Held_Abwehr_A", 0.0)
+	abwehr_b = not abwehr_b
 	if from is Actor and from.has_method("deflected") and not info.get("projectile", false):
 		from.deflected()
 
@@ -641,7 +691,7 @@ func _start_hop():
 	rig.set_trail(false)
 	lift = sqrt(2.0 * GRAVITY * HOP_HEIGHT)
 	iframes = max(iframes, 0.12)
-	rig.restart("NinjaJump_Land", 0.08, 0.45)
+	rig.restart("Held_Sprung", 0.09)
 	A.at("cloth2", global_position, -2, 1.2)
 
 func _hop(_delta):
@@ -653,9 +703,14 @@ func _hop(_delta):
 		_jump_attack(buffer == "heavy")
 		buffer = ""
 		return
+	if st > 0.5 and not is_on_floor():
+		rig.play("Held_Fall", 0.2)
 	if st > 0.12 and is_on_floor():
 		set_state("idle")
 		step_acc = 0.0
+		# Wer weiterläuft, federt nur kurz ein
+		land_t = 0.15 if input_dir() != Vector3.ZERO else 0.42
+		rig.restart("Held_Landung", 0.06)
 		A.at(A.rnd(G.main.world.step_sound, 3), global_position, -5.0)
 
 func _jump_attack(heavy: bool):
@@ -1052,6 +1107,7 @@ func receive_hit(from, dmg: float, poise_dmg: float, parryable: bool, info: = {}
 		A.at("impactMetal_medium_000", global_position, 3, 0.9)
 		Fx.burst(G.main.fx_root, global_position + Vector3(0, 1.2, 0) + forward() * 0.6, Color(1.0, 0.8, 0.5), 14, 4.0, 0.04, 0.3)
 		push = - dir * min(6.0, poise_dmg * 0.09)
+		rig.overlay("Held_Blocktreffer", 0.02)
 		cam.shake(0.15)
 		if stamina <= 0 and not dead:
 			set_state("stagger")
