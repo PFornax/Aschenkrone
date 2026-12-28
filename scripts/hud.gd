@@ -456,9 +456,9 @@ func _draw_dev(m):
 		t += G.t("   Pos %.0f %.0f %.0f   Gegner %d") % [pos.x, pos.y, pos.z, get_tree().get_nodes_in_group("enemy").size()]
 		t += G.t("   [F4] Unverwundbar: %s") % (G.t("AN") if G.cfg.get("god", false) else "aus")
 		if m.can_skip_phase():
-			t += "   [F7] Phase überspringen"
+			t += G.t("   [F7] Phase überspringen")
 		if m.can_skip_boss():
-			t += "   [F9] Boss überspringen"
+			t += G.t("   [F9] Boss überspringen")
 	var w: float = font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 24
 	c.draw_rect(Rect2(sz.x / 2 - w / 2, 6, w, 26), Color(0, 0, 0, 0.65))
 	_text(Vector2(sz.x / 2, 25), t, 16, Color(0.6, 1.0, 0.6), HORIZONTAL_ALIGNMENT_CENTER)
