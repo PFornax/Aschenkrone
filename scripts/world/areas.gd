@@ -625,7 +625,7 @@ static func _vorstadt_west(w: World):
 	w.haus(-35, 16, -27, 26, 8.0, "e", [["haus"]])
 	w.haus(-22, 16, -14.5, 30, 7.0, "w", [["huette", "turm"]])
 	w.haus(-24, -3.5, -14.5, 6, 9.0, "w", [["gut"]])
-	w.ruin(Vector3(-37, 0, 3), 10, 8, [["gut", 0, 0, 1.1]])
+	w.ruin(Vector3(-37, 0, 3), 10, 8, [["gut", 0, 0, 1.1, PI]])
 	w.ruin(Vector3(-44, 0, 32), 8, 7, [["haus", 0, 0, 1.25]])
 	for p in [Vector3(-23, 0, 33), Vector3(-30, 0, 9)]:
 		w.stall(p, 0.0, "cloth_red")
