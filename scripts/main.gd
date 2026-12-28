@@ -72,6 +72,8 @@ func _start_editor_test():
 	player.fall_start = t.pos.y
 	safe_pos = t.pos
 	cam_rig.snap()
+	if String(t.get("play", "")) != "":
+		LevelEvents.play_cutscene.call_deferred(world, String(t.play))
 	hud.notify("Probelauf aus dem Editor – nichts wird gespeichert. F5: zurück zum Editor.", 6.0)
 
 func _unhandled_key_input(e):

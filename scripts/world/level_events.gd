@@ -54,16 +54,48 @@ static func cutscene_shots(shots: Array) -> Array:
 	return out
 
 
+# Zwischensequenzen der Geschichte (cutscenes.gd), die sich auswählen lassen
+static func story_cutscenes() -> Array:
+	var out := [["story:intro", "Vorspann"], ["story:arrival", "Ankunft im Aschenhort"],
+		["story:ending_evening", "Ende: Abend"], ["story:ending_breath", "Ende: Atem"], ["story:ending_stern", "Ende: Sterne"],
+		["story:ending_mond", "Ende: Mond"], ["story:ending_usurp", "Ende: Thronraub"]]
+	for b in Boss.KITS:
+		out.append(["story:boss_" + String(b), "Auftritt: " + String(Boss.info(b).get("name", b))])
+	return out
+
+
+static func _story_shots(w: World, id: String) -> Array:
+	match id:
+		"intro": return Cutscenes.intro()
+		"arrival": return Cutscenes.arrival()
+		"ending_evening": return Cutscenes.ending_evening()
+		"ending_breath": return Cutscenes.ending_breath()
+		"ending_stern": return Cutscenes.ending_stern()
+		"ending_mond": return Cutscenes.ending_mond()
+		"ending_usurp": return Cutscenes.ending_usurp()
+	if id.begins_with("boss_"):
+		var arena: Dictionary = w.arenas.get(id.substr(5), {})
+		var b = arena.get("boss")
+		if b != null and is_instance_valid(b) and not b.dead:
+			return Cutscenes.boss_intro(b)
+	return []
+
+
 static func play_cutscene(w: World, name: String) -> void:
-	var shots: Array = w.cutscenes.get(name, [])
-	if shots.is_empty() or G.main.cine == null or G.main.cine.running:
+	if G.main.cine == null or G.main.cine.running:
+		return
+	var story := name.begins_with("story:")
+	var shots: Array = _story_shots(w, name.substr(6)) if story else w.cutscenes.get(name, [])
+	if shots.is_empty():
 		return
 	G.main.set_control(false)
 	if G.main.player:
 		G.main.player.god = true
 		G.main.player.velocity = Vector3.ZERO
-	G.main.cine.play(cutscene_shots(shots))
+	G.main.cine.play(shots if story else cutscene_shots(shots))
 	await G.main.cine.finished
+	if story:
+		Cutscenes.clear()
 	if G.main.cam_rig:
 		G.main.cam_rig.cam.current = true
 		G.main.cam_rig.snap()

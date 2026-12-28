@@ -863,66 +863,8 @@ func bonfire_order() -> void:
 # ================================================================ Cutscenes
 
 func cutscenes(selected := "") -> void:
-	var v := _window("Cutscenes – Kamerafahrten dieses Gebiets", Vector2i(640, 640))
-	var names: Array = ed.doc.cutscenes.keys()
-	if selected == "" and not names.is_empty():
-		selected = names[0]
-	var bar := HBoxContainer.new()
-	v.add_child(bar)
-	if not names.is_empty():
-		var o := F.option(names.map(func(n): return [n, n]), selected, func(x): cutscenes.call_deferred(x))
-		o.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		bar.add_child(o)
-	bar.add_child(F.button("+ Neue Cutscene", func():
-		var n := 1
-		while ed.doc.cutscenes.has("Cutscene %d" % n):
-			n += 1
-		var nm := "Cutscene %d" % n
-		ed.change("Cutscene anlegen", [], func(): ed.doc.cutscenes[nm] = [])
-		cutscenes.call_deferred(nm)))
-	if selected == "" or not ed.doc.cutscenes.has(selected):
-		F.hint(v, "Eine Cutscene besteht aus Einstellungen: Kamera von A nach B, Blickziel, Dauer und Text. Abspielen lassen sie sich über Hebel, Event-Boxen oder Teleporter.")
-		return
-	bar.add_child(F.button("Löschen", func():
-		ed.change("Cutscene löschen", [], func(): ed.doc.cutscenes.erase(selected))
-		cutscenes.call_deferred()))
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	v.add_child(scroll)
-	var list := VBoxContainer.new()
-	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(list)
-	var shots: Array = ed.doc.cutscenes[selected]
-	var put := func(i: int, k: String, val):
-		ed.change("Einstellung ändern", [], func(): ed.doc.cutscenes[selected][i][k] = val, true)
-	for i in shots.size():
-		var s: Dictionary = shots[i]
-		var head := HBoxContainer.new()
-		var l := F.label("Einstellung %d" % (i + 1))
-		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		head.add_child(l)
-		head.add_child(F.button("Start = Kamera", func():
-			var c: Array = ed.camera_shot()
-			put.call(i, "from", c[0])
-			put.call(i, "look", c[1])))
-		head.add_child(F.button("Ende = Kamera", func():
-			var c: Array = ed.camera_shot()
-			put.call(i, "to", c[0])
-			put.call(i, "look_to", c[1])))
-		head.add_child(F.button("Ansehen", func(): ed.fly_to(s.get("from"), s.get("look"))))
-		head.add_child(F.button("✕", func():
-			ed.change("Einstellung löschen", [], func(): ed.doc.cutscenes[selected].remove_at(i))
-			cutscenes.call_deferred(selected)))
-		list.add_child(head)
-		F.row(list, "Dauer (s)", F.spin(float(s.get("time", 3.0)), 0.3, 60, 0.1, func(x): put.call(i, "time", x)), 100)
-		F.row(list, "Sprecher", F.text(String(s.get("speaker", "")), "leer = niemand", func(x): put.call(i, "speaker", x)), 100)
-		F.row(list, "Text", F.text(String(s.get("text", "")), "Untertitel", func(x): put.call(i, "text", x)), 100)
-		list.add_child(HSeparator.new())
-	list.add_child(F.button("+ Einstellung aus aktueller Kamera", func():
-		var c: Array = ed.camera_shot()
-		ed.change("Einstellung anlegen", [], func(): ed.doc.cutscenes[selected].append({"from": c[0], "look": c[1], "to": c[0], "look_to": c[1], "time": 3.0, "text": "", "speaker": ""}))
-		cutscenes.call_deferred(selected)))
+	close()
+	ed.show_cutscenes(true, selected)
 
 
 # ================================================================ Hilfe

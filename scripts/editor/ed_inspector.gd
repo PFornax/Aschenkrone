@@ -355,7 +355,7 @@ func _default_action(type: String) -> Dictionary:
 		"open_door":
 			var d: Array = ed.door_ids()
 			return {"type": type, "door": d[0][0] if not d.is_empty() else ""}
-		"cutscene": return {"type": type, "name": ed.doc.cutscenes.keys()[0] if not ed.doc.cutscenes.is_empty() else ""}
+		"cutscene": return {"type": type, "name": ed.doc.cutscenes.keys()[0] if not ed.doc.cutscenes.is_empty() else "story:arrival"}
 		"message": return {"type": type, "text": "…"}
 		"sound": return {"type": type, "name": "bell-2"}
 		"music": return {"type": type, "name": "boss1"}
@@ -407,7 +407,7 @@ func _actions(s: Node, id: String) -> void:
 			"open_door":
 				F.row(v, "Tür", F.option(ed.door_ids(), a.get("door", ""), func(x): put.call("door", x)), 70)
 			"cutscene":
-				F.row(v, "Cutscene", F.option(ed.doc.cutscenes.keys().map(func(n): return [n, n]), a.get("name", ""), func(x): put.call("name", x)), 70)
+				F.row(v, "Cutscene", F.option(ed.doc.cutscenes.keys().map(func(n): return [n, n]) + LevelEvents.story_cutscenes(), a.get("name", ""), func(x): put.call("name", x)), 70)
 				v.add_child(F.button("Cutscenes bearbeiten …", ed.dialogs.cutscenes))
 			"message":
 				F.row(v, "Text", F.text(String(a.get("text", "")), "Text", func(x): put.call("text", x)), 70)

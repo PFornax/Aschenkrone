@@ -16,6 +16,7 @@ const Gizmo = preload("res://scripts/editor/ed_gizmo.gd")
 const Inspector = preload("res://scripts/editor/ed_inspector.gd")
 const Dialogs = preload("res://scripts/editor/ed_dialogs.gd")
 const Browser = preload("res://scripts/editor/ed_browser.gd")
+const CutscenePanel = preload("res://scripts/editor/ed_cutscene.gd")
 
 const VOLUMES = ["teleport", "event", "wall", "passage", "hint"]
 const ACTORS = ["enemy", "boss", "npc"]
@@ -95,6 +96,7 @@ var outliner_dirty := false
 var name_cache: Dictionary = {}
 var pending: Dictionary = {}
 var browser: PanelContainer
+var cine_panel: PanelContainer
 var env_dirty := false
 var grid_center := Vector3.INF
 var autosave_t := 0.0
@@ -277,7 +279,7 @@ func _build_ui():
 		bar.add_child(b)
 		mode_buttons.append(b)
 	bar.add_child(VSeparator.new())
-	bar.add_child(F.button("▶ Testen", test_here, "An dieser Stelle spielen, ohne zu speichern (F5 führt zurück)"))
+	bar.add_child(F.button("▶ Testen", func(): test_here(), "An dieser Stelle spielen, ohne zu speichern (F5 führt zurück)"))
 
 	# ---- Mitte: Werkzeuge | 3D-Ansicht | Outliner und Inspektor
 	var over_browser := VSplitContainer.new()
@@ -325,6 +327,10 @@ func _build_ui():
 	modal_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
 	modal_label.add_theme_font_override("font", T.font(600))
 	overlay.add_child(modal_label)
+
+	cine_panel = CutscenePanel.new()
+	cine_panel.visible = false
+	split.add_child(cine_panel)
 
 	dock = VSplitContainer.new()
 	dock.custom_minimum_size.x = 390
@@ -420,7 +426,7 @@ func refresh_menus() -> void:
 		["Speichern", save, "save"], null,
 		["Asset importieren …", func(): dialogs.import_asset(), "import"],
 		["Material importieren …", func(): dialogs.import_material()], null,
-		["Hier testen", test_here, "test"],
+		["Hier testen", func(): test_here(), "test"],
 		["Zum Spiel (Hauptmenü)", func(): _guard("Zum Spiel wechseln?", _to_game)],
 		["Editor beenden", func(): _guard("Editor beenden?", func(): get_tree().quit())]])
 	_menu("Bearbeiten", [
@@ -462,7 +468,7 @@ func refresh_menus() -> void:
 		["Himmel, Wetter, Atmosphäre …", func(): if world: dialogs.atmosphere()],
 		["Glutmal-Reihenfolge …", func(): if world: dialogs.bonfire_order()],
 		["Ortsnamen …", func(): if world: dialogs.area_names()],
-		["Cutscenes …", func(): if world: dialogs.cutscenes()]])
+		["Cutscenes …", func(): show_cutscenes(true)]])
 	_menu("Hilfe", [["Kurzanleitung", func(): dialogs.help(), "help"]])
 
 
@@ -568,6 +574,8 @@ func _freeze(n: Node) -> void:
 
 
 func _close_world() -> void:
+	if cine_panel != null and cine_panel.visible:
+		show_cutscenes(false)
 	selection.clear()
 	active = ""
 	hidden_ids.clear()
@@ -670,7 +678,7 @@ func _to_game() -> void:
 
 
 # Spielt den aktuellen Stand, ohne ihn zu speichern
-func test_here() -> void:
+func test_here(play := "") -> void:
 	if world == null:
 		return
 	get_viewport().gui_release_focus()
@@ -681,7 +689,7 @@ func test_here() -> void:
 	var fwd := -camera.global_basis.z
 	G.editor_test = {"area": doc.area, "pos": pos + Vector3(0, 0.2, 0), "yaw": atan2(fwd.x, fwd.z),
 		"cam": [camera.global_position, cam_yaw, cam_pitch, pivot_dist], "stash": doc.stash(),
-		"data": JSON.parse_string(JSON.stringify(doc.to_data())), "game": doc.game.duplicate(true)}
+		"play": play, "data": JSON.parse_string(JSON.stringify(doc.to_data())), "game": doc.game.duplicate(true)}
 	_to_game()
 
 
@@ -749,6 +757,8 @@ func _after_history(text: String) -> void:
 	queue_env()
 	refresh_outliner()
 	inspector.rebuild.call_deferred()
+	if cine_panel.visible:
+		cine_panel.refresh.call_deferred()
 	status(text)
 
 
@@ -1250,6 +1260,20 @@ func _outliner_pick() -> void:
 
 
 # ================================================================ Hinzufügen
+
+func show_cutscenes(on: bool, pick := "") -> void:
+	if world == null:
+		return
+	if cine_panel.ed == null:
+		cine_panel.setup(self)
+	cine_panel.visible = on
+	dock.visible = not on and (bool(prefs.v("show_outliner")) or bool(prefs.v("show_inspector")))
+	if on:
+		cine_panel.refresh(pick)
+	else:
+		cine_panel.stop()
+	lines_dirty = true
+
 
 # ---- Content-Browser und Ziehen in die Ansicht
 
@@ -2173,6 +2197,8 @@ func _rebuild_selection_lines() -> void:
 		if prefs.v("triggers") and doc.alive(id) and doc.recs[id].type in VOLUMES and not id in selection and not hidden_ids.has(id):
 			var rec: Dictionary = doc.recs[id]
 			view.box_lines(segs, Transform3D(Basis(Vector3.UP, rec.r.y), rec.p), vol_size(rec), {"teleport": Color(0.2, 0.9, 1.0, 0.6), "wall": Color(1.0, 0.25, 0.3, 0.6), "passage": Color(0.3, 1.0, 0.45, 0.6), "hint": Color(0.6, 0.5, 1.0, 0.5)}.get(rec.type, Color(1.0, 0.62, 0.15, 0.6)))
+	if cine_panel.visible:
+		cine_panel.draw_paths(segs)
 	var g := _active_group()
 	if not g.is_empty():
 		var o: Vector3 = g.origin
