@@ -1,4 +1,4 @@
-ASCHENKRONE  (Zwischenstand 5)
+CROWN OF ASHES  (Zwischenstand 6)
 
 Starten (Windows, 64 Bit): Aschenkrone.exe doppelklicken.
 Falls Windows SmartScreen warnt: "Weitere Informationen" -> "Trotzdem ausführen" (das Programm ist nicht signiert).
@@ -19,6 +19,10 @@ STEUERUNG
   I  Inventar             J  Aufgaben
 
 NEU IN DIESEM STAND
+  Das Spiel heißt jetzt "Crown of Ashes" und hat eine neue Oberfläche und neue Schriften.
+  Zwei Sprachen: Einstellungen -> Sprache / Language (Deutsch oder English).
+  Die Dialoge sind altertümlich gehalten (Ihr/Euch bzw. Early Modern English).
+  Spielstand und Einstellungen aus "Aschenkrone" werden beim ersten Start übernommen.
   Neue Kamera: nah an der Figur im Stand, weiter weg beim Sprinten, folgt weich und dreht beim
   Seitwärtslaufen leicht mit (abschaltbar: Einstellungen -> Kamera dreht mit). Bei Bossen Übersicht.
   Neues Spiel beginnt im Gräberfeld der Wache (Tutorial mit eigenem Boss).
@@ -40,4 +44,4 @@ ENTWICKLERMODUS
   Einstellungen -> Entwicklermodus: An. Zeigt FPS, Position und Gegnerzahl.
   F4 Unverwundbar an/aus, F7 Bossphase überspringen, F9 Boss sofort besiegen (auch im Pausemenü).
 
-Spielstand: %APPDATA%\Godot\app_userdata\Aschenkrone\
+Spielstand: %APPDATA%\Godot\app_userdata\Crown of Ashes\

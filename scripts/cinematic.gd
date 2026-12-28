@@ -107,7 +107,7 @@ func flash(col: Color, rise: = 0.15, hold: = 0.15, fall: = 0.6, strength: = 1.0)
 	flash_tw.tween_property(flash_rect, "color:a", 0.0, fall)
 
 static func read_time(text: String) -> float:
-	return 1.5 + text.length() * 0.058
+	return 1.5 + String(TranslationServer.translate(text)).length() * 0.058
 
 func play(list: Array):
 	shots = list

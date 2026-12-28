@@ -77,9 +77,9 @@ static func color_of(t: String) -> Color:
 
 # Kurzform fuer Menues: "Schnitt + 40 % Feuer"
 static func label(w: Dictionary) -> String:
-	var s: = name_of(w.get("dt", "schnitt"))
+	var s: = G.t(name_of(w.get("dt", "schnitt")))
 	if w.get("el", "") != "" and w.get("elp", 0.0) > 0.0:
-		s += " + %d %% %s" % [int(round(w.elp * 100.0)), name_of(w.el)]
+		s += " + %d %% %s" % [int(round(w.elp * 100.0)), G.t(name_of(w.el))]
 	return s
 
 # Faktor eines Angriffs gegen eine Tabelle von Resistenzen

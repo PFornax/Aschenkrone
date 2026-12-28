@@ -10,8 +10,8 @@ config_version=5
 
 [application]
 
-config/name="Aschenkrone"
-config/description="Ein Soulslike in Godot 4"
+config/name="Crown of Ashes"
+config/description="A soulslike in a realm without a sun"
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.4", "Forward Plus")
 boot_splash/bg_color=Color(0, 0, 0, 1)
@@ -55,3 +55,11 @@ gfx_relief={
 "type": "float",
 "value": 20.0
 }
+
+[internationalization]
+
+locale/fallback="de"
+
+[gui]
+
+theme/custom_font="res://assets/fonts/EBGaramond.ttf"

@@ -9,7 +9,7 @@ const CFG_PATH: = "user://aschenkrone_cfg.json"
 
 var S: = {}
 var main = null
-var cfg: = {"sens": 1.0, "music": 0.7, "sfx": 0.85, "quality": 2, "invert_y": false, "cam_turn": true, "fullscreen": true, "dev": false, "god": false, "res": "native", "brightness": 1.0, "dev_show": false, "preset": "hoch"}
+var cfg: = {"sens": 1.0, "music": 0.7, "sfx": 0.85, "quality": 2, "invert_y": false, "cam_turn": true, "fullscreen": true, "dev": false, "god": false, "res": "native", "brightness": 1.0, "dev_show": false, "preset": "hoch", "lang": "de"}
 var autotest: = false
 # Zeitweilige Stärkungen durch Gegenstände (Sekunden).
 var buffs: = {"atk": 0.0, "def": 0.0, "stam": 0.0, "heal": 0.0}
@@ -258,6 +258,16 @@ func load_game() -> bool:
 		S.flags.npc_kills = int(S.flags.npc_kills)
 	return true
 
+# Das Spiel hieß früher "Aschenkrone" und Godot legt den Speicherordner nach dem
+# Namen an: Spielstand und Einstellungen einmalig herüberholen. Die alten Dateien
+# bleiben liegen.
+func _adopt_old_saves():
+	var old: = OS.get_user_data_dir().get_base_dir().path_join("Aschenkrone")
+	for path in [SAVE_PATH, CFG_PATH]:
+		var src: = old.path_join(path.get_file())
+		if not FileAccess.file_exists(path) and FileAccess.file_exists(src):
+			DirAccess.copy_absolute(src, ProjectSettings.globalize_path(path))
+
 func save_cfg():
 	var f = FileAccess.open(CFG_PATH, FileAccess.WRITE)
 	if f:
@@ -276,7 +286,9 @@ func load_cfg():
 
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_adopt_old_saves()
 	load_cfg()
+	_load_lang()
 	_key("forward", [KEY_W, KEY_UP])
 	_key("back", [KEY_S, KEY_DOWN])
 	_key("left", [KEY_A, KEY_LEFT])
@@ -357,3 +369,28 @@ func _axis(a, ax, v):
 func _process(delta):
 	if not S.is_empty() and main and main.in_game and not get_tree().paused:
 		S.time += delta
+
+
+# Sprachen: Die Quelltexte sind Deutsch. "de" ersetzt Dialoge durch die altertümliche
+# Fassung, "en" übersetzt alles (Dialoge in Early Modern English).
+const LANGS: = {"de": "Deutsch", "en": "English"}
+
+func _load_lang():
+	for pair in [["de", "res://assets/lang/de_alt.json"], ["en", "res://assets/lang/en.json"]]:
+		var data = JSON.parse_string(FileAccess.get_file_as_string(pair[1]))
+		var tr_res: = Translation.new()
+		tr_res.locale = pair[0]
+		for k in data:
+			tr_res.add_message(k, data[k])
+		TranslationServer.add_translation(tr_res)
+	set_lang(cfg.get("lang", "de"))
+
+func set_lang(id: String):
+	cfg.lang = id if LANGS.has(id) else "de"
+	TranslationServer.set_locale(cfg.lang)
+	if is_inside_tree():
+		get_tree().call_group("name_tag", "retranslate")
+
+# Übersetzung eines Quelltexts, auch für statische Funktionen
+func t(s: String) -> String:
+	return String(TranslationServer.translate(s)) if s != "" else ""

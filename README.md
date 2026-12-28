@@ -1,6 +1,7 @@
-# Aschenkrone
+# Crown of Ashes
 
-Ein Soulslike in Godot 4.4.1 (GDScript).
+Ein Soulslike in Godot 4.4.1 (GDScript), früher „Aschenkrone“. Sprachen: Deutsch und Englisch,
+umstellbar unter Einstellungen → Sprache / Language. Die Übersetzungen liegen in `assets/lang/`.
 
 ## Spielen und bearbeiten
 

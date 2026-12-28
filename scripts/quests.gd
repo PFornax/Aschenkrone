@@ -64,12 +64,12 @@ static func set_stage(q: String, s: int):
 		hud.banner("QUEST ERFÜLLT", DATA[q].name, 3.5, Color(1.0, 0.82, 0.35))
 		A.play("bell-1", -6)
 	elif s == FAILED:
-		hud.notify("Quest gescheitert: " + DATA[q].name)
+		hud.notify(G.t("Quest gescheitert: ") + G.t(DATA[q].name))
 	elif old == 0:
-		hud.notify("Neue Quest: " + DATA[q].name)
+		hud.notify(G.t("Neue Quest: ") + G.t(DATA[q].name))
 		A.play("confirmation_001", -6)
 	else:
-		hud.notify("Quest aktualisiert: " + DATA[q].name)
+		hud.notify(G.t("Quest aktualisiert: ") + G.t(DATA[q].name))
 
 # Weiter, aber nie zurück.
 static func advance(q: String, s: int):

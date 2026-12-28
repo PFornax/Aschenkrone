@@ -82,7 +82,7 @@ static func _wegweiser(w: World, pos: Vector3, yaw: float, title: String, lines:
 	w.deco_box(pos + Vector3(0, 0.9, 0), Vector3(0.16, 1.8, 0.16), "wood")
 	for i in 2:
 		w.deco_box(pos + Vector3(0, 1.62 - i * 0.34, 0), Vector3(1.25, 0.26, 0.06), "wood", Vector3(0, yaw + i * 1.4, i * 0.05 - 0.03))
-	var n = Interactable.new("Lesen: " + title, func(): G.main.menus.dialog(title, lines, Callable()), 0.4)
+	var n = Interactable.new(G.t("Lesen: ") + G.t(title), func(): G.main.menus.dialog(title, lines, Callable()), 0.4)
 	w.add_child(n)
 	n.position = pos
 

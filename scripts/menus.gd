@@ -27,22 +27,7 @@ func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 func theme() -> Theme:
-	var t = Theme.new()
-	var n = _box(Color(0.07, 0.06, 0.05, 0.85), Color(0.35, 0.3, 0.2), 1)
-	var h = _box(Color(0.22, 0.17, 0.09, 0.95), GOLD, 2)
-	for st in ["normal", "disabled"]:
-		t.set_stylebox(st, "Button", n)
-	for st in ["hover", "pressed", "focus"]:
-		t.set_stylebox(st, "Button", h)
-	t.set_color("font_color", "Button", Color(0.86, 0.82, 0.72))
-	t.set_color("font_hover_color", "Button", Color(1.0, 0.93, 0.7))
-	t.set_color("font_focus_color", "Button", Color(1.0, 0.93, 0.7))
-	t.set_color("font_disabled_color", "Button", Color(0.45, 0.43, 0.4))
-	t.set_font_size("font_size", "Button", 19)
-	t.set_color("font_color", "Label", Color(0.86, 0.83, 0.75))
-	t.set_font_size("font_size", "Label", 18)
-	t.set_stylebox("panel", "PanelContainer", _box(Color(0.025, 0.022, 0.02, 0.9), Color(0.45, 0.38, 0.24), 2, 22))
-	return t
+	return UI.theme()
 
 func _box(bg: Color, border: Color, bw: int, margin: = 9) -> StyleBoxFlat:
 	var s = StyleBoxFlat.new()
@@ -51,6 +36,49 @@ func _box(bg: Color, border: Color, bw: int, margin: = 9) -> StyleBoxFlat:
 	s.set_border_width_all(bw)
 	s.set_content_margin_all(margin)
 	return s
+
+# Hervorgehobene Zeile (angelegt, gewählter Reiter, aktueller Ort)
+func _marked() -> StyleBoxTexture:
+	return UI.box(UI.GLOW_TEX, 130, 4)
+
+# Überschrift in der Zierschrift, mittig, darunter die Trennlinie
+func _title(parent: Node, text: String, sz: = 34) -> Label:
+	var l: = _label(parent, text, sz, UI.TITLE, true)
+	UI.heading(l, sz)
+	return l
+
+# Kopfzeile wie an den Glutmalen: Zeichen und Name nebeneinander
+func _header(parent: Node, text: String) -> Label:
+	var h: = HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	parent.add_child(h)
+	var mark: = TextureRect.new()
+	mark.texture = UI.EMBLEM_TEX
+	mark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	mark.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	mark.custom_minimum_size = Vector2(52, 52)
+	h.add_child(mark)
+	var l: = _label(h, text, 34)
+	UI.heading(l, 34)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	return l
+
+# Tastenhinweise unten links
+func _keys(text: String):
+	var l: = Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", 18)
+	l.add_theme_color_override("font_color", UI.DIM)
+	root.add_child(l)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	l.add_theme_constant_override("outline_size", 5)
+	l.anchor_top = 1.0
+	l.anchor_bottom = 1.0
+	l.anchor_right = 1.0
+	l.offset_top = -40
+	l.offset_bottom = -10
 
 func close():
 	if root:
@@ -122,27 +150,32 @@ func show_list(title: String, entries: Array, back: Callable, info: = "", anchor
 	_begin(dim, pause)
 	back_cb = back
 	var v = _panel(anchor, width)
-	_label(v, title, 30, Color(0.95, 0.85, 0.55), true)
+	v.add_theme_constant_override("separation", 6)
+	_header(v, title)
+	UI.divider(v)
 	if info != "":
-		_label(v, info, 17, Color(0.75, 0.72, 0.65), true)
-	v.add_child(HSeparator.new())
+		_label(v, info, 18, UI.DIM)
 	var s = get_viewport().get_visible_rect().size
 	var sc = ScrollContainer.new()
-	sc.custom_minimum_size = Vector2(0, min(entries.size() * 49.0 + 4.0, s.y - 330.0))
+	sc.custom_minimum_size = Vector2(0, min(entries.size() * 44.0 + 4.0, s.y - 340.0))
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	sc.follow_focus = true
 	v.add_child(sc)
 	var list = VBoxContainer.new()
+	list.add_theme_constant_override("separation", 2)
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.add_child(list)
-	var desc = _label(v, "", 16, Color(0.7, 0.68, 0.6), true)
-	desc.custom_minimum_size = Vector2(0, 52)
+	UI.divider(v)
+	var desc = _label(v, "", 18, UI.DIM)
+	desc.add_theme_font_override("font", UI.ITALIC_FONT)
+	desc.custom_minimum_size = Vector2(0, 54)
 	var first: Button = null
 	for e in entries:
 		var b = Button.new()
 		b.text = e.text
 		b.disabled = e.get("disabled", false)
-		b.custom_minimum_size = Vector2(0, 40)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.custom_minimum_size = Vector2(0, 42)
 		b.clip_text = true
 		list.add_child(b)
 		var d = e.get("desc", "")
@@ -156,14 +189,77 @@ func show_list(title: String, entries: Array, back: Callable, info: = "", anchor
 			first = b
 	var bb: Button = null
 	if back.is_valid():
-		bb = Button.new()
-		bb.text = "Zurück"
-		bb.pressed.connect( func():
-			A.play("back_001", -6)
-			back.call())
-		v.add_child(bb)
+		bb = _back_button(v, back)
+	_keys("[W/S] Wählen     [E] Bestätigen     [Esc] Zurück")
 	if first or bb:
 		(first if first else bb).grab_focus.call_deferred()
+
+# Titelbild: großes Logo, darunter die Einträge ohne Fenster
+func show_title(entries: Array):
+	_begin(0.18)
+	screen = "title"
+	back_cb = Callable()
+	var s: = get_viewport().get_visible_rect().size
+	var shade: = TextureRect.new()
+	var g: = GradientTexture2D.new()
+	g.gradient = Gradient.new()
+	g.gradient.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+	g.gradient.colors = PackedColorArray([Color(0, 0, 0, 0.8), Color(0, 0, 0, 0.15), Color(0, 0, 0, 0.9)])
+	g.fill_to = Vector2(0, 1)
+	shade.texture = g
+	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(shade)
+	var logo: = TextureRect.new()
+	logo.texture = UI.LOGO_TEX
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var lw: float = min(s.x * 0.74, s.y * 0.6 * 2.5)
+	logo.size = Vector2(lw, lw * 0.4)
+	logo.position = Vector2((s.x - lw) / 2.0, s.y * 0.04)
+	root.add_child(logo)
+	var sub: = Label.new()
+	sub.text = "Ein Soulslike in einem Reich ohne Sonne"
+	sub.add_theme_font_override("font", UI.ITALIC_FONT)
+	sub.add_theme_font_size_override("font_size", 22)
+	sub.add_theme_color_override("font_color", UI.DIM)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	sub.add_theme_constant_override("outline_size", 6)
+	sub.size = Vector2(s.x, 32)
+	sub.position = Vector2(0, logo.position.y + lw * 0.4 * 0.80)
+	root.add_child(sub)
+	var list: = VBoxContainer.new()
+	list.add_theme_constant_override("separation", 2)
+	list.size = Vector2(520, entries.size() * 44.0)
+	list.position = Vector2((s.x - 520) / 2.0, min(s.y * 0.66, s.y - entries.size() * 44.0 - 70.0))
+	root.add_child(list)
+	var clear: = StyleBoxEmpty.new()
+	var first: Button = null
+	for e in entries:
+		var b: = Button.new()
+		b.text = e.text
+		b.custom_minimum_size = Vector2(0, 42)
+		b.add_theme_stylebox_override("normal", clear)
+		b.add_theme_font_override("font", UI.TITLE_FONT)
+		b.add_theme_font_size_override("font_size", 27)
+		b.pressed.connect( func():
+			A.play("click_001", -6)
+			e.cb.call())
+		list.add_child(b)
+		if first == null:
+			first = b
+	var foot: = Label.new()
+	foot.text = "Crown of Ashes"
+	foot.add_theme_font_size_override("font_size", 16)
+	foot.add_theme_color_override("font_color", Color(0.5, 0.47, 0.4))
+	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	foot.size = Vector2(s.x, 24)
+	foot.position = Vector2(0, s.y - 36)
+	root.add_child(foot)
+	first.grab_focus.call_deferred()
 
 func _unhandled_input(e):
 	if not open:
@@ -201,22 +297,24 @@ func dialog(speaker: String, lines: Array, done: = Callable(), choices: Array = 
 	_begin(0.1)
 	back_cb = Callable()
 	var pc = PanelContainer.new()
+	pc.add_theme_stylebox_override("panel", UI.panel(90, 22))
 	root.add_child(pc)
-	pc.anchor_left = 0.17
-	pc.anchor_right = 0.83
+	pc.anchor_left = 0.14
+	pc.anchor_right = 0.86
 	pc.anchor_top = 0.96
 	pc.anchor_bottom = 0.96
 	pc.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	var v = VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
 	pc.add_child(v)
-	_label(v, speaker, 24, Color(0.95, 0.85, 0.55))
-	dialog_label = _label(v, lines[0], 22)
+	_title(v, speaker, 28)
+	UI.divider(v)
+	dialog_label = _label(v, lines[0], 23, UI.TEXT, true)
 	dialog_label.custom_minimum_size = Vector2(0, 70)
 	choice_box = VBoxContainer.new()
 	choice_box.add_theme_constant_override("separation", 5)
 	v.add_child(choice_box)
-	dialog_hint = _label(v, "[E] Weiter", 15, Color(0.6, 0.57, 0.5))
+	dialog_hint = _label(v, "[E] Weiter", 16, UI.DIM, true)
 	dialog_lines = lines
 	dialog_choices = choices
 	dialog_i = 0
@@ -231,7 +329,6 @@ func _show_choices():
 	for c in dialog_choices:
 		var b = Button.new()
 		b.text = c[0]
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		b.custom_minimum_size = Vector2(0, 36)
 		b.disabled = true
@@ -280,13 +377,13 @@ func bonfire(id: String):
 		{"text": "Flaschen aufteilen", "cb": func(): flasks(id), "desc": "Ladungen zwischen Lebens- und Manaflaschen verteilen."}, 
 		{"text": "Inventar", "cb": func(): inventory( func(): bonfire(id)), "desc": "Waffen, Schild, Rüstung, Talisman, Zauber und Gegenstände."}, 
 		{"text": "Aufstehen", "cb": func(): close()}, 
-	], func(): close(), "Runen: %d" % G.S.runes, 0.89, false, 0.0, 320)
+	], func(): close(), G.t("Runen: %d") % G.S.runes, 0.89, false, 0.0, 320)
 
 func level_up(id: String):
 	_begin(0.4)
 	back_cb = func(): bonfire(id)
 	var v = _panel(0.5, 820)
-	_label(v, "Stufe aufsteigen", 30, Color(0.95, 0.85, 0.55), true)
+	_title(v, "Stufe aufsteigen")
 	var n = 0
 	var cost = 0
 	for k in pending:
@@ -294,7 +391,7 @@ func level_up(id: String):
 	for i in n:
 		cost += G.level_cost(G.S.level + i)
 	var next_cost = G.level_cost(G.S.level + n)
-	_label(v, "Stufe %d → %d      Runen: %d      Kosten: %d      Nächste Stufe: %d" % [G.S.level, G.S.level + n, G.S.runes, cost, next_cost], 18, Color(0.9, 0.87, 0.75), true)
+	_label(v, G.t("Stufe %d → %d      Runen: %d      Kosten: %d      Nächste Stufe: %d") % [G.S.level, G.S.level + n, G.S.runes, cost, next_cost], 18, Color(0.9, 0.87, 0.75), true)
 	v.add_child(HSeparator.new())
 	var h = HBoxContainer.new()
 	h.add_theme_constant_override("separation", 28)
@@ -393,7 +490,7 @@ func travel(id: String):
 	screen = "travel"
 	back_cb = func(): bonfire(id)
 	var v = _panel(0.5, 760)
-	_label(v, "Reisen", 32, Color(0.95, 0.85, 0.55), true)
+	_title(v, "Reisen")
 	_label(v, "Wähle zuerst den Ort.", 16, Color(0.7, 0.67, 0.6), true)
 	v.add_child(HSeparator.new())
 	var list = _scroll(v, 0.0)
@@ -407,8 +504,8 @@ func travel(id: String):
 			continue
 		count += 1
 		var total = _total(area)
-		var tag = "%d/%d Glutmale" % [fires.size(), total] if total > 1 else "1 Glutmal"
-		var b = _card(list, Areas.NAMES.get(area, area), place[1], tag + ("  ·  du bist hier" if area == here else ""), area == here)
+		var tag = G.t("%d/%d Glutmale") % [fires.size(), total] if total > 1 else G.t("1 Glutmal")
+		var b = _card(list, Areas.NAMES.get(area, area), place[1], tag + (G.t("  ·  du bist hier") if area == here else ""), area == here)
 		b.set_meta("area", area)
 		b.pressed.connect( func():
 			A.play("click_001", -6)
@@ -424,7 +521,7 @@ func travel_area(id: String, area: String):
 	screen = "travel_area"
 	back_cb = func(): travel(id)
 	var v = _panel(0.5, 640)
-	_label(v, Areas.NAMES.get(area, area), 30, Color(0.95, 0.85, 0.55), true)
+	_title(v, Areas.NAMES.get(area, area))
 	for place in PLACES:
 		if place[0] == area:
 			_label(v, place[1], 16, Color(0.7, 0.67, 0.6), true)
@@ -467,7 +564,7 @@ func _card(parent: Node, title: String, desc: String, tag: String, marked: bool,
 	var b = Button.new()
 	b.custom_minimum_size = Vector2(0, height)
 	if marked:
-		b.add_theme_stylebox_override("normal", _box(Color(0.15, 0.12, 0.06, 0.95), GOLD, 2))
+		b.add_theme_stylebox_override("normal", _marked())
 	parent.add_child(b)
 	var h = HBoxContainer.new()
 	h.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -481,7 +578,7 @@ func _card(parent: Node, title: String, desc: String, tag: String, marked: bool,
 	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	left.add_theme_constant_override("separation", 2)
 	h.add_child(left)
-	var lines = [[title, 21, Color(0.95, 0.9, 0.75)]]
+	var lines = [[title, 22, Color(0.95, 0.9, 0.75)]]
 	if desc != "":
 		lines.append([desc, 15, Color(0.66, 0.63, 0.56)])
 	for t in lines:
@@ -517,7 +614,7 @@ func flasks(id: String):
 	show_list("Flaschen aufteilen", [
 		{"text": "Mehr Leben (+1 Karmesin)", "cb": func(): change.call(1), "disabled": S.flask_hp >= S.flask_total}, 
 		{"text": "Mehr Mana (+1 Azur)", "cb": func(): change.call(-1), "disabled": S.flask_hp <= 0}, 
-	], func(): bonfire(id), "Karmesin: %d    Azur: %d\nHeilt %d Leben oder %d Mana pro Schluck." % [S.flask_hp, S.flask_total - S.flask_hp, G.flask_heal(), G.flask_mana()], 0.27)
+	], func(): bonfire(id), G.t("Karmesin: %d    Azur: %d\nHeilt %d Leben oder %d Mana pro Schluck.") % [S.flask_hp, S.flask_total - S.flask_hp, G.flask_heal(), G.flask_mana()], 0.27)
 
 
 const TABS: = [["weapon", "Waffen"], ["shield", "Schilde"], ["armor", "Rüstungen"], ["ring", "Talismane"], ["spell", "Künste"], ["item", "Gegenstände"], ["key", "Wichtiges"]]
@@ -575,13 +672,15 @@ func inventory(back: Callable, pause: = false):
 	var S = G.S
 	var frame = PanelContainer.new()
 	root.add_child(frame)
-	frame.anchor_left = 0.05
-	frame.anchor_right = 0.95
-	frame.anchor_top = 0.05
-	frame.anchor_bottom = 0.95
+	frame.anchor_left = 0.02
+	frame.anchor_right = 0.98
+	frame.anchor_top = 0.02
+	frame.anchor_bottom = 0.945
 	var v = VBoxContainer.new()
-	v.add_theme_constant_override("separation", 10)
+	v.add_theme_constant_override("separation", 8)
 	frame.add_child(v)
+	_header(v, "Inventar")
+	UI.divider(v)
 	var tabs = HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 6)
 	v.add_child(tabs)
@@ -591,7 +690,7 @@ func inventory(back: Callable, pause: = false):
 		b.text = t[1]
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if key == inv_tab:
-			b.add_theme_stylebox_override("normal", _box(Color(0.25, 0.19, 0.09), GOLD, 2))
+			b.add_theme_stylebox_override("normal", _marked())
 		b.pressed.connect( func():
 			A.play("click_001", -8)
 			inv_tab = key
@@ -606,17 +705,20 @@ func inventory(back: Callable, pause: = false):
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	sc.follow_focus = true
 	sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sc.size_flags_stretch_ratio = 1.35
+	sc.size_flags_stretch_ratio = 1.3
 	h.add_child(sc)
 	var grid = GridContainer.new()
-	grid.columns = 4
+	grid.columns = 5 if get_viewport().get_visible_rect().size.x >= 1500 else 4
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.add_child(grid)
 	var side = PanelContainer.new()
+	side.add_theme_stylebox_override("panel", UI.panel(20, 18, true))
 	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(side)
+	if get_viewport().get_visible_rect().size.x >= 1350:
+		_status(h)
 	var detail = VBoxContainer.new()
 	detail.add_theme_constant_override("separation", 8)
 	side.add_child(detail)
@@ -632,11 +734,14 @@ func inventory(back: Callable, pause: = false):
 		var key: String = id
 		var it = _info(inv_tab, id)
 		var card = Button.new()
-		card.custom_minimum_size = Vector2(180, 150)
+		card.custom_minimum_size = Vector2(128, 144)
+		var normal: = UI.box(UI.SLOT_LIT_TEX if _equipped(inv_tab, id) else UI.SLOT_TEX, 20, 20)
+		var lit: = UI.box(UI.SLOT_LIT_TEX, 20, 20)
+		card.add_theme_stylebox_override("normal", normal)
+		for st in ["hover", "focus", "pressed"]:
+			card.add_theme_stylebox_override(st, lit)
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var eq = _equipped(inv_tab, id)
-		if eq:
-			card.add_theme_stylebox_override("normal", _box(Color(0.16, 0.13, 0.07, 0.95), GOLD, 3))
 		var cv = VBoxContainer.new()
 		cv.set_anchors_preset(Control.PRESET_FULL_RECT)
 		cv.offset_left = 6
@@ -645,15 +750,15 @@ func inventory(back: Callable, pause: = false):
 		cv.offset_bottom = -4
 		cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(cv)
-		var ic = _icon(inv_tab, id, 82)
+		var ic = _icon(inv_tab, id, 80)
 		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		cv.add_child(ic)
-		var name = it.name
+		var name = G.t(it.name)
 		if inv_tab in ["weapon", "armor"] and int(S[inv_tab + "s"].get(id, 0)) > 0:
 			name += " +%d" % int(S[inv_tab + "s"][id])
 		if inv_tab in ["item", "key"] and Items.count(id) > 1:
 			name += " ×%d" % Items.count(id)
-		var l = _label(cv, name, 15, Color(1.0, 0.9, 0.6) if eq else Color(0.86, 0.83, 0.75), true)
+		var l = _label(cv, name, 16, Color(1.0, 0.9, 0.6) if eq else Color(0.86, 0.83, 0.75), true)
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.focus_entered.connect( func():
 			inv_sel = key
@@ -673,7 +778,7 @@ func inventory(back: Callable, pause: = false):
 	var foot = HBoxContainer.new()
 	foot.add_theme_constant_override("separation", 20)
 	v.add_child(foot)
-	var st = _label(foot, "Traglast %.0f / %.0f  →  %s      Runen %d      Glutsteine %d" % [G.equip_weight(), G.max_load(), G.weight_name(), S.runes, S.glut], 17, Color(0.75, 0.72, 0.65))
+	var st = _label(foot, G.t("Traglast %.0f / %.0f  →  %s      Runen %d      Glutsteine %d") % [G.equip_weight(), G.max_load(), G.t(G.weight_name()), S.runes, S.glut], 17, Color(0.75, 0.72, 0.65))
 	st.autowrap_mode = TextServer.AUTOWRAP_OFF
 	st.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var bb = Button.new()
@@ -684,6 +789,33 @@ func inventory(back: Callable, pause: = false):
 		back.call())
 	foot.add_child(bb)
 	(focus if focus else bb).grab_focus.call_deferred()
+
+# Werte der Spielfigur neben dem Inventar
+func _status(parent: Node):
+	var S = G.S
+	var v: = VBoxContainer.new()
+	v.custom_minimum_size = Vector2(250, 0)
+	v.add_theme_constant_override("separation", 1)
+	parent.add_child(v)
+	_section(v, "Werte")
+	var g: = GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 16)
+	g.add_theme_constant_override("v_separation", 0)
+	v.add_child(g)
+	var rows: = [["Stufe", S.level], ["Runen", S.runes], ["", ""]]
+	for k in G.STAT_NAMES:
+		rows.append([G.STAT_NAMES[k], G.stat(k)])
+	rows.append_array([["", ""], ["Leben", G.max_hp()], ["Mana", G.max_mp()], ["Ausdauer", G.max_stam()],
+		["Angriffskraft", int(G.attack_power())], ["Schutz %", int(G.defense() * 100)],
+		["Gewicht", "%.0f / %.0f" % [G.equip_weight(), G.max_load()]]])
+	for r in rows:
+		var name_l: = _label(g, r[0], 18)
+		name_l.autowrap_mode = TextServer.AUTOWRAP_OFF
+		name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var val: = _label(g, str(r[1]), 18, Color(0.95, 0.92, 0.85))
+		val.autowrap_mode = TextServer.AUTOWRAP_OFF
+		val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
 func _use_card(id: String):
 	A.play("click_001", -6)
@@ -707,7 +839,8 @@ func _detail(box: VBoxContainer, tab: String, id: String):
 	head.add_theme_constant_override("separation", 14)
 	box.add_child(head)
 	head.add_child(_icon(tab, id, 110))
-	var title = _label(head, it.name, 28, Color(0.95, 0.85, 0.55))
+	var title = _label(head, it.name, 30)
+	UI.heading(title, 30)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if it.get("desc", "") != "":
 		_label(box, it.desc, 17, Color(0.78, 0.75, 0.68))
@@ -744,22 +877,22 @@ func _detail(box: VBoxContainer, tab: String, id: String):
 		var grades: = []
 		for st in [["str", "Stärke"], ["dex", "Geschick"], ["int", "Weisheit"]]:
 			if it.get(st[0], 0.0) > 0.0:
-				grades.append("%s %s" % [st[1], G.scaling_grade(it[st[0]])])
-		_label(box, "Skalierung: " + "  ·  ".join(grades), 17, Color(0.85, 0.8, 0.6))
-		_label(box, "Schaden: " + Dmg.label(it), 17, Color(0.85, 0.8, 0.6))
+				grades.append("%s %s" % [G.t(st[1]), G.scaling_grade(it[st[0]])])
+		_label(box, G.t("Skalierung: ") + "  ·  ".join(grades), 17, Color(0.85, 0.8, 0.6))
+		_label(box, G.t("Schaden: ") + Dmg.label(it), 17, Color(0.85, 0.8, 0.6))
 		var art: = Arts.of(id)
 		if not art.is_empty():
-			_label(box, "Waffenkunst [T]: %s  (%d Mana)\n%s" % [art.name, art.mp, art.desc], 17, Color(0.7, 0.85, 1.0))
+			_label(box, G.t("Waffenkunst [T]: %s  (%d Mana)\n%s") % [G.t(art.name), art.mp, G.t(art.desc)], 17, Color(0.7, 0.85, 1.0))
 	elif tab == "armor":
 		var parts: = []
 		for k in it.get("res", {}):
 			var v: int = int(round((1.0 - it.res[k]) * 100.0))
-			parts.append("%s %s%d %%" % [Dmg.name_of(k), "+" if v > 0 else "", v])
+			parts.append("%s %s%d %%" % [G.t(Dmg.name_of(k)), "+" if v > 0 else "", v])
 		if not parts.is_empty():
-			_label(box, "Schutz je Art: " + ", ".join(parts), 16, Color(0.85, 0.8, 0.6))
+			_label(box, G.t("Schutz je Art: ") + ", ".join(parts), 16, Color(0.85, 0.8, 0.6))
 	var hint: = ""
 	if tab == "item":
-		hint = "Anzahl: %d\nKlick legt den Gegenstand auf die Schnelltaste [V]. [B] wechselt." % Items.count(id)
+		hint = G.t("Anzahl: %d\nKlick legt den Gegenstand auf die Schnelltaste [V]. [B] wechselt.") % Items.count(id)
 	elif tab == "key":
 		hint = "Wichtiger Gegenstand."
 	else:
@@ -772,7 +905,7 @@ func quest_log(back: Callable, pause: = false):
 	screen = "quests"
 	back_cb = back
 	var v = _panel(0.5, 900)
-	_label(v, "Aufgaben", 30, Color(0.95, 0.85, 0.55), true)
+	_title(v, "Aufgaben")
 	v.add_child(HSeparator.new())
 	var sc = ScrollContainer.new()
 	sc.custom_minimum_size = Vector2(0, min(560.0, get_viewport().get_visible_rect().size.y - 260.0))
@@ -789,7 +922,7 @@ func quest_log(back: Callable, pause: = false):
 		var done = q.stage == Quests.DONE
 		var failed = q.stage == Quests.FAILED
 		var col = Color(0.55, 0.8, 0.5) if done else (Color(0.8, 0.45, 0.4) if failed else Color(1.0, 0.88, 0.55))
-		_label(list, q.name + ("  –  erfüllt" if done else ("  –  gescheitert" if failed else "")), 22, col)
+		_label(list, G.t(q.name) + G.t("  –  erfüllt" if done else ("  –  gescheitert" if failed else "")), 22, col)
 		_label(list, q.text, 17, Color(0.82, 0.79, 0.72) if not (done or failed) else Color(0.6, 0.58, 0.52))
 		list.add_child(HSeparator.new())
 	var bb = Button.new()
@@ -815,17 +948,17 @@ func smith():
 			var cost = upgrade_cost(l)
 			var key: String = id
 			var k: String = kind
-			var text = "%s +%d" % [table[id].name, l]
+			var text = "%s +%d" % [G.t(table[id].name), l]
 			var desc: = ""
 			if l >= mx:
 				text += "   (Maximum)"
 				desc = "" if G.flag("npc_orin") else "Ein Meisterschmied könnte mehr herausholen."
 			else:
-				text += "  →  +%d    %d Glut · %d Runen" % [l + 1, cost[0], cost[1]]
+				text += G.t("  →  +%d    %d Glut · %d Runen") % [l + 1, cost[0], cost[1]]
 				if kind == "weapons":
-					desc = "Angriff %d → %d" % [int(G.attack_power(id, l)), int(G.attack_power(id, l + 1))]
+					desc = G.t("Angriff %d → %d") % [int(G.attack_power(id, l)), int(G.attack_power(id, l + 1))]
 				else:
-					desc = "Schutz %.1f%% → %.1f%%" % [(G.ARMORS[id].def + 0.025 * l) * 100, (G.ARMORS[id].def + 0.025 * (l + 1)) * 100]
+					desc = G.t("Schutz %.1f%% → %.1f%%") % [(G.ARMORS[id].def + 0.025 * l) * 100, (G.ARMORS[id].def + 0.025 * (l + 1)) * 100]
 			list.append({"text": text, "desc": desc, "disabled": l >= mx or S.glut < cost[0] or S.runes < cost[1], "cb": func():
 				S.glut -= cost[0]
 				S.runes -= cost[1]
@@ -835,7 +968,7 @@ func smith():
 				G.main.player.refresh_equipment()
 				G.save_game()
 				smith()})
-	show_list("Schmiede", list, func(): close(), "Glutsteine: %d    Runen: %d" % [S.glut, S.runes], 0.3, false, 0.3, 640)
+	show_list(G.t("Schmiede"), list, func(): close(), G.t("Glutsteine: %d    Runen: %d") % [S.glut, S.runes], 0.3, false, 0.3, 640)
 
 
 const STOCK: = {
@@ -859,7 +992,7 @@ func shop(vendor: String):
 		var value = null
 		if kind == "use":
 			var it = Items.DATA[e[1]]
-			name = "%s  (%d)" % [it.name, Items.count(e[1])]
+			name = "%s  (%d)" % [G.t(it.name), Items.count(e[1])]
 			price = e[2]
 			value = e[1]
 			desc = it.desc
@@ -870,12 +1003,12 @@ func shop(vendor: String):
 			value = e[3]
 			if kind == "glut":
 				var bought = int(S.flags.get("glut_" + vendor, 0))
-				desc = "Zum Schmieden. Noch %d auf Lager." % (6 - bought)
+				desc = G.t("Zum Schmieden. Noch %d auf Lager.") % (6 - bought)
 				disabled = bought >= 6
 		else:
 			var table = {"weapon": G.WEAPONS, "shield": G.SHIELDS, "ring": G.RINGS, "armor": G.ARMORS, "spell": G.SPELLS}[kind]
 			var it = table[e[1]]
-			name = it.name
+			name = G.t(it.name)
 			price = e[2] if e.size() > 2 else it.get("price", 2000)
 			desc = it.get("desc", "")
 			value = e[1]
@@ -883,7 +1016,7 @@ func shop(vendor: String):
 			if owned:
 				disabled = true
 				name += "  (im Besitz)"
-		list.append({"text": "%s    —    %d Runen" % [name, price], "desc": desc, "disabled": disabled or S.runes < price, "cb": func():
+		list.append({"text": G.t("%s    —    %d Runen") % [G.t(name), price], "desc": desc, "disabled": disabled or S.runes < price, "cb": func():
 			S.runes -= price
 			if kind == "glut":
 				S.flags["glut_" + vendor] = int(S.flags.get("glut_" + vendor, 0)) + 1
@@ -891,7 +1024,7 @@ func shop(vendor: String):
 			G.main.give(kind, value, e[1] if kind in ["knives", "glut"] else (Items.DATA[value].name if kind == "use" else name))
 			G.save_game()
 			shop(vendor)})
-	show_list("Handel", list, func(): close(), "Runen: %d" % S.runes, 0.3, false, 0.3, 600)
+	show_list(G.t("Handel"), list, func(): close(), G.t("Runen: %d") % S.runes, 0.3, false, 0.3, 600)
 
 
 func _confirm_dev(back: Callable, p: bool):
@@ -913,9 +1046,9 @@ func sell(vendor: String):
 		var cb: = do
 		if o.gear:
 			cb = func():
-				show_list("Wirklich verkaufen?", [{"text": "%s verkaufen für %d Runen" % [o.name, o.value], "cb": do}], func(): sell(vendor), "Ausrüstung ist danach weg, auch ihre Verstärkung.", 0.3, false, 0.3, 600)
-		list.append({"text": "%s    —    %d Runen" % [o.name, o.value], "cb": cb})
-	var info: = "Runen: %d" % G.S.runes
+				show_list(G.t("Wirklich verkaufen?"), [{"text": G.t("%s verkaufen für %d Runen") % [G.t(o.name), o.value], "cb": do}], func(): sell(vendor), G.t("Ausrüstung ist danach weg, auch ihre Verstärkung."), 0.3, false, 0.3, 600)
+		list.append({"text": G.t("%s    —    %d Runen") % [G.t(o.name), o.value], "cb": cb})
+	var info: = G.t("Runen: %d") % G.S.runes
 	if list.is_empty():
 		info += "    Du hast nichts, was er kaufen würde."
 	show_list("Verkaufen", list, func(): shop(vendor), info, 0.3, false, 0.3, 600)
@@ -938,14 +1071,14 @@ func pause():
 			G.main.unstuck()})
 	if G.cfg.dev:
 		entries.insert(1, {"text": "Entwicklermenü", "desc": "Werkzeuge zum Testen.", "cb": func(): DevMenu.open(self)})
-	show_list("Pause", entries, func(): close(), "Spielzeit %d:%02d · Tode: %d" % [int(G.S.time) / 60, int(G.S.time) % 60, G.S.deaths], 0.5, true, 0.55, 420)
+	show_list("Pause", entries, func(): close(), G.t("Spielzeit %d:%02d · Tode: %d") % [int(G.S.time) / 60, int(G.S.time) % 60, G.S.deaths], 0.5, true, 0.55, 420)
 
 func controls(back: Callable, p: = false):
 	var lines = ["WASD / Pfeile  –  Bewegen", "Maus  –  Kamera", "Shift  –  Sprinten", "Leertaste  –  Ausweichrolle (ohne Richtung: Rückschritt)", "Leertaste im Sprint  –  kurzer Sprung nach vorn", "Linke Maustaste  –  leichter Angriff (Kombo)", "Rechte Maustaste  –  PARIEREN im Moment des Treffers, halten = Blocken", "Parieren füllt die Haltung des Gegners. Voll: Linksklick = Todesstoß", "Q / Daumentaste  –  schwerer Angriff (halten lädt)", "Mittlere Maustaste / Tab  –  Anvisieren", "Mausrad  –  Ziel wechseln", "R  –  Flasche trinken      G  –  Flasche wechseln", "F  –  Zauber / Klassenfertigkeit      T  –  Waffenkunst", "X  –  Wurfmesser      E  –  Benutzen / Sprechen", "V  –  Gegenstand benutzen      B  –  Gegenstand wechseln", "I  –  Inventar      J  –  Aufgaben"]
 	_begin(0.55, p)
 	back_cb = back
 	var v = _panel(0.5, 620)
-	_label(v, "Steuerung", 30, Color(0.95, 0.85, 0.55), true)
+	_title(v, "Steuerung")
 	for l in lines:
 		_label(v, l, 17, Color(0.86, 0.83, 0.75), true)
 	var bb = Button.new()
@@ -964,12 +1097,10 @@ func _grabber(col: Color) -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 func _section(parent: Node, text: String):
-	var l = _label(parent, text.to_upper(), 15, Color(0.85, 0.68, 0.38))
+	var l = _label(parent, text, 22, UI.GOLD_HI)
+	UI.heading(l, 22, UI.GOLD_HI)
 	l.autowrap_mode = TextServer.AUTOWRAP_OFF
-	var line = ColorRect.new()
-	line.color = Color(GOLD.r, GOLD.g, GOLD.b, 0.35)
-	line.custom_minimum_size = Vector2(0, 1)
-	parent.add_child(line)
+	UI.divider(parent, 14.0)
 
 func _row(parent: Node, text: String) -> HBoxContainer:
 	var h = HBoxContainer.new()
@@ -1059,7 +1190,7 @@ func _settings_page(title: String, p: bool) -> Array:
 	t.set_icon("grabber", "HSlider", _grabber(Color(0.82, 0.66, 0.34)))
 	t.set_icon("grabber_highlight", "HSlider", _grabber(Color(1.0, 0.86, 0.52)))
 	var v = _panel(0.5, 780)
-	_label(v, title, 32, Color(0.95, 0.85, 0.55), true)
+	_title(v, title)
 	var list = _scroll(v, min(620.0, get_viewport().get_visible_rect().size.y - 200.0))
 	list.add_theme_constant_override("separation", 7)
 	var margin = MarginContainer.new()
@@ -1117,6 +1248,10 @@ func settings(back: Callable, p: = false):
 	screen = "settings"
 	back_cb = back
 
+	_section(list, "Sprache / Language")
+	_selector(list, "lang", "Sprache / Language", G.LANGS[G.cfg.lang], func(_d):
+		G.set_lang("en" if G.cfg.lang == "de" else "de"), back, p)
+
 	_section(list, "Ton")
 	var percent = func(x): return "%d %%" % roundi(x * 100)
 	var first = _slider(list, "music", "Musik", 0.0, 1.0, 0.05, percent)
@@ -1136,7 +1271,7 @@ func settings(back: Callable, p: = false):
 	var options: Array = G.main.resolution_options()
 	var cur: String = cfg.get("res", "native") if options.has(cfg.get("res", "native")) else "native"
 	var native: Vector2i = G.main.screen_size()
-	_selector(list, "res", "Auflösung", "Nativ (%d × %d)" % [native.x, native.y] if cur == "native" else cur.replace("x", " × "), func(d):
+	_selector(list, "res", G.t("Auflösung"), G.t("Nativ (%d × %d)") % [native.x, native.y] if cur == "native" else cur.replace("x", " × "), func(d):
 		cfg.res = options[posmod(options.find(cur) + d, options.size())]
 		G.main.apply_quality(), back, p)
 	_preset_selector(list, func(): settings(back, p))

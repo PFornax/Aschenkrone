@@ -5,6 +5,7 @@ extends CanvasLayer
 var c: Control
 var icons: = {}
 var font: Font
+var title_font: Font
 var msg_text: = ""
 var msg_t: = 0.0
 var sub_text: = ""
@@ -30,13 +31,14 @@ var hint_text: = ""
 var hint_t: = 0.0
 var hint_dur: = 0.0
 
-const GOLD: = Color(0.72, 0.6, 0.36)
-const GOLD_DIM: = Color(0.45, 0.38, 0.24)
+const GOLD: = Color(0.70, 0.59, 0.38)
+const GOLD_DIM: = Color(0.46, 0.40, 0.29)
 const PANEL: = Color(0.04, 0.035, 0.03, 0.72)
 
 func _ready():
 	layer = 5
-	font = ThemeDB.fallback_font
+	font = UI.BODY_FONT
+	title_font = UI.TITLE_FONT
 	c = Control.new()
 	c.set_anchors_preset(Control.PRESET_FULL_RECT)
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -87,12 +89,10 @@ func _draw_hint(s: Vector2):
 		return
 	var a: float = clamp(min(hint_t / 0.35, (hint_dur - hint_t) / 0.6), 0.0, 1.0)
 	var w: float = min(720.0, s.x - 80.0)
-	var th: = font.get_multiline_string_size(hint_text, HORIZONTAL_ALIGNMENT_CENTER, w - 48.0, 20).y
+	var th: = font.get_multiline_string_size(G.t(hint_text), HORIZONTAL_ALIGNMENT_CENTER, w - 48.0, 20).y
 	var r: = Rect2(s.x / 2 - w / 2, 172, w, th + 28)
-	c.draw_rect(r, Color(0.03, 0.025, 0.02, 0.86 * a))
-	c.draw_rect(r, Color(GOLD.r, GOLD.g, GOLD.b, a), false, 2.0)
-	c.draw_rect(r.grow(-4), Color(GOLD.r, GOLD.g, GOLD.b, 0.3 * a), false, 1.0)
-	c.draw_multiline_string(font, r.position + Vector2(24, 34), hint_text, HORIZONTAL_ALIGNMENT_CENTER, w - 48.0, 20, -1, Color(0.95, 0.91, 0.8, a))
+	c.draw_style_box(UI.panel(), r.grow_individual(34, 10, 34, 10)) if a > 0.5 else UI.band(c, r, a)
+	c.draw_multiline_string(font, r.position + Vector2(24, 34), G.t(hint_text), HORIZONTAL_ALIGNMENT_CENTER, w - 48.0, 20, -1, Color(0.95, 0.91, 0.8, a))
 
 func hurt():
 	hurt_t = 0.5
@@ -168,9 +168,11 @@ func icon(mesh: String, override: = {}, key: = "", tilt: = 0.75) -> Texture2D:
 func _process(delta):
 	var m = G.main
 	visible = m != null and m.in_game and not m.cine.running
-	msg_t -= delta
+	# solange ein Menü offen ist, warten Meldung und Banner
+	if m == null or m.menus == null or not m.menus.open:
+		msg_t -= delta
+		banner_t += delta
 	sub_t -= delta
-	banner_t += delta
 	hurt_t -= delta
 	mp_flash -= delta
 	for sp in splats:
@@ -213,7 +215,10 @@ func _process(delta):
 	c.queue_redraw()
 
 
-func _text(pos: Vector2, t: String, sz: int, col: = Color.WHITE, align: = HORIZONTAL_ALIGNMENT_LEFT, w: = -1.0):
+func _text(pos: Vector2, t: String, sz: int, col: = Color.WHITE, align: = HORIZONTAL_ALIGNMENT_LEFT, w: = -1.0, f: Font = null):
+	t = G.t(t)
+	if f == null:
+		f = font
 	var p = pos
 	if align == HORIZONTAL_ALIGNMENT_CENTER:
 		p.x -= (w if w > 0 else 1200.0) / 2.0
@@ -221,27 +226,32 @@ func _text(pos: Vector2, t: String, sz: int, col: = Color.WHITE, align: = HORIZO
 	elif align == HORIZONTAL_ALIGNMENT_RIGHT:
 		w = w if w > 0 else 400.0
 		p.x -= w
-	c.draw_string_outline(font, p, t, align, w, sz, 5, Color(0, 0, 0, col.a * 0.85))
-	c.draw_string(font, p, t, align, w, sz, col)
+	c.draw_string_outline(f, p, t, align, w, sz, 5, Color(0, 0, 0, col.a * 0.75))
+	c.draw_string(f, p, t, align, w, sz, col)
 
+# Schmale Leiste mit feinem Rahmen und Rauten an den Enden.
 func _bar(pos: Vector2, w: float, h: float, f: float, col: Color, trail: = -1.0):
-	c.draw_rect(Rect2(pos - Vector2(2, 2), Vector2(w + 4, h + 4)), Color(0, 0, 0, 0.75))
+	c.draw_rect(Rect2(pos - Vector2(1, 1), Vector2(w + 2, h + 2)), Color(0.03, 0.025, 0.02, 0.82))
 	if trail > f:
-		c.draw_rect(Rect2(pos, Vector2(w * trail, h)), Color(0.85, 0.7, 0.35, 0.85))
+		c.draw_rect(Rect2(pos, Vector2(w * trail, h)), Color(0.82, 0.66, 0.32, 0.85))
 	if f > 0:
 		c.draw_rect(Rect2(pos, Vector2(w * f, h)), col)
-		c.draw_rect(Rect2(pos, Vector2(w * f, h * 0.38)), Color(1, 1, 1, 0.16))
-	c.draw_rect(Rect2(pos - Vector2(2, 2), Vector2(w + 4, h + 4)), GOLD_DIM, false, 1.5)
+		c.draw_rect(Rect2(pos, Vector2(w * f, h * 0.42)), Color(1, 1, 1, 0.13))
+		c.draw_rect(Rect2(pos + Vector2(0, h * 0.72), Vector2(w * f, h * 0.28)), Color(0, 0, 0, 0.25))
+	var line: = Color(0.66, 0.58, 0.42, 0.9)
+	c.draw_line(pos + Vector2(0, -1.5), pos + Vector2(w + 1, -1.5), line, 1.0)
+	c.draw_line(pos + Vector2(0, h + 1.5), pos + Vector2(w + 1, h + 1.5), line, 1.0)
+	c.draw_line(pos + Vector2(w + 1.5, -4), pos + Vector2(w + 1.5, h + 4), line, 1.5)
+	UI.diamond(c, pos + Vector2(w + 1.5, h / 2.0), 3.5, line)
+	UI.diamond(c, pos + Vector2(-1.5, h / 2.0), 3.5, line)
 
 func _slot(center: Vector2, s: float, tex: Texture2D, count: = "", dim: = false):
-	var r = Rect2(center - Vector2(s, s * 1.15) / 2.0, Vector2(s, s * 1.15))
-	c.draw_rect(r, PANEL)
-	c.draw_rect(r, GOLD_DIM, false, 2.0)
-	c.draw_rect(r.grow(-4), Color(GOLD.r, GOLD.g, GOLD.b, 0.25), false, 1.0)
+	var r = Rect2(center - Vector2(s, s * 1.25) / 2.0, Vector2(s, s * 1.25))
+	c.draw_style_box(UI.box(UI.SLOT_TEX, 20, 20), r)
 	if tex:
 		c.draw_texture_rect(tex, Rect2(center - Vector2(s, s) * 0.5, Vector2(s, s)), false, Color(0.45, 0.45, 0.45) if dim else Color.WHITE)
 	if count != "":
-		_text(Vector2(r.end.x - 5, r.end.y - 7), count, 20, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, 60)
+		_text(Vector2(r.end.x - 6, r.end.y - 8), count, 21, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, 60)
 
 func _spell_icon(center: Vector2, id: String, dim: bool):
 	var cols = {"klingensturm": Color(1.0, 0.6, 0.15), "schattenschritt": Color(0.6, 0.35, 1.0), "erdstoss": Color(0.8, 0.6, 0.3), 
@@ -299,34 +309,32 @@ func _draw_hud():
 
 	# am Glutmal gehört das Bild dem Feuer: Leisten und Plätze ausblenden
 	if m.cam_rig == null or m.cam_rig.rest_k < 0.3:
-		var o = Vector2(62, 66)
-		var wh = clamp(p.max_hp * 0.42, 180.0, 520.0)
-		var wm = clamp(p.max_mp * 1.5, 120.0, 360.0)
-		var ws = clamp(p.max_stamina * 1.6, 150.0, 420.0)
-		_bar(o + Vector2(34, -26), wh, 17, clamp(p.hp / p.max_hp, 0.0, 1.0), Color(0.68, 0.08, 0.06), trail_hp)
-		_bar(o + Vector2(40, -2), wm, 13, clamp(p.mp / p.max_mp, 0.0, 1.0), Color(0.13, 0.3, 0.75) if mp_flash <= 0 else Color(0.8, 0.8, 1.0))
-		_bar(o + Vector2(34, 18), ws, 13, clamp(p.stamina / p.max_stamina, 0.0, 1.0), Color(0.22, 0.55, 0.2))
-		c.draw_circle(o, 40, Color(0.03, 0.025, 0.02, 0.95))
-		c.draw_arc(o, 40, 0, TAU, 48, GOLD, 3.0)
-		c.draw_arc(o, 34, 0, TAU, 48, GOLD_DIM, 1.0)
-		_text(o + Vector2(0, 11), str(S.level), 30, Color(0.95, 0.9, 0.75), HORIZONTAL_ALIGNMENT_CENTER, 80)
+		var o = Vector2(66, 62)
+		var wh = clamp(p.max_hp * 0.46, 200.0, 560.0)
+		var wm = clamp(p.max_mp * 1.7, 130.0, 390.0)
+		var ws = clamp(p.max_stamina * 1.75, 165.0, 460.0)
+		_bar(o + Vector2(40, -20), wh, 11, clamp(p.hp / p.max_hp, 0.0, 1.0), Color(0.56, 0.08, 0.06), trail_hp)
+		_bar(o + Vector2(46, -3), wm, 8, clamp(p.mp / p.max_mp, 0.0, 1.0), Color(0.14, 0.28, 0.56) if mp_flash <= 0 else Color(0.8, 0.8, 1.0))
+		_bar(o + Vector2(40, 11), ws, 8, clamp(p.stamina / p.max_stamina, 0.0, 1.0), Color(0.20, 0.42, 0.20))
+		c.draw_texture_rect(UI.MEDAL_TEX, Rect2(o - Vector2(46, 46), Vector2(92, 92)), false)
+		_text(o + Vector2(0, 11), str(S.level), 31, UI.TITLE, HORIZONTAL_ALIGNMENT_CENTER, 80, title_font)
 		var wc = G.weight_class()
-		_text(Vector2(100, 116), "Last: %s  %.0f/%.0f" % [G.weight_name(), G.equip_weight(), G.max_load()], 14, [Color(0.6, 0.85, 0.6), Color(0.85, 0.82, 0.65), Color(0.95, 0.6, 0.4)][wc])
+		_text(Vector2(108, 108), G.t("Last: %s  %.0f/%.0f") % [G.t(G.weight_name()), G.equip_weight(), G.max_load()], 16, [Color(0.6, 0.85, 0.6), Color(0.85, 0.82, 0.65), Color(0.95, 0.6, 0.4)][wc])
 		if p.slow > 0:
-			_text(Vector2(100, 136), "Unterkühlt", 15, Color(0.6, 0.85, 1.0))
+			_text(Vector2(108, 128), "Unterkühlt", 15, Color(0.6, 0.85, 1.0))
 
 		var base = Vector2(136, s.y - 150)
 		var sp = G.SPELLS[S.spell]
 		var up = base + Vector2(0, -78)
 		_slot(up, 62, null)
 		_spell_icon(up, S.spell, p.mp < sp.cost)
-		_text(up + Vector2(36, -16), "[F] %s" % sp.name, 13, Color(0.8, 0.78, 0.7))
+		_text(up + Vector2(40, -14), "[F] %s" % G.t(sp.name), 16, Color(0.8, 0.78, 0.7))
 		var sh = G.SHIELDS[S.shield]
 		_slot(base + Vector2(-70, -6), 62, icon(sh.mesh, {}, "", 0.0) if sh.mesh != "" else null)
 		_slot(base + Vector2(70, -6), 62, icon(G.WEAPONS[S.weapon].mesh, {"steel": Lib.emat("icon_steel", Color(0.62, 0.66, 0.74), 0.35)}))
 		var art: = Arts.of(S.weapon)
 		if not art.is_empty():
-			_text(base + Vector2(70, -46), "[T] %s  %d" % [art.name, art.mp], 13, Color(0.8, 0.78, 0.7) if p.mp >= art.mp else Color(0.55, 0.45, 0.45), HORIZONTAL_ALIGNMENT_CENTER, 220)
+			_text(base + Vector2(42, -54), "[T] %s  %d" % [G.t(art.name), art.mp], 16, Color(0.86, 0.83, 0.74) if p.mp >= art.mp else Color(0.55, 0.45, 0.45))
 		var wl = int(S.weapons.get(S.weapon, 0))
 		if wl > 0:
 			_text(base + Vector2(94, -28), "+%d" % wl, 15, Color(0.95, 0.85, 0.5), HORIZONTAL_ALIGNMENT_RIGHT, 40)
@@ -335,53 +343,59 @@ func _draw_hud():
 		var cnt = p.flask_hp if sel == 0 else p.flask_mp
 		var tex = icon("flask", {"glass": Lib.emat("flask_hp", Color(0.85, 0.16, 0.03), 0.6)}, "flask_hp", 0.0) if sel == 0 else icon("flask", {"glass": Lib.emat("flask_mp", Color(0.05, 0.2, 0.9), 0.7)}, "flask_mp", 0.0)
 		_slot(down, 68, tex, str(cnt), cnt <= 0)
-		_text(down + Vector2(44, 4), "[R] " + ("Karmesin-Flasche" if sel == 0 else "Azur-Flasche"), 16)
-		_text(down + Vector2(44, 25), "[G] wechseln   HP %d · MP %d" % [p.flask_hp, p.flask_mp], 13, Color(0.7, 0.68, 0.62))
-		_text(Vector2(44, s.y - 24), "[X] Wurfmesser %d     [I] Inventar     [J] Aufgaben" % S.knives, 14, Color(0.75, 0.73, 0.68))
+		_text(down + Vector2(44, 2), "[R] " + G.t("Karmesin-Flasche" if sel == 0 else "Azur-Flasche"), 18)
+		_text(down + Vector2(44, 24), G.t("[G] wechseln   HP %d · MP %d") % [p.flask_hp, p.flask_mp], 15, Color(0.7, 0.68, 0.62))
+		_text(Vector2(44, s.y - 24), G.t("[X] Wurfmesser %d     [I] Inventar     [J] Aufgaben") % S.knives, 16, Color(0.75, 0.73, 0.68))
 		_item_slot(base + Vector2(146, -6), S)
 		var by: = 156.0
 		for b in [["atk", "Blutharz"], ["def", "Eisensalbe"], ["stam", "Bitterwurzel"], ["heal", "Heilkraut"]]:
 			if G.buffs[b[0]] > 0:
-				_text(Vector2(100, by), "%s  %d s" % [b[1], int(ceil(G.buffs[b[0]]))], 15, Color(0.9, 0.82, 0.55))
+				_text(Vector2(108, by), "%s  %d s" % [G.t(b[1]), int(ceil(G.buffs[b[0]]))], 15, Color(0.9, 0.82, 0.55))
 				by += 20.0
 
-		var rb = Rect2(s.x - 250, s.y - 70, 210, 40)
-		c.draw_rect(rb, PANEL)
-		c.draw_rect(rb, GOLD_DIM, false, 2.0)
-		var rc = rb.position + Vector2(24, 20)
-		c.draw_colored_polygon(PackedVector2Array([rc + Vector2(0, -13), rc + Vector2(9, 0), rc + Vector2(0, 13), rc + Vector2(-9, 0)]), Color(1.0, 0.8, 0.35))
-		_text(Vector2(rb.end.x - 14, rb.position.y + 29), str(int(round(shown_runes))), 24, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, 150)
+		var rb = Rect2(s.x - 262, s.y - 72, 222, 40)
+		UI.band(c, rb.grow_individual(36, 0, 24, 0))
+		var rc = rb.position + Vector2(26, 20)
+		c.draw_arc(rc, 13, 0, TAU, 32, GOLD, 1.5, true)
+		UI.diamond(c, rc, 9, Color(0.93, 0.76, 0.40))
+		UI.diamond(c, rc, 3.5, Color(0.25, 0.17, 0.06))
+		_text(Vector2(rb.end.x - 12, rb.position.y + 29), str(int(round(shown_runes))), 26, Color(0.96, 0.94, 0.88), HORIZONTAL_ALIGNMENT_RIGHT, 150)
 	_world_markers(k, s)
 	if G.cfg.dev and G.cfg.get("dev_show", false):
 		DevMenu.markers(self, k)
 
 	if p.interact_obj and p.control and not p.dead and p.state in ["idle", "move"]:
-		var t = "[E]  " + p.interact_obj.prompt
+		var t = "[E]  " + G.t(p.interact_obj.prompt)
 		var tw = font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
-		var r = Rect2(s.x / 2 - tw / 2 - 20, s.y * 0.68, tw + 40, 40)
-		c.draw_rect(r, PANEL)
-		c.draw_rect(r, GOLD_DIM, false, 1.5)
+		var r = Rect2(s.x / 2 - tw / 2 - 110, s.y * 0.68, tw + 220, 42)
+		UI.band(c, r)
 		_text(Vector2(s.x / 2, r.position.y + 28), t, 22, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
-	if msg_t > 0:
+	# Meldungen und Banner nicht durch offene Menüs scheinen lassen
+	var quiet: bool = m.menus != null and m.menus.open
+	if msg_t > 0 and not quiet:
 		var a = clamp(msg_t, 0.0, 1.0)
-		c.draw_rect(Rect2(s.x / 2 - 260, s.y * 0.6, 520, 40), Color(0, 0, 0, 0.65 * a))
+		UI.band(c, Rect2(s.x / 2 - 380, s.y * 0.6, 760, 42), a)
 		_text(Vector2(s.x / 2, s.y * 0.6 + 27), msg_text, 21, Color(0.95, 0.9, 0.75, a), HORIZONTAL_ALIGNMENT_CENTER)
 	if sub_t > 0:
 		_text(Vector2(s.x / 2, s.y * 0.76), sub_text, 22, Color(1, 0.96, 0.85, clamp(sub_t * 2.0, 0.0, 1.0)), HORIZONTAL_ALIGNMENT_CENTER)
-	if banner_t < banner_dur and banner_text != "":
+	if banner_t < banner_dur and banner_text != "" and not quiet:
 		var a = clamp(min(banner_t / 0.7, (banner_dur - banner_t) / 0.8), 0.0, 1.0)
 		var y = s.y * 0.36
 		for i in 8:
-			c.draw_rect(Rect2(0, y - 62 + i * 4, s.x, 118 - i * 8), Color(0, 0, 0, 0.11 * a))
-		_text(Vector2(s.x / 2, y + 8), banner_text, 56 + int(banner_t * 2.0), Color(banner_col.r, banner_col.g, banner_col.b, a), HORIZONTAL_ALIGNMENT_CENTER)
+			c.draw_rect(Rect2(0, y - 68 + i * 4, s.x, 130 - i * 8), Color(0, 0, 0, 0.10 * a))
+		var lw: float = s.x * 0.62
+		UI.fade_line(c, Vector2(s.x / 2 - lw / 2, y - 56), lw, Color(banner_col.r, banner_col.g, banner_col.b, 0.55 * a))
+		UI.fade_line(c, Vector2(s.x / 2 - lw / 2, y + 24), lw, Color(banner_col.r, banner_col.g, banner_col.b, 0.8 * a), 1.5)
+		UI.diamond(c, Vector2(s.x / 2, y + 24), 5.0, Color(banner_col.r, banner_col.g, banner_col.b, a))
+		_text(Vector2(s.x / 2, y + 4), G.t(banner_text), 62 + int(banner_t * 2.0), Color(banner_col.r, banner_col.g, banner_col.b, a), HORIZONTAL_ALIGNMENT_CENTER, -1.0, title_font)
 		if banner_sub != "":
-			_text(Vector2(s.x / 2, y + 44), banner_sub, 22, Color(0.85, 0.82, 0.75, a), HORIZONTAL_ALIGNMENT_CENTER)
-	if m.cam_rig == null or m.cam_rig.rest_k < 0.3:
+			_text(Vector2(s.x / 2, y + 58), banner_sub, 23, Color(0.85, 0.82, 0.75, a), HORIZONTAL_ALIGNMENT_CENTER)
+	if not quiet and (m.cam_rig == null or m.cam_rig.rest_k < 0.3):
 		_draw_hint(s)
 	if help_t > 0:
 		var lines = ["WASD Bewegen · Shift Sprinten", "Linke Maus Schlag · Q schwerer Schlag (halten = laden)", "Rechte Maus PARIEREN (halten = Blocken)", "Leertaste Ausweichrolle · im Sprint: Sprung", "Mittlere Maus / Tab Anvisieren · Mausrad wechseln", "R Flasche · G Flasche wechseln", "F Zauber · T Waffenkunst · X Wurfmesser · E Sprechen", "V Gegenstand · B wechseln · I Inventar · J Aufgaben"]
 		var a = clamp(help_t, 0.0, 1.0)
-		c.draw_rect(Rect2(s.x - 500, 30, 470, 215), Color(0, 0, 0, 0.55 * a))
+		c.draw_style_box(UI.panel(30, 20, true), Rect2(s.x - 540, 24, 520, 232)) if a > 0.5 else null
 		for i in lines.size():
 			_text(Vector2(s.x - 485, 56 + i * 25), lines[i], 15, Color(0.92, 0.88, 0.78, a))
 
@@ -396,7 +410,7 @@ func _miniboss_bars(s: Vector2):
 		if e.is_in_group("boss") or e.dead or not e.aggro or not _is_mini(e):
 			continue
 		var pos = Vector2(s.x / 2 - w / 2 + 40, s.y - 66 - i * 56)
-		_text(pos + Vector2(0, -9), e.d.title, 20, Color(0.95, 0.92, 0.85))
+		_text(pos + Vector2(0, -9), e.d.title, 22, Color(0.95, 0.92, 0.85), HORIZONTAL_ALIGNMENT_LEFT, -1.0, title_font)
 		_bar(pos, w, 11, clamp(e.hp / e.max_hp, 0.0, 1.0), Color(0.6, 0.05, 0.04), enemy_trails.get(e.get_instance_id(), 1.0))
 		_posture(Vector2(pos.x + w / 2, pos.y + 18), w * 0.7, 6.0, e)
 		if e.state == "parried":
@@ -415,8 +429,8 @@ func _item_slot(at: Vector2, S: Dictionary):
 	c.draw_circle(at, 17, col.darkened(0.3))
 	c.draw_circle(at + Vector2(-5, -5), 5, col.lightened(0.4))
 	_text(at + Vector2(22, 24), str(Items.count(id)), 18, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, 50)
-	_text(at + Vector2(34, -4), "[V] " + Items.DATA[id].name, 14, Color(0.85, 0.82, 0.74))
-	_text(at + Vector2(34, 16), "[B] wechseln", 13, Color(0.7, 0.68, 0.62))
+	_text(at + Vector2(34, -4), "[V] " + G.t(Items.DATA[id].name), 16, Color(0.85, 0.82, 0.74))
+	_text(at + Vector2(34, 16), "[B] wechseln", 15, Color(0.7, 0.68, 0.62))
 
 func _posture(center: Vector2, w: float, h: float, e):
 	var f: float = clamp(1.0 - e.poise / e.max_poise, 0.0, 1.0)
@@ -439,12 +453,12 @@ func _draw_dev(m):
 	var t: = "FPS %d" % int(Engine.get_frames_per_second())
 	if m.in_game and m.player:
 		var pos: Vector3 = m.player.global_position
-		t += "   Pos %.0f %.0f %.0f   Gegner %d" % [pos.x, pos.y, pos.z, get_tree().get_nodes_in_group("enemy").size()]
-		t += "   [F4] Unverwundbar: %s" % ("AN" if G.cfg.get("god", false) else "aus")
+		t += G.t("   Pos %.0f %.0f %.0f   Gegner %d") % [pos.x, pos.y, pos.z, get_tree().get_nodes_in_group("enemy").size()]
+		t += G.t("   [F4] Unverwundbar: %s") % (G.t("AN") if G.cfg.get("god", false) else "aus")
 		if m.can_skip_phase():
-			t += "   [F7] Phase überspringen"
+			t += G.t("   [F7] Phase überspringen")
 		if m.can_skip_boss():
-			t += "   [F9] Boss überspringen"
+			t += G.t("   [F9] Boss überspringen")
 	var w: float = font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 24
 	c.draw_rect(Rect2(sz.x / 2 - w / 2, 6, w, 26), Color(0, 0, 0, 0.65))
 	_text(Vector2(sz.x / 2, 25), t, 16, Color(0.6, 1.0, 0.6), HORIZONTAL_ALIGNMENT_CENTER)
@@ -507,11 +521,11 @@ func _world_markers(k: float, s: Vector2):
 			bname = info.get("p2name", bname)
 		elif b.phase >= 3:
 			bname = info.get("p3name", info.get("p2name", bname))
-		_text(pos + Vector2(0, -10), bname, 24, Color(0.95, 0.92, 0.85))
+		_text(pos + Vector2(0, -10), bname, 27, Color(0.95, 0.91, 0.82), HORIZONTAL_ALIGNMENT_LEFT, -1.0, title_font)
 		if b.shown_dmg > 0 and b.last_hurt < 3.0:
 			_text(pos + Vector2(w, -10), str(int(b.shown_dmg)), 22, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, 200)
 		_bar(pos, w, 14, clamp(b.hp / b.max_hp, 0.0, 1.0), Color(0.6, 0.05, 0.04), boss_trail)
-		c.draw_line(pos + Vector2(w * 0.55, -2), pos + Vector2(w * 0.55, 16), GOLD, 2.0)
+		UI.diamond(c, pos + Vector2(w * 0.55, 7), 6.0, GOLD)
 		_posture(Vector2(s.x / 2, pos.y + 32), min(600.0, w * 0.75), 9.0, b)
 		if b.state == "parried":
 			_deathblow(Vector2(s.x / 2 - 150, pos.y - 46))

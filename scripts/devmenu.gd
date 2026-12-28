@@ -11,10 +11,10 @@ static func open(m: Menus):
 	var main = G.main
 	var list: = []
 	list.append({"text": "Kreativ-Inventar", "desc": "Alle Gegenstände nach Kategorien durchsuchen und hinzufügen.", "cb": func(): categories(m)})
-	list.append({"text": "Unverwundbar: %s  [F4]" % ("An" if G.cfg.get("god", false) else "Aus"), "desc": "Kein Schaden, kein Tod, auch nicht durch Stürze.", "cb": func():
+	list.append({"text": G.t("Unverwundbar: %s  [F4]") % (G.t("An") if G.cfg.get("god", false) else G.t("Aus")), "desc": G.t("Kein Schaden, kein Tod, auch nicht durch Stürze."), "cb": func():
 		main.toggle_god()
 		open(m)})
-	list.append({"text": "Geheimnisse anzeigen: %s" % ("An" if G.cfg.get("dev_show", false) else "Aus"), "desc": "Markiert Scheinwände, Truhen, Gegenstände und andere Interaktionen durch Wände hindurch.", "cb": func():
+	list.append({"text": G.t("Geheimnisse anzeigen: %s") % (G.t("An") if G.cfg.get("dev_show", false) else G.t("Aus")), "desc": G.t("Markiert Scheinwände, Truhen, Gegenstände und andere Interaktionen durch Wände hindurch."), "cb": func():
 		G.cfg.dev_show = not G.cfg.get("dev_show", false)
 		G.save_cfg()
 		open(m)})
@@ -42,7 +42,7 @@ static func items(m: Menus, cat: String, qty: int):
 	var countable: = cat == "use" or cat == "key"
 	if countable:
 		var next: int = {1: 5, 5: 20, 20: 1}[qty]
-		list.append({"text": "Menge: %d  (ändern)" % qty, "cb": func(): items(m, cat, next)})
+		list.append({"text": G.t("Menge: %d  (ändern)") % qty, "cb": func(): items(m, cat, next)})
 	var table: Dictionary = {"weapon": G.WEAPONS, "armor": G.ARMORS, "shield": G.SHIELDS, "ring": G.RINGS, "spell": G.SPELLS}.get(cat, {})
 	if cat == "other":
 		for o in OTHER:
@@ -55,7 +55,7 @@ static func items(m: Menus, cat: String, qty: int):
 			if Items.DATA[id].kind != cat:
 				continue
 			var key: String = id
-			list.append({"text": "%s  (%d)" % [Items.DATA[key].name, Items.count(key)], "desc": Items.DATA[key].desc, "cb": func():
+			list.append({"text": "%s  (%d)" % [G.t(Items.DATA[key].name), Items.count(key)], "desc": Items.DATA[key].desc, "cb": func():
 				Items.add(key, qty)
 				G.save_game()
 				items(m, cat, qty)})
@@ -65,7 +65,7 @@ static func items(m: Menus, cat: String, qty: int):
 			if id == "none":
 				continue
 			var key: String = id
-			list.append({"text": table[key].name + ("  (im Besitz)" if owned.has(key) else ""), "desc": table[key].get("desc", ""), "disabled": owned.has(key), "cb": func():
+			list.append({"text": G.t(table[key].name) + ("  (im Besitz)" if owned.has(key) else ""), "desc": table[key].get("desc", ""), "disabled": owned.has(key), "cb": func():
 				G.main.give(cat, key, table[key].name)
 				items(m, cat, qty)})
 	var title: = ""
@@ -79,7 +79,7 @@ static func travel(m: Menus):
 	for id in G.main.BONFIRES:
 		var key: String = id
 		var b: Array = G.main.BONFIRES[key]
-		list.append({"text": "%s  –  %s" % [Areas.NAMES.get(b[0], b[0]), b[1]], "cb": func():
+		list.append({"text": "%s  –  %s" % [G.t(Areas.NAMES.get(b[0], b[0])), G.t(b[1])], "cb": func():
 			m.close()
 			G.main.travel(b[0], key)})
 	m.show_list("Reisen", list, func(): open(m), "", 0.5, true, 0.55, 560)
@@ -109,4 +109,4 @@ static func markers(hud, k: float):
 		var col: = Color(1.0, 0.35, 0.9) if secret else Color(0.5, 1.0, 0.6)
 		var sp: Vector2 = cam.unproject_position(at) / k
 		hud.c.draw_arc(sp, 9, 0, TAU, 16, col, 2.0)
-		hud._text(sp + Vector2(0, -14), "%s%s  %d m" % ["GEHEIM: " if secret else "", n.prompt, int(dist)], 13, col, HORIZONTAL_ALIGNMENT_CENTER, 320)
+		hud._text(sp + Vector2(0, -14), "%s%s  %d m" % [G.t("GEHEIM: ") if secret else "", G.t(n.prompt), int(dist)], 13, col, HORIZONTAL_ALIGNMENT_CENTER, 320)
