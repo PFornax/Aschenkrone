@@ -434,7 +434,7 @@ static func _kettenkammer(w: World):
 	_wall(w, false, 15, 20, 34, [], 4.0, 10.0, PALE, 1.4)
 	# Sturz über der Tür zur Galerie
 	w.box(Vector3(8.5, 10.6, 34.0), Vector3(6.2, 6.8, 1.2), PALE)
-	w.lever("kl_tor", Vector3(5.6, 4.0, 22.6), "Die Winde ächzt. Das Gitter der Schattenkluft hebt sich.", "Kluftwinde drehen", "winde", b1)
+	w.lever("kl_tor", Vector3(5.6, 4.0, 22.6), "Die Winde ächzt. Das Gitter der Schattenkluft fährt in den Boden.", "Kluftwinde drehen", "winde", b1)
 	w.chest("k_scherbe", Vector3(13.2, 4.0, 21.6), -PI / 2.0, "scherbe", 1, "Aschenscherbe (+1 Flaschenladung)")
 	w.brazier(Vector3(13.6, 4, 32.4), COLD)
 	w.brazier(Vector3(4.6, 4, 30.4), COLD)
@@ -639,7 +639,7 @@ static func _turmdecke(w: World):
 	_wall(w, false, -38, 86, 97, [], 13.0, 3.2, S, 1.0, 0.0, true)
 	_wall(w, true, 97, -38, -16, [], 13.0, 3.2, S, 1.0, 0.0, true)
 	_wall(w, false, -16, 86, 97, [], 13.0, 3.2, S, 1.0, 0.0, true)
-	w.lever("kl_hort", Vector3(-34.5, 13.0, 90.0), "Tief unter der Feste rumpelt ein Riegel. Das Gitter vor dem Drachenhort hebt sich.", "Hortwinde drehen", "winde", ["k_drache"])
+	w.lever("kl_hort", Vector3(-34.5, 13.0, 90.0), "Tief unter der Feste rumpelt ein Riegel. Das Gitter vor dem Drachenhort fährt in den Boden.", "Hortwinde drehen", "winde", ["k_drache"])
 	w.chest("k_truhe", Vector3(-20.0, 13.0, 95.4), -PI / 2.0, "runes", 6000, "Verlorene Seele (6000 Runen)")
 	w.item("k_glut1", Vector3(-35.6, 13.0, 95.2), "glut", 2, "Glutsteine x2")
 	w.brazier(Vector3(-36.4, 13, 87.8), COLD)
@@ -768,7 +768,7 @@ static func _hortvorplatz(w: World):
 	var b2 = ["k_drache"]
 	w.barrier("kl_hort", Vector3(0, 8.0, 142.0), 0.0, 9.8, 5.8, "gitter", b2)
 	w.locked_hint("kl_hort", Vector3(0, 8.0, 140.4), "Gitter untersuchen", "Das Gitter zum Drachenhort ist verriegelt. Eine Winde auf der Zinne der Schattenfeste hebt es.", b2)
-	w.tablet(Vector3(9.4, 8.0, 140.6), PI, "Tafel am Hortgitter", ["Hinter dem Gitter liegt der Hort des Schattendrachen.", "Die Winde, die es hebt, steht oben auf der Zinne der Schattenfeste."])
+	w.tablet(Vector3(9.4, 8.0, 140.6), PI, "Tafel am Hortgitter", ["Hinter dem Gitter liegt der Hort des Schattendrachen.", "Die Winde, die es senkt, steht oben auf der Zinne der Schattenfeste."])
 	w.hint(Vector3(0, 8, 136.8), 5.0, "Das Gitter zum Drachenhort ist zu. Die Winde steht oben auf der Schattenfeste.")
 	# Vor dem Gitter
 	w.brazier(Vector3(-12.4, 8, 133.8), COLD)

@@ -787,7 +787,7 @@ func gate_and_lever(id: String, gate_pos: Vector3, gate_yaw: float, lever_pos: V
 	add_child(n)
 	n.position = lever_pos
 	if opened:
-		gate.position.y += 4.6
+		gate.position.y -= 4.6
 		handle.rotation.x = -0.6
 		n.remove_from_group("interact")
 		return
@@ -797,8 +797,8 @@ func gate_and_lever(id: String, gate_pos: Vector3, gate_yaw: float, lever_pos: V
 		A.at("creak2", lever_pos, 6, 0.7)
 		A.at("impactMetal_heavy_002", gate_pos, 8, 0.6)
 		create_tween().tween_property(handle, "rotation:x", -0.6, 0.4)
-		create_tween().tween_property(gate, "position:y", gate_pos.y + 4.6, 2.0)
-		G.main.hud.subtitle("Irgendwo hebt sich ein Gitter. Eine Abkürzung ist offen.", 3.0)
+		create_tween().tween_property(gate, "position:y", gate_pos.y - 4.6, 2.0)
+		G.main.hud.subtitle("Irgendwo fährt ein Gitter in den Boden. Eine Abkürzung ist offen.", 3.0)
 		G.save_game()
 
 
@@ -1879,7 +1879,7 @@ func say(text: String, t: = 3.0):
 	if G.main and G.main.hud:
 		G.main.hud.subtitle(text, t)
 
-# Sperre, die sich öffnet. look: "gitter" (hebt sich), "holz", "stein" (versinkt), "eis", "feuer"
+# Sperre, die sich öffnet. look: "gitter", "holz", "stein", "eis" (fährt in den Boden), "feuer"
 func barrier(id: String, pos: Vector3, yaw: float, width: float, h: float, look: = "gitter", beyond: = [], check: = "") -> StaticBody3D:
 	var g = StaticBody3D.new()
 	g.name = "barrier_" + id
@@ -1949,7 +1949,7 @@ func barrier(id: String, pos: Vector3, yaw: float, width: float, h: float, look:
 				for i in 6:
 					Fx.burst(G.main.fx_root, pos + Vector3(-width / 2.0 + i * width / 5.0, 1.0, 0), Color(0.8, 0.82, 0.85), 40, 2.5, 0.2, 1.8, false, -1.0)
 			return
-		var to = pos.y + (h + 0.3 if look == "gitter" else -h - 0.4)
+		var to = pos.y - h - 0.8
 		if anim:
 			A.at("creak2", pos, 8, 0.6)
 			A.at("impactMetal_heavy_002", pos, 8, 0.5)

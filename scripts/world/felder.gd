@@ -531,7 +531,7 @@ static func _weg_und_raetsel(w: World):
 	var b1 = ["f_dorf", "f_prinz"]
 	w.stairs(Vector3(-46.5, 0, 75), Vector3(-39, 2.5, 75), 10.4, "gravel")
 	w.barrier("fe_west", Vector3(-39.4, 2.5, 75), PI / 2, 10.6, 5.0, "holz", b1)
-	w.lever("fe_west", Vector3(-84, 0, 58.5), "Die alte Mühle ächzt. Im Osten hebt sich der Riegel des Westtors.", "Mühlenwinde drehen", "winde", b1)
+	w.lever("fe_west", Vector3(-84, 0, 58.5), "Die alte Mühle ächzt. Im Osten fährt der Riegel des Westtors in den Boden.", "Mühlenwinde drehen", "winde", b1)
 	w.locked_hint("fe_west", Vector3(-41, 2.0, 75), "Westtor untersuchen", "Verriegelt. Ein Seil führt nach Westen, zur alten Mühle.", b1)
 	var b2 = ["f_prinz"]
 	w.barrier("fe_feuer", Vector3(0, 0, 100.5), 0.0, 80.0, 4.0, "feuer", b2)

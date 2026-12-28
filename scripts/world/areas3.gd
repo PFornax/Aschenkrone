@@ -360,7 +360,7 @@ static func _gipfel_way(w: World):
 	w.keyhole("gi_stern", "stern", Vector3(0, 12, 138.8), "Ein Schloss in Form eines Sterns. Die Mönche verwahrten den Schlüssel im Nordwesten des Klosters, hinter dem großen Haus.", "Der Sternschlüssel dreht sich. Die Pforte zur Sternwarte versinkt.", b2)
 	w.key_item("stern", Vector3(-43.5, 12, 138), "Sternschlüssel", "Ein kalter Schlüssel in Form eines Sterns. Er passt zur Pforte der Sternwarte.")
 	w.barrier("gi_uhr", Vector3(0, 18, 194), 0.0, 10.0, 6.0, "gitter", b2)
-	w.lever("gi_uhr", Vector3(-27.5, 18, 171), "Die Himmelsuhr rückt eine Stunde vor. Das Gitter zum Gipfel hebt sich.", "Himmelsuhr drehen", "winde", b2)
+	w.lever("gi_uhr", Vector3(-27.5, 18, 171), "Die Himmelsuhr rückt eine Stunde vor. Das Gitter zum Gipfel fährt in den Boden.", "Himmelsuhr drehen", "winde", b2)
 	w.locked_hint("gi_uhr", Vector3(0, 18, 192.6), "Gipfelgitter untersuchen", "Zahnräder führen unter dem Schnee zur Kuppel der Sternwarte im Westen.", b2)
 
 

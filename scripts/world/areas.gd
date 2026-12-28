@@ -1,6 +1,5 @@
 class_name Areas
 
-
 static func build(area: String) -> World:
 	var w = World.new(area)
 	match area:
@@ -606,11 +605,11 @@ static func _vorstadt_way(w: World):
 	w.tablet(Vector3(-2.8, 0, 65.0), PI, "Befehl der Torwache", ["Die Zugbrücke bleibt oben, solange die Sonne steht.", "Die Winde ist am Nordufer. Wer hinüber muss, nimmt den Weg über die Dächer im Osten."])
 	w.hint(Vector3(0, 0, 64), 7.0, "Die Zugbrücke ist hochgezogen. Suche einen anderen Weg: die Treppe im Osten führt auf die Dächer.")
 	w.barrier("v_glocke_tor", Vector3(0, 0, 108), 0.0, 6.4, 6.0, "gitter", ["v_glocke"])
-	w.lever("v_glocke_tor", Vector3(-50, 0, 103.5), "Fern am Glockenhof hebt sich rasselnd das Glockentor.", "Winde des Glockentors drehen", "winde", ["v_glocke"])
+	w.lever("v_glocke_tor", Vector3(-50, 0, 103.5), "Fern am Glockenhof fährt rasselnd das Glockentor in den Boden.", "Winde des Glockentors drehen", "winde", ["v_glocke"])
 	w.locked_hint("v_glocke_tor", Vector3(0, 0, 107.0), "Glockentor untersuchen", "Das Glockentor ist herabgelassen. Seine Winde steht im Marktviertel, westlich vom Glockenplatz.", ["v_glocke"])
 	# Gitter zwischen Friedhof und Markt: nur von der Marktseite
 	w.barrier("v_gitter", Vector3(-27, 0, 68), 0.0, 6.6, 3.6, "gitter", ["v_brucke", "v_glocke"])
-	w.lever("v_gitter", Vector3(-22.5, 0, 70.0), "Das Friedhofsgitter hebt sich. Ein kurzer Weg zurück.", "Hebel ziehen", "hebel", ["v_brucke", "v_glocke"])
+	w.lever("v_gitter", Vector3(-22.5, 0, 70.0), "Das Friedhofsgitter fährt in den Boden. Ein kurzer Weg zurück.", "Hebel ziehen", "hebel", ["v_brucke", "v_glocke"])
 	w.hint(Vector3(0, 0, 103), 6.0, "Das Glockentor ist zu. Irgendwo im Marktviertel muss seine Winde sein.")
 	# Kanalufer: flache Böschung, damit man wieder herauskommt
 	w.ramp(Vector3(62.1, -0.35, 63), Vector3(61.0, 0.0, 63), 85.0, "gravel")
@@ -910,7 +909,7 @@ static func _mond_way(w: World):
 	var b1 = ["m_dom", "m_teich"]
 	w.barrier("mo_stiege", Vector3(36.3, 5, 108), PI / 2, 5.0, 4.5, "gitter", b1)
 	w.turn_puzzle("mo_stiege", [Vector3(-14, 0, 50), Vector3(0, 0, 74), Vector3(14.5, 0, 49.5)], [2, 0, 3], [0, 2, 1],
-		"Die Mondwächter sehen wieder, was sie sehen sollen. Oben im Osten hebt sich das Gitter der Domstiege.", b1, ["Westwächter", "Mittleren Wächter", "Ostwächter"])
+		"Die Mondwächter sehen wieder, was sie sehen sollen. Oben im Osten fährt das Gitter der Domstiege in den Boden.", b1, ["Westwächter", "Mittleren Wächter", "Ostwächter"])
 	w.locked_hint("mo_stiege", Vector3(37.4, 5, 108), "Gitter untersuchen", "Drei Zeichen im Gitter, drei Wächter im Garten. Erst wenn jeder richtig blickt, öffnet sich die Stiege.", b1)
 	w.tablet(Vector3(3.0, 0, 48.5), PI, "Inschrift im Garten", ["Drei Wächter hüten die Domstiege. Dreht sie, bis jeder blickt, wohin ihn die Königin wies.", "Ihre Worte bewahrt der Wintergarten, südöstlich, jenseits der Hecken."])
 	w.tablet(Vector3(21, 0, 37.5), PI, "Verse der Königin Selene", ["Der Westwächter blickt zum Dom, wo ich um Gnade bat.", "Der mittlere blickt zur Pforte, durch die mein Kind nie wieder ging.", "Der Ostwächter blickt zu den Stufen hinauf, dem Morgen entgegen, der nicht mehr kommt."])
@@ -1168,7 +1167,7 @@ static func _sturm_way(w: World):
 	var b1 = ["s_wall", "s_thron"]
 	w.barrier("st_wehr", Vector3(24.4, 6, 64), PI / 2, 5.2, 5.8, "gitter", b1)
 	w.banner_puzzle("st_wehr", [Vector3(8, 6, 76.5), Vector3(13, 6, 76.5), Vector3(18, 6, 76.5)], [true, false, true],
-		["Westbanner", "Mittelbanner", "Ostbanner"], "Die Wachen erkennen das Zeichen. Das Wehrtor zur Treppe hebt sich.", b1)
+		["Westbanner", "Mittelbanner", "Ostbanner"], "Die Wachen erkennen das Zeichen. Das Wehrtor zur Treppe fährt in den Boden.", b1)
 	w.locked_hint("st_wehr", Vector3(22.8, 6, 64), "Wehrtor untersuchen", "Das Wehrtor gehorcht nur den Bannern an der Nordmauer. Die richtige Stellung kennt der Befehl in der Kaserne, westlich.", b1)
 	w.tablet(Vector3(3.0, 6, 75.5), PI, "Signaltafel der Wache", ["Drei Banner, drei Winden. Die falsche Stellung hält das Wehrtor zu.", "Der Befehl des Hauptmanns hängt in der Kaserne im Westen."])
 	w.tablet(Vector3(-60, 6, 61), PI, "Befehl des Hauptmanns", ["Wer die Wehrtreppe öffnet, hisst die Banner im Westen und im Osten.", "Das mittlere bleibt unten. Der König will seine Sonne sehen."])

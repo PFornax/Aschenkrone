@@ -234,7 +234,7 @@ static func _gruft_way(w: World):
 	w.locked_hint("gr_herz", Vector3(0, 0, 126.8), "Herzgitter untersuchen", "Die Kette des Gitters läuft durch die Ostgalerie, bis in die Schädelhalle.", b2)
 	# Knochenritterhalle: nur nach der Atemtür direkt, Gitter öffnet vom Schiff aus
 	w.barrier("gr_ritter", Vector3(-14.5, 0, 102), PI / 2, 4.2, 4.7, "gitter", b1)
-	w.lever("gr_ritter", Vector3(-7.2, 0, 96.5), "Das Gitter zum versunkenen Ossuarium hebt sich.", "Hebel ziehen", "hebel", b1)
+	w.lever("gr_ritter", Vector3(-7.2, 0, 96.5), "Das Gitter zum versunkenen Ossuarium fährt in den Boden.", "Hebel ziehen", "hebel", b1)
 
 
 static func _corridor_x(w: World, x0: float, x1: float, z0: float):
