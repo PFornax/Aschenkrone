@@ -1024,6 +1024,10 @@ func die():
 		var dr = d.drop
 		if G.WEAPONS.has(dr[0]) and not G.S.weapons.has(dr[0]) and randf() < dr[1]:
 			G.main.give("weapon", dr[0], dr[2])
+	if not is_in_group("boss") or d.has("loot"):
+		for it in d.get("loot", []):
+			if randf() <= float(it.get("chance", 1.0)):
+				G.main.give(String(it.kind), it.get("value", 1), LevelContent.item_label(it))
 	if not is_in_group("boss"):
 		G.add_runes(d.runes)
 		Fx.burst(G.main.fx_root, global_position + Vector3(0, 1.0, 0), Color(1.0, 0.8, 0.35), 24, 1.5, 0.05, 1.4, true, 1.5)

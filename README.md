@@ -13,3 +13,7 @@ umstellbar unter Einstellungen → Sprache / Language. Die Übersetzungen liegen
 Für eine Windows-exe: Projekt → Exportieren → „Windows Desktop“ (Godot bietet die Export-Vorlagen zum Herunterladen an).
 
 Steuerung und Neuerungen stehen in [LIESMICH.txt](LIESMICH.txt), Quellen und Lizenzen der Assets in [CREDITS.txt](CREDITS.txt).
+
+## Level-Editor
+
+Im Spiel unter **Einstellungen → Werkzeuge → Level-Editor**. Deutsch oder Englisch. Anleitung: [docs/KARTEN_BEARBEITEN.md](docs/KARTEN_BEARBEITEN.md).

@@ -219,7 +219,24 @@ var floor_y: = 0.0
 
 func _init(world: World):
 	w = world
-	a = AREAS.get(w.area, AREAS.hub)
+	a = AREAS.get(w.area, AREAS.hub).duplicate(true)
+	var eo: Dictionary = w.edits.get("env", {})
+	if eo.has("cloud_cover"):
+		a.cloud[0] = float(eo.cloud_cover)
+	if eo.has("cloud_light"):
+		a.cloud[1] = Color.from_string(String(eo.cloud_light), a.cloud[1])
+	if eo.has("cloud_shadow"):
+		a.cloud[2] = Color.from_string(String(eo.cloud_shadow), a.cloud[2])
+	if eo.has("cloud_speed"):
+		a.cloud[3] = float(eo.cloud_speed)
+	if eo.has("stars"):
+		a.cloud[5] = float(eo.stars)
+	if eo.has("mist"):
+		a.mist = float(eo.mist)
+	if eo.has("mist_col"):
+		a.mist_col = Color.from_string(String(eo.mist_col), a.mist_col)
+	if eo.has("flash"):
+		a.flash = float(eo.flash)
 	name = "gfx"
 
 func _ready():

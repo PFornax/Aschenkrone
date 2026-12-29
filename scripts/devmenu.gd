@@ -79,7 +79,7 @@ static func travel(m: Menus):
 	for id in G.main.BONFIRES:
 		var key: String = id
 		var b: Array = G.main.BONFIRES[key]
-		list.append({"text": "%s  –  %s" % [G.t(Areas.NAMES.get(b[0], b[0])), G.t(b[1])], "cb": func():
+		list.append({"text": "%s  –  %s" % [G.t(LevelContent.area_name(b[0])), G.t(b[1])], "cb": func():
 			m.close()
 			G.main.travel(b[0], key)})
 	m.show_list("Reisen", list, func(): open(m), "", 0.5, true, 0.55, 560)

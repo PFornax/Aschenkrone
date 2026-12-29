@@ -2,6 +2,7 @@ class_name Boss
 extends Enemy
 
 const BM = preload("res://scripts/bosses/bmodels.gd")
+const LevelEdits = preload("res://scripts/world/level_edits.gd")
 const KITS: = {
 	"glocke": preload("res://scripts/bosses/glocke.gd"),
 	"mutter": preload("res://scripts/bosses/mutter.gd"),
@@ -18,6 +19,7 @@ const KITS: = {
 const FINISHERS: = ["koenig", "klinge", "frost"]
 
 var id: = ""
+var _themed: = false
 var phase: = 1
 var phases: = 2
 var active: = false
@@ -60,6 +62,8 @@ static func H(an: String, hit: Array, extra: = {}) -> Dictionary:
 		a["p"] = [1, 2]
 	return a
 
+static var over: = {}	# Änderungen aus dem Level-Editor je Boss
+
 static func info(bid: String) -> Dictionary:
 	var t = {
 		# name, title, p2name, music, music2, runes, col, roar, card_sfx, bonfire, bonfire_title, glut, weapon, side
@@ -88,6 +92,14 @@ static func info(bid: String) -> Dictionary:
 		r.phases = 3
 		r["p3name"] = "Ren, Herz des Sturms"
 		r["music3"] = "boss7b"
+	var o: Dictionary = over.get(bid, {})
+	for k in ["name", "runes", "glut"]:
+		if o.has(k):
+			r[k] = o[k]
+	if o.has("name"):
+		r.p2name = o.name
+		if r.has("p3name"):
+			r.p3name = o.name
 	return r
 
 func init_boss(bid: String):
@@ -99,6 +111,7 @@ func init_boss(bid: String):
 	d.merge(kit.stats(), true)
 	d["name"] = info(bid).name
 	d["attacks"] = kit.attacks(self)
+	LevelEdits.tune(d, over.get(bid, {}))
 
 func attack_pool() -> Array:
 	var frei: bool = kit.has_method("erlaubt")
@@ -398,7 +411,13 @@ func apply_phase_look():
 		a.erase("ready")
 	for c in aura.get_children():
 		c.queue_free()
+	_themed = false
 	kit.look(self)
+	if not _themed and String(over.get(id, {}).get("theme%d" % phase, "")) != "":
+		theme("")
+	var w = G.main.world
+	if w.has_method("show_phase"):
+		w.show_phase(id, phase)
 
 func end_transition():
 	if not applied:
@@ -629,8 +648,19 @@ func summon(t: String, n: int, hp_v: float):
 		e.rise()
 		summons.append(e)
 
+# Die Kulisse je Phase lässt sich im Level-Editor ersetzen ("theme2", "theme3")
 func theme(t: String):
+	_themed = true
+	if has_meta("no_theme"):
+		return
+	var own: = String(over.get(id, {}).get("theme%d" % phase, ""))
+	if own != "":
+		t = own
 	var w = G.main.world
+	if t == "none":
+		if w.has_method("reset_arena_theme"):
+			w.reset_arena_theme()
+		return
 	if w.has_method("arena_theme"):
 		w.arena_theme(t)
 

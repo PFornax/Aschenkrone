@@ -26,6 +26,7 @@ var _nav_t: = 0.0
 var _last_list: = ""
 var _last_row: = 0
 var help_pad: = false
+var rename: = {}		# umbenannte NPCs (Level-Editor): alter Name -> neuer Name
 
 const GOLD: = Color(0.72, 0.6, 0.36)
 
@@ -560,6 +561,9 @@ func _process(delta):
 
 # Gespräch: Zeilen nacheinander, am Ende Antworten [[Text, Callable], ...].
 func dialog(speaker: String, lines: Array, done: = Callable(), choices: Array = []):
+	for k in rename:
+		if speaker == k or speaker == G.t(k):
+			speaker = G.t(rename[k])
 	_begin(0.1)
 	back_cb = Callable()
 	var pc = PanelContainer.new()
@@ -780,7 +784,7 @@ func travel(id: String):
 		count += 1
 		var total = _total(area)
 		var tag = G.t("%d/%d Glutmale") % [fires.size(), total] if total > 1 else G.t("1 Glutmal")
-		var b = _card(list, Areas.NAMES.get(area, area), place[1], tag + (G.t("  ·  du bist hier") if area == here else ""), area == here)
+		var b = _card(list, LevelContent.area_name(area), place[1], tag + (G.t("  ·  du bist hier") if area == here else ""), area == here)
 		b.set_meta("area", area)
 		b.pressed.connect( func():
 			A.play("click_001", -6)
@@ -796,7 +800,7 @@ func travel_area(id: String, area: String):
 	screen = "travel_area"
 	back_cb = func(): travel(id)
 	var v = _panel(0.5, 640)
-	_title(v, Areas.NAMES.get(area, area))
+	_title(v, LevelContent.area_name(area))
 	for place in PLACES:
 		if place[0] == area:
 			_label(v, place[1], 16, Color(0.7, 0.67, 0.6), true)

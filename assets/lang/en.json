@@ -1785,5 +1785,7 @@
  "Drücke beim Sprinten {jumpkey}, um nach vorn zu springen.": "Press {jumpkey} while sprinting to leap forward.",
  "{evade}: Ausweichrolle. Während der Rolle kann dich nichts treffen.": "{evade}: dodge roll. Nothing can strike you while rolling.",
  "{light}: Schlag. {heavy}: schwerer Schlag. {lock}: Gegner anvisieren.": "{light}: strike. {heavy}: heavy strike. {lock}: lock on to a foe.",
- "{block} im Moment des Aufpralls: Parieren. Ein weißes Aufblitzen verrät den Schlag. Danach folgt der Gegenstoß.": "{block} at the moment of impact: parry. A white flash betrays the blow. A riposte follows."
+ "{block} im Moment des Aufpralls: Parieren. Ein weißes Aufblitzen verrät den Schlag. Danach folgt der Gegenstoß.": "{block} at the moment of impact: parry. A white flash betrays the blow. A riposte follows.",
+ "Werkzeuge": "Tools",
+ "Eigenen Level-Editor öffnen (speichert vorher das Spiel)": "Open the level editor (saves the game first)"
 }
