@@ -10,6 +10,7 @@ var step_sound: = "footstep_concrete"
 var arena_center: = Vector3.ZERO
 var arena_radius: = 0.0
 var cam_blocks: Array = []    # [Ort, Radius, Höhe]: Säulen nur für die Kamera (camera_walls.gd)
+var wandfackeln: Array = []    # [Knoten, Fackelposition, Schaftlänge]: werden zur Wand geneigt
 var boss: Boss = null
 var spawns: = {}
 var enemy_list: Array = []
@@ -399,11 +400,13 @@ func stairs(a: Vector3, b: Vector3, width: float, mat: = "stone"):
 	var body = box(mid - basis.y * 0.25, Vector3(width, 0.5, l + 0.3), mat, Vector3.ZERO, true, false)
 	body.basis = basis
 	var steps = max(2, int(abs(d.y) / 0.3))
+	# Jede Stufe reicht bis unter das untere Ende, damit man nicht unter die Treppe schauen kann
+	var base = minf(a.y, b.y) - 0.6
 	for i in steps:
 		var f = (i + 0.5) / steps
 		var p = a.lerp(b, f)
-		var top = a.y + d.y * (float(i + 1) / steps if d.y > 0 else float(i) / steps)
-		box(Vector3(p.x, top - 0.35, p.z), Vector3(width, 0.55, flat / steps + 0.04), mat, Vector3(0, yw, 0), false)
+		var top = a.y + d.y * (float(i + 1) / steps if d.y > 0 else float(i) / steps) - 0.075
+		box(Vector3(p.x, (top + base) / 2.0, p.z), Vector3(width, top - base, flat / steps + 0.04), mat, Vector3(0, yw, 0), false)
 
 func prop(n: String, pos: Vector3, yaw: = 0.0, scale: = Vector3.ONE, collide: = false, override: = {}) -> Node3D:
 	if n.begins_with("spire") or n == "cathedral":
@@ -743,8 +746,54 @@ func ruine(typ: String, pos: Vector3, yaw: float, s: = 1.0):
 func torch(pos: Vector3, col: = Color(1.0, 0.5, 0.15), s: = 0.7):
 	# Wandfackel aus Blender (tools/blender/fackelhalter.py): Feuerkorb mit Glutbett und Krone, Schaft mit Spitze nach unten
 	var k = 0.8 + 0.4 * s
-	prop("fackel", pos, rf(0.0, TAU), Vector3.ONE * k)
+	# Eigener Drehpunkt um die Flamme; "dynamic" haelt sie aus dem Zusammenfassen heraus,
+	# damit sie in finish() zur Wand geneigt werden kann.
+	var piv = Node3D.new()
+	piv.position = pos
+	piv.set_meta("dynamic", true)
+	deco.add_child(piv)
+	var n = Lib.prop("fackel")
+	n.rotation.y = rf(0.0, TAU)
+	n.scale = Vector3.ONE * k
+	piv.add_child(n)
+	wandfackeln.append([piv, pos, 1.02 * k])
 	Fx.fire(deco, pos + Vector3(0, -0.06 * k, 0), s, col, true)
+
+# Wandfackeln lehnen sich mit dem Schaft an die naechste Wand (Drehpunkt ist die Flamme),
+# damit sie nicht frei an der Wand haengen. Laeuft, sobald die Waende im Physikraum stehen.
+func _neige_fackeln():
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if wandfackeln.is_empty() or not is_inside_tree():
+		return
+	var space = get_world_3d().direct_space_state
+	for f in wandfackeln:
+		var n: Node3D = f[0]
+		if not is_instance_valid(n) or not n.is_inside_tree():
+			continue
+		var pos: Vector3 = f[1]
+		var L: float = f[2]
+		var from: Vector3 = pos + Vector3(0, -0.45 * L, 0)
+		var best_d: float = 2.5
+		var dir: Vector3 = Vector3.ZERO
+		for i in 8:
+			var a: float = i * TAU / 8.0
+			var d: Vector3 = Vector3(sin(a), 0, cos(a))
+			var q = PhysicsRayQueryParameters3D.create(from, from + d * best_d, 1)
+			q.hit_from_inside = true    # Fackel steckt schon in der Wand: Abstand 0, keine Neigung
+			var hit = space.intersect_ray(q)
+			if hit.is_empty() or absf(hit.normal.y) > 0.6:
+				continue
+			var dist: float = from.distance_to(hit.position)
+			if dist < best_d:
+				best_d = dist
+				dir = d
+		if dir == Vector3.ZERO:
+			continue
+		# Je weiter die Wand weg ist, desto staerker die Neigung (hoechstens rund 37 Grad)
+		var winkel: float = asin(clampf(best_d / L, 0.0, 0.6))
+		var achse: Vector3 = Vector3(-dir.z, 0.0, dir.x)
+		n.basis = Basis(achse, winkel)
 
 func brazier(pos: Vector3, col: = Color(1.0, 0.45, 0.1)):
 	# Neue Feuerschale aus Blender (tools/blender/fackelhalter.py): Krone auf der Schale, Glutbett, Steinplatte
@@ -936,16 +985,25 @@ func gate_and_lever(id: String, gate_pos: Vector3, gate_yaw: float, lever_pos: V
 	gate.add_child(cs)
 	_capture(rg.key, m)
 	m = _mark()
-	var post = box(lever_pos + Vector3(0, 0.4, 0), Vector3(0.3, 0.8, 0.3), "stone", Vector3.ZERO, false)
-	var handle = box(lever_pos + Vector3(0, 1.0, 0.15), Vector3(0.09, 0.8, 0.09), "iron", Vector3(0.6, 0, 0), false)
+	# Hebel aus Blender (tools/blender/schalter.py): Steinsockel mit Lagerbock, Arm dreht um x
+	var post = Node3D.new()
+	post.set_meta("hide_in_theme", true)
+	add_child(post)
+	post.position = lever_pos
+	post.add_child(Lib.prop("hebel"))
+	var handle = Node3D.new()
+	handle.position = Vector3(0, 0.83, 0)
+	handle.rotation.x = 0.65
 	handle.set_meta("dynamic", true)
+	handle.add_child(Lib.prop("hebel_griff"))
+	post.add_child(handle)
 	var n = Interactable.new("Hebel ziehen", Callable(), 0.3)
 	add_child(n)
 	n.position = lever_pos
 	_capture(rl.key, m)
 	if opened:
 		gate.position.y -= 4.6
-		handle.rotation.x = -0.6
+		handle.rotation.x = -0.65
 		n.remove_from_group("interact")
 		return
 	n.action = func():
@@ -953,7 +1011,7 @@ func gate_and_lever(id: String, gate_pos: Vector3, gate_yaw: float, lever_pos: V
 		n.remove_from_group("interact")
 		A.at("creak2", lever_pos, 6, 0.7)
 		A.at("impactMetal_heavy_002", gate_pos, 8, 0.6)
-		create_tween().tween_property(handle, "rotation:x", -0.6, 0.4)
+		create_tween().tween_property(handle, "rotation:x", -0.65, 0.4)
 		create_tween().tween_property(gate, "position:y", gate_pos.y - 4.6, 2.0)
 		G.main.hud.subtitle("Irgendwo fährt ein Gitter in den Boden. Eine Abkürzung ist offen.", 3.0)
 		G.save_game()
@@ -1190,6 +1248,7 @@ func disc_floor(center: Vector3, r: float, mat: String, thick: = 1.0, mat_overri
 	return mi
 
 func finish():
+	_neige_fackeln()
 	var nm = NavigationMesh.new()
 	nm.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	nm.geometry_collision_mask = 1
@@ -1225,7 +1284,15 @@ func npc(id: String, pos: Vector3, yaw: = 0.0, look: = ""):
 		person.set_meta("ent", r.key)
 
 # KayKit Halloween Bits (CC0), entsättigt/abgedunkelt
+# Grabsteine und Totenkopf aus Blender (tools/blender/grabsteine.py) ersetzen die alten Modelle gleichen Namens
+const HW_NEU: = ["grave_A", "grave_B", "gravestone", "grave_A_destroyed", "gravemarker_A", "gravemarker_B", "skull"]
+
 func hw(n: String, pos: Vector3, yaw: = 0.0, s: = 1.0, collide: = 0.0, tint: = Color(0.42, 0.38, 0.36)) -> Node3D:
+	if n in HW_NEU:
+		var p = prop(n, pos, yaw, Vector3.ONE * s)
+		if collide > 0.0:
+			cylinder_col(pos, collide, 2.0)
+		return p
 	var m = Lib.model("res://assets/halloween/%s.gltf" % n)
 	deco.add_child(m)
 	m.position = pos
@@ -2185,7 +2252,7 @@ func barrier(id: String, pos: Vector3, yaw: float, width: float, h: float, look:
 			g.position.y = to)
 	return g
 
-# Hebel oder Winde. Steht dauerhaft; wirkt einmal.
+# Hebel oder Winde aus Blender (tools/blender/schalter.py). Steht dauerhaft; wirkt einmal.
 func lever(id: String, pos: Vector3, msg: String, prompt: = "Hebel ziehen", kind: = "hebel", beyond: = []):
 	var r: = _ent("lever", id, pos, 0.0, {"msg": msg, "prompt": prompt, "look": kind, "once": true, "actions": [{"type": "open_door", "door": id}]})
 	if r.is_empty():
@@ -2200,31 +2267,19 @@ func lever(id: String, pos: Vector3, msg: String, prompt: = "Hebel ziehen", kind
 	post.set_meta("hide_in_theme", true)
 	add_child(post)
 	post.position = pos
+	post.add_child(Lib.prop(kind))
 	var handle = Node3D.new()
-	var mk = func(parent: Node3D, c: Vector3, size: Vector3, m: Material, rot: = Vector3.ZERO):
-		var mi = MeshInstance3D.new()
-		mi.mesh = unit_box()
-		mi.scale = size
-		mi.material_override = m
-		parent.add_child(mi)
-		mi.position = c
-		mi.rotation = rot
-	mk.call(post, Vector3(0, 0.45, 0), Vector3(0.45, 0.9, 0.45), Lib.world("stone"))
 	post.add_child(handle)
-	handle.position = Vector3(0, 0.95, 0)
 	if kind == "winde":
-		for i in 6:
-			mk.call(handle, Vector3.ZERO, Vector3(1.3, 0.09, 0.09), Lib.world("wood"), Vector3(0, 0, i * PI / 6))
-		for i in 12:
-			var a = i * TAU / 12
-			mk.call(handle, Vector3(cos(a), sin(a), 0) * 0.55, Vector3(0.32, 0.09, 0.14), Lib.named("darksteel"), Vector3(0, 0, a + PI / 2))
-		handle.position = Vector3(0, 1.05, 0.3)
+		# Windenrad in der Radmitte (tools/blender/schalter.py), dreht um z
+		handle.position = Vector3(0, 1.05, 0.40)
+		handle.add_child(Lib.prop("winde_rad"))
 	else:
-		mk.call(handle, Vector3(0, 0.45, 0), Vector3(0.1, 0.9, 0.1), Lib.named("darksteel"))
-		mk.call(handle, Vector3(0, 0.95, 0), Vector3(0.2, 0.2, 0.2), Lib.named("bronze"))
+		# Hebelarm im Drehpunkt des Lagerbocks, ruht nach vorn gelehnt
+		handle.position = Vector3(0, 0.83, 0)
 		handle.rotation.x = 0.65
-	post.rotation.y = yaw_
-	cylinder_col(pos, 0.3, 1.0)
+		post.rotation.y = yaw_
+		cylinder_col(pos, 0.35, 1.0)
 	glow(pos + Vector3(0, 2.0, 0), Color(1.0, 0.75, 0.4), 0.9, 5.0)
 	var n = Interactable.new(prompt, Callable(), 0.6)
 	add_child(n)

@@ -577,7 +577,7 @@ func _world_markers(k: float, s: Vector2):
 		fc.a = clamp(fx.t * 2.0, 0.0, 1.0)
 		_text(sp + Vector2(0, -24 * n - (1.4 - fx.t) * 18.0), fx.text, 17, fc, HORIZONTAL_ALIGNMENT_CENTER, 220)
 	if p.lock and is_instance_valid(p.lock):
-		var wp = p.lock.global_position + Vector3(0, p.lock.height * 0.62, 0)
+		var wp = p.lock.lock_point()
 		if not cam.is_position_behind(wp):
 			var sp = cam.unproject_position(wp) / k
 			c.draw_circle(sp, 6, Color(1, 1, 1, 0.9))

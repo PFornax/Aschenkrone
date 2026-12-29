@@ -31,9 +31,11 @@ void vertex() {
 	vec3 move = vec3(s, -abs(s) * 0.12, s * 0.45) * wind * gust;
 	// Halme und Zweige weichen dem Spieler aus, Böen laufen sichtbar durchs Feld
 	vec3 away = wp - gfx_player;
-	float near = (1.0 - smoothstep(0.25, 1.3, length(away.xz))) * (1.0 - smoothstep(0.8, 2.2, abs(away.y - 0.6)));
-	vec2 dir = away.xz / max(length(away.xz), 0.05);
-	move += vec3(dir.x, -0.5, dir.y) * near * 0.38 * gfx_plantfx;
+	float dist = length(away.xz);
+	float near = (1.0 - smoothstep(0.3, 1.7, dist)) * (1.0 - smoothstep(1.0, 2.6, abs(away.y - 0.8)));
+	vec2 dir = away.xz / max(dist, 0.08);
+	// Weicht immer dem Spieler aus, unabhängig von der Pflanzenqualität
+	move += vec3(dir.x, -0.55, dir.y) * near * 0.4;
 	float wave = pow(max(0.0, sin(wp.x * 0.11 + wp.z * 0.07 - TIME * 1.6)), 6.0);
 	move += vec3(1.0, -0.25, 0.45) * wave * wind * 1.6 * gfx_plantfx;
 	vec3 origin = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;

@@ -1030,6 +1030,7 @@ static func boss_phase(b, transform: Callable) -> Array:
 		"frost": return _phase_frost(b, transform)
 		"prinz": return _phase_prinz(b, transform)
 		"koenig": return _phase_sonne(b, transform) if b.phase >= 2 else _phase_koenig(b, transform)
+		"drache": return _phase_drache(b, transform)
 		"klinge": return _phase_klinge(b, transform)
 		"geist": return _phase_geist_drei(b, transform) if b.phase >= 2 else _phase_geist(b, transform)
 		"zwillinge": return _phase_zwillinge(b, transform)
@@ -1257,6 +1258,70 @@ static func _phase_prinz(b, tr: Callable) -> Array:
 		_morph(b, tr, "ash", 2.3, 4.2),
 		_new_form(b, [[C, "Alles brennt. Jetzt MUSS er mich sehen."]]),
 	]
+
+# Der Schattendrache: die Schwingen erwachen, Blitze schlagen um ihn ein, dann bricht der
+# Sturm los. Ab hier kämpft er entfesselt (Phase 2).
+static func _phase_drache(b, tr: Callable) -> Array:
+	var D = "Der Schattendrache"
+	var kopf = func(): return b.global_position + b.forward() * 20.0 + Vector3(0, 4.0, 0)
+	var T = 6.0
+	var s1 = {"t": T + 0.4, "fov": 56, "dof": 0.12, "in": 0.9,
+		"a": func(): return G.main._cam_point(b, 2.5, 21.0, 1.6),
+		"b": func(): return G.main._cam_point(b, 1.85, 15.0, 4.2),
+		"la": func(): return b.global_position + b.forward() * 18.0 + Vector3(0, 2.6, 0),
+		"lb": func(): return kopf.call() + Vector3(0, 0.5, 0),
+		"call": func():
+			A.music("", 0.6)
+			b.rig.restart("Drache_Fluegel_Erwachen", 0.25, 0.72)
+			A.play("roar-5", 5, 0.55),
+		"cues": [
+			[0.5, func():
+				for i in 4:
+					Fx.burst(G.main.fx_root, kopf.call() + Vector3(randf_range(-3, 3), randf_range(-1, 3), randf_range(-3, 3)), Color(0.42, 0.32, 0.95, 0.85), 34, 7.0, 0.2, 1.0, true, 1.5)],
+			[1.4, _snd("thunder-1", 5, 0.5)],
+			[1.5, _shake(0.07)],
+			[2.3, func():
+				_zapfx(kopf.call() + Vector3(randf_range(-5, 5), 0, randf_range(-5, 5)), 30.0, 0.05).call()
+				Fx.bolt(G.main.fx_root, kopf.call() + Vector3(6, 30, -4), kopf.call(), Color(0.65, 0.75, 1.0))],
+			[3.0, func():
+				b.rig.restart("Drache_Finale", 0.2, 0.72)
+				A.play("roar-5", 6, 0.8)],
+			[3.5, _shake(0.11)],
+			[3.9, func():
+				Fx.shockwave(G.main.fx_root, b.global_position + b.forward() * 12.0, 22.0, 0.0, null, Color(0.55, 0.7, 1.0), 12.0)
+				Fx.burst(G.main.fx_root, kopf.call(), Color(0.55, 0.7, 1.0), 160, 20.0, 0.24, 1.0, true, 0.5)],
+			[4.4, func():
+				for i in 12:
+					var a = i * TAU / 12.0
+					var q = b.center() + Vector3(cos(a), 0, sin(a)) * (9.0 + (i % 3) * 5.0)
+					Fx.strike(G.main.fx_root, q, 2.0, 0.5 + (i % 4) * 0.05, 0.0, null, "lightning")
+					Fx.bolt(G.main.fx_root, q + Vector3(randf_range(-2, 2), 30, randf_range(-2, 2)), q, Color(0.6, 0.75, 1.0))],
+		],
+		"say": [[D, "Du hast die Schattenkluft geweckt. Jetzt wecke auch mich."]]}
+	var s2 = {"t": T + 2.2, "fov": 50, "dof": 0.2,
+		"a": func(): return G.main._cam_point(b, 2.2, 18.0, 2.0),
+		"b": func(): return G.main._cam_point(b, 2.75, 22.0, 5.5),
+		"la": func(): return b.global_position + b.forward() * 16.0 + Vector3(0, 3.0, 0),
+		"lb": func(): return b.global_position + b.forward() * 19.0 + Vector3(0, 4.4, 0),
+		"cues": [
+			[T, func():
+				tr.call()
+				b.rig.restart("Drache_Finale", 0.0, 0.55)
+				A.music(_info(b).music2, 0.5)
+				G.main.cine.flash(Color(0.75, 0.85, 1.0), 0.22, 0.24, 0.85, 0.96)],
+			[T + 0.25, func():
+				Fx.shockwave(G.main.fx_root, b.global_position + b.forward() * 12.0, 30.0, 0.0, null, Color(0.55, 0.7, 1.0), 12.0)
+				Fx.burst(G.main.fx_root, kopf.call(), Color(0.55, 0.7, 1.0), 200, 24.0, 0.26, 1.2, true, 0.5)
+				A.play("roar-5", 7, 0.7)
+				_shake(0.12).call()],
+			[T + 0.9, func():
+				_zapfx(kopf.call(), 32.0, 0.05).call()
+				Fx.bolt(G.main.fx_root, b.global_position + Vector3(10, 34, -8), b.global_position + b.forward() * 12.0, Color(0.65, 0.75, 1.0))],
+			[T + 1.3, _shake(0.012)],
+		]}
+	var titel = _reveal(b, [[D, "Dann zeige ich dir, was im Sturm schläft."]], {"t": 5.5})
+	titel.merge(_title(b, 2), true)
+	return [s1, s2, titel]
 
 static func _phase_koenig(b, tr: Callable) -> Array:
 	var K = "Aldric"
@@ -1531,14 +1596,25 @@ static func boss_death(b) -> Array:
 			"say": [["Elsbeth", "Fünf Zacken. Und ein Kind, das noch immer Luft holt."]]}))
 		return out
 	if b.id == "drache":
-		# Der Drache bäumt sich auf, dann löst er sich in Asche und Blitzen auf.
-		var d1 = _bs(b, [0.7, 1.5, 0.55], [0.4, 1.2, 0.45], 0.3, 0.2, 4.6, {"fov": 46, "cues": [[0.5, _snd("roar-5", 3, 0.45)], [1.4, _shake(0.04)], [2.6, _shake(0.02)]]})
-		var d2 = _bs(b, [-0.6, 1.1, 0.35], [-0.3, 0.95, 0.75], 0.15, 0.55, 4.8, {"fov": 42, "call": func():
-			A.play("thunder-1", 2, 0.5)
-			for i in 6:
-				Fx.burst(G.main.fx_root, b.global_position + Vector3(randf_range(-2.5, 2.5), 0.5 + i * 0.7, randf_range(-2.5, 2.5)), Color(0.55, 0.7, 1.0), 90, 3.5, 0.16, 2.2, true, 0.4)
-				Fx.burst(G.main.fx_root, b.global_position + Vector3(randf_range(-2.5, 2.5), 0.4 + i * 0.6, randf_range(-2.5, 2.5)), Color(0.62, 0.64, 0.72, 0.9), 80, 2.2, 0.5, 2.6, false, -0.6),
-			"cues": [[0.3, _shake(0.05)]]})
+		# Der Drache bäumt sich auf, dann löst er sich entlang seines Körpers in Asche und Blitzen auf.
+		var d1 = {"t": 4.6, "fov": 46, "in": 0.6, "out": 0.7,
+			"a": func(): return G.main._cam_point(b, 2.25, 20.0, 1.8),
+			"b": func(): return G.main._cam_point(b, 2.6, 16.0, 4.0),
+			"la": func(): return b.global_position + b.forward() * 14.0 + Vector3(0, 3.0, 0),
+			"lb": func(): return b.global_position + b.forward() * 18.0 + Vector3(0, 3.6, 0),
+			"cues": [[0.5, _snd("roar-5", 3, 0.45)], [1.4, _shake(0.04)], [2.6, _shake(0.02)]]}
+		var d2 = {"t": 4.8, "fov": 42, "in": 0.5, "out": 0.8,
+			"a": func(): return G.main._cam_point(b, 2.9, 23.0, 2.6),
+			"b": func(): return G.main._cam_point(b, 2.15, 27.0, 8.0),
+			"la": func(): return b.global_position + b.forward() * 14.0 + Vector3(0, 2.6, 0),
+			"lb": func(): return b.global_position + b.forward() * 14.0 + Vector3(0, 8.5, 0),
+			"call": func():
+				A.play("thunder-1", 2, 0.5)
+				for i in 14:
+					var q = b.global_position + b.forward() * (2.0 + i * 1.6)
+					Fx.burst(G.main.fx_root, q + Vector3(randf_range(-2.0, 2.0), 0.8 + (i % 5) * 0.9, randf_range(-2.0, 2.0)), Color(0.55, 0.7, 1.0), 80, 4.0, 0.16, 2.2, true, 0.4)
+					Fx.burst(G.main.fx_root, q + Vector3(randf_range(-2.0, 2.0), 0.6 + (i % 4) * 0.8, randf_range(-2.0, 2.0)), Color(0.62, 0.64, 0.72, 0.9), 70, 2.5, 0.5, 2.6, false, -0.6),
+			"cues": [[0.3, _shake(0.05)]]}
 		return [d1, d2]
 	var side: bool = _info(b).side or b.id in ["klinge", "zwillinge"]
 	out.append(_bs(b, [-0.2, 1.4, 0.6], [0.0, 2.4, 1.2], 0.2, 0.8, 5.0, {"say": last, "call": func():

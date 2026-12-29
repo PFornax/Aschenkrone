@@ -296,12 +296,13 @@ func _speed() -> float:
 func _aim(tg, delta: float):
 	lock_t += delta
 	var soft: = smoothstep(0.0, 0.25, lock_t)
-	var d: Vector3 = tg.global_position + smooth.offset(tg) - _player_pos()
+	# Anvisieren auf den Körpermittelpunkt (Kit: lock_point), nicht auf den Platz am Boden
+	var d: Vector3 = tg.lock_point() + smooth.offset(tg) - _player_pos()
 	var h: = Vector2(d.x, d.z).length()
 	if h > 0.6:
 		yaw = lerp_angle(yaw, atan2(-d.x, -d.z), _ease(lerpf(2.0, 7.0, soft), delta))
 	var big: float = max(0.0, tg.height - 2.2)
-	var p: float = clamp(-0.26 + atan2(d.y + big * 0.3, max(2.0, h)) * 0.5 - big * 0.02, -0.7, 0.3)
+	var p: float = clamp(-0.26 + atan2(d.y - tg.height * 0.62 + big * 0.3, max(2.0, h)) * 0.5 - big * 0.02, -0.7, 0.3)
 	pitch = lerp(pitch, p, _ease(lerpf(1.5, 5.0, soft), delta))
 
 # Beim Laufen zur Seite schwenkt die Kamera langsam hinter die Figur
@@ -332,7 +333,8 @@ func _wanted() -> Array:
 		return [DIST_IDLE, 0.0, 0.0]
 	var big: float = max(0.0, foe.height - 2.2)
 	var o: = 1.0 if foe.is_in_group("boss") else clampf(big / 0.7, 0.0, 1.0)
-	return [lerpf(DIST_IDLE, DIST_BOSS + big * 0.9, o), o, big]
+	var zus: float = foe.cam_extra() if foe.has_method("cam_extra") else 0.0
+	return [lerpf(DIST_IDLE, DIST_BOSS + big * 0.9 + zus, o), o, big]
 
 func _follow(delta: float):
 	var want: = _wanted()
@@ -471,7 +473,7 @@ func _keep_framed(pos: Vector3, delta: float) -> Basis:
 	var foe = player.lock
 	if foe != null and is_instance_valid(foe):
 		var me: Vector3 = _player_pos() + Vector3(0, FRAME_H, 0) - pos
-		var it: Vector3 = foe.global_position + smooth.offset(foe) + Vector3(0, foe.height * 0.85, 0) - pos
+		var it: Vector3 = foe.lock_point() + smooth.offset(foe) + Vector3(0, foe.height * 0.23, 0) - pos
 		if absf(swing) > 0.01:
 			var between: = lerp_angle(atan2(-me.x, -me.z), atan2(-it.x, -it.z), 0.5)
 			look = lerp_angle(yaw, between, clampf(absf(swing) / SWINGS[0], 0.0, 1.0))

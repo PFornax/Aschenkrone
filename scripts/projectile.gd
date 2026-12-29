@@ -58,7 +58,7 @@ func _physics_process(delta):
 		return
 	var home = o.get("home")
 	if home != null and is_instance_valid(home) and not home.dead and life > 2.6:
-		var want = (home.global_position + Vector3(0, home.height * 0.55, 0) - global_position)
+		var want = (home.lock_point() - global_position)
 		if want.length() > 1.5:
 			var sp = vel.length()
 			vel = vel.normalized().slerp(want.normalized(), min(1.0, o.get("homing", 1.0) * delta)) * sp
@@ -75,9 +75,20 @@ func _physics_process(delta):
 	for t in get_tree().get_nodes_in_group(owner_actor.target_group):
 		if t.dead or hit.has(t):
 			continue
-		var d = global_position - t.global_position
-		var h = clamp(d.y, 0.2, t.height)
-		if Vector3(d.x, d.y - h, d.z).length() < t.radius + o.get("size", 0.15) + 0.1:
+		# Grosse Gegner mit eigener Koerperform (Drache): Abstand zum naechsten Koerperteil
+		var luft: float = 0.0
+		if t.has_method("push_spheres"):
+			var ps = t.push_spheres(global_position)
+			if ps.size() == 2:
+				var pd: Vector3 = global_position - ps[0]
+				luft = Vector3(pd.x, 0.0, pd.z).length() - ps[1]
+			else:
+				luft = 999.0
+		else:
+			var d = global_position - t.global_position
+			var h = clamp(d.y, 0.2, t.height)
+			luft = Vector3(d.x, d.y - h, d.z).length() - t.radius
+		if luft < o.get("size", 0.15) + 0.1:
 			hit[t] = true
 			var i = t.get("iframes")
 			if i != null and i > 0:

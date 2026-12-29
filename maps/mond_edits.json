@@ -1,0 +1,100 @@
+{
+  "added": [
+    {
+      "child": "",
+      "collision": "box",
+      "id": "a_8536946_1",
+      "name": "Box",
+      "p": [
+        -36.3575,
+        2.2,
+        64.0598
+      ],
+      "phase": "",
+      "r": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "s": [
+        1.045,
+        3.9294,
+        6.2497
+      ],
+      "scene": "",
+      "shape": "box",
+      "source": ""
+    },
+    {
+      "child": "",
+      "collision": "none",
+      "id": "a_8537027_2",
+      "name": "Block · stone",
+      "p": [
+        -36.3252,
+        4.1537,
+        63.7709
+      ],
+      "phase": "",
+      "r": [
+        0.0,
+        1.5761,
+        0.0
+      ],
+      "s": [
+        5.8799,
+        0.3,
+        1.05
+      ],
+      "scene": "",
+      "shape": "box",
+      "source": ""
+    }
+  ],
+  "area": "mond",
+  "cutscenes": {
+
+  },
+  "entities": [],
+  "env": {
+
+  },
+  "groups": [],
+  "hitbox": {
+
+  },
+  "mats": {
+    "a_8536946_1": {
+      "base": "brick_blue"
+    },
+    "a_8537027_2": {
+      "base": "stone"
+    },
+    "nav:StaticBody3D:a1574bb5cd": {
+      "base": "brick"
+    },
+    "nav:StaticBody3D:d7c2af653d": {
+      "base": "brick"
+    }
+  },
+  "moved": {
+
+  },
+  "overrides": {
+
+  },
+  "removed": [
+    "deco:MeshInstance3D:b0b7991bca",
+    "deco:MeshInstance3D:e79d8d7206",
+    "deco:MeshInstance3D:ebdd9c8589",
+    "deco:MeshInstance3D:844bd115ff",
+    "deco:MeshInstance3D:8a1091d442",
+    "deco:MeshInstance3D:b68631d511",
+    "deco:Node3D:8bb1514723",
+    "deco:Node3D:4338cb1e7a",
+    "deco:Node3D:ae957ebb3b",
+    "deco:Node3D:9d5605a215"
+  ],
+  "removed_entities": [],
+  "version": 2
+}

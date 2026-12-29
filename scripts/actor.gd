@@ -56,6 +56,14 @@ func set_state(s: String):
 func forward() -> Vector3:
 	return Vector3(sin(yaw), 0, cos(yaw))
 
+# Punkt, an dem Kamera und Anvisieren den Gegner fassen (Standard: Koerpermitte)
+func lock_point() -> Vector3:
+	return global_position + Vector3(0, height * 0.62, 0)
+
+# Zuschlag zum Kameraabstand in Metern fuer sehr grosse Gegner
+func cam_extra() -> float:
+	return 0.0
+
 func face_dir(d: Vector3, rate: float, delta: float):
 	if Vector2(d.x, d.z).length() < 0.01:
 		return
@@ -125,9 +133,31 @@ func _step_up(delta: float) -> bool:
 func _separate():
 	if dead or collision_layer == 0:
 		return
+	# Grosse Gegner mit eigener Koerperform (Drache) schieben nur aus, sie werden selbst nicht geschoben
+	if has_method("push_spheres") and call("push_spheres", global_position).size() == 2:
+		return
 	for o in get_tree().get_nodes_in_group(target_group):
 		if o == self or not o is Actor or o.dead or o.collision_layer == 0:
 			continue
+		# Große Gegner mit eigener Körperform: Abstand zum nächsten Körperteil
+		if o.has_method("push_spheres"):
+			var ps = o.push_spheres(global_position)
+			if ps.size() == 2:
+				var pd: Vector3 = global_position - ps[0]
+				pd.y = 0
+				var pneed: float = radius + ps[1]
+				var pl: = pd.length()
+				if pl < pneed:
+					# Steckt die Figur mittig in einem Koerperteil, seitlich heraus schieben statt nach vorn
+					var dir: Vector3
+					if pl > 0.05:
+						dir = pd / pl
+					else:
+						dir = global_position - o.global_position
+						dir.y = 0
+						dir = dir.normalized() if dir.length() > 0.05 else Vector3.UP.cross(o.forward()).normalized()
+					move_and_collide(dir * (pneed - pl))
+				continue
 		var d: Vector3 = global_position - o.global_position
 		if d.y > o.height * 0.9 or - d.y > height * 0.9:
 			continue
@@ -242,6 +272,9 @@ func on_attack_fx(_a: Dictionary):
 	pass
 
 func in_arc(t, reach: float, arc: float) -> bool:
+	# Ziele mit eigener Trefferform (der Drache) entscheiden selbst
+	if t.has_method("target_arc"):
+		return t.target_arc(self, reach, arc)
 	var d: Vector3 = t.global_position - global_position
 	if abs(d.y) > 2.6:
 		return false

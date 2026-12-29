@@ -30,20 +30,22 @@ static func wmat(name: String, alb: String, nrm: String, scale: float, tint: Col
 	mats[name] = m
 	return m
 
-# Bodenziegel mit Relief aus der Höhenkarte, ohne zweite Schicht (die Böden je Biom stehen in flora.gd)
-static func pflaster(name: String, scale: float, tint: Color, rough: float, nstr: float) -> ShaderMaterial:
+# Boden mit Relief aus der Höhenkarte (Höhenkarten: tools/blender/bodenziegel.py, tools/mauerziegel.py, tools/erdboden.py),
+# ohne zweite Schicht (die Böden je Biom stehen in flora.gd). base = cobble, ground oder gravel
+static func pflaster(name: String, scale: float, tint: Color, rough: float, nstr: float, base: String = "cobble", depth: float = 0.07) -> ShaderMaterial:
 	if mats.has(name):
 		return mats[name]
 	var m = ShaderMaterial.new()
 	m.shader = load("res://assets/shaders/pflaster.gdshader")
-	m.set_shader_parameter("a_tex", tex("cobble_alb.jpg"))
-	m.set_shader_parameter("a_nrm", tex("cobble_nrm.jpg"))
-	m.set_shader_parameter("a_orh", tex("cobble_orh.png"))
+	m.set_shader_parameter("a_tex", tex(base + "_alb.jpg"))
+	m.set_shader_parameter("a_nrm", tex(base + "_nrm.jpg"))
+	m.set_shader_parameter("a_orh", tex(base + "_orh.png"))
 	m.set_shader_parameter("a_scale", scale)
 	m.set_shader_parameter("a_tint", tint)
 	m.set_shader_parameter("c_tint", tint)
 	m.set_shader_parameter("roughness", rough)
 	m.set_shader_parameter("nstr", nstr)
+	m.set_shader_parameter("depth", depth)
 	m.set_shader_parameter("cover", 0.0)
 	mats[name] = m
 	return m
@@ -78,8 +80,8 @@ static func world(n: String) -> Material:
 		"rock": return wmat("rock", "rock_alb.jpg", "rock_nrm.jpg", 0.16, Color(0.62, 0.6, 0.57), 0.95, 0.0, 1.3)
 		"rock_dark": return wmat("rock_dark", "rock_alb.jpg", "rock_nrm.jpg", 0.12, Color(0.34, 0.35, 0.38), 0.9, 0.0, 1.3)
 		"rock_snow": return wmat("rock_snow", "rock_alb.jpg", "rock_nrm.jpg", 0.14, Color(0.55, 0.63, 0.8), 0.85)
-		"ground": return wmat("ground", "ground_alb.jpg", "ground_nrm.jpg", 0.2, Color(0.62, 0.58, 0.48))
-		"gravel": return wmat("gravel", "gravel_alb.jpg", "gravel_nrm.jpg", 0.25, Color(0.55, 0.5, 0.45))
+		"ground": return pflaster("ground", 0.2, Color(0.62, 0.58, 0.48), 0.92, 1.0, "ground", 0.035)
+		"gravel": return pflaster("gravel", 0.25, Color(0.55, 0.5, 0.45), 0.92, 1.0, "gravel", 0.045)
 		"wood": return wmat("wood", "wood_alb.jpg", "wood_nrm.jpg", 0.4, Color(0.55, 0.45, 0.38), 0.8)
 		"snow": return wmat("snow", "snow_alb.jpg", "snow_nrm.jpg", 0.14, Color(0.78, 0.83, 0.95), 0.6, 0.0, 0.7)
 		"ice": return wmat("ice", "ice_alb.jpg", "ice_nrm.jpg", 0.055, Color(0.34, 0.47, 0.66), 0.14, 0.3, 0.22)
@@ -236,7 +238,9 @@ static func skin_materials(mi: MeshInstance3D, override: = {}):
 		else:
 			r = named(n)
 		if r:
-			if me is ArrayMesh and me.surface_get_format(i) & Mesh.ARRAY_FORMAT_COLOR:
+			# x_-Materialien kommen aus world.glb: Ihre Eckfarben sind Wind-/Schneewerte der
+			# Flora (0, Helligkeit, 0), keine Helligkeit für albedo. Nicht als Farbe multiplizieren.
+			if not n.begins_with("x_") and me is ArrayMesh and me.surface_get_format(i) & Mesh.ARRAY_FORMAT_COLOR:
 				r = _vc(r)
 			mi.set_surface_override_material(i, r)
 
@@ -260,6 +264,16 @@ static func _load_props():
 	for c in tf.find_children("*", "MeshInstance3D", true, false):
 		props[String(c.name)] = c.mesh
 	tf.free()
+	# Schalter (Hebel und Winde), tools/blender/schalter.py
+	var sw = load("res://assets/models/schalter.glb").instantiate()
+	for c in sw.find_children("*", "MeshInstance3D", true, false):
+		props[String(c.name)] = c.mesh
+	sw.free()
+	# Grabsteine und Totenkopf, tools/blender/grabsteine.py
+	var gs = load("res://assets/models/grabsteine.glb").instantiate()
+	for c in gs.find_children("*", "MeshInstance3D", true, false):
+		props[String(c.name)] = c.mesh
+	gs.free()
 	# Marktstaende aus Einzelteilen, tools/blender/staende.py
 	var st = load("res://assets/models/staende.glb").instantiate()
 	for c in st.find_children("*", "MeshInstance3D", true, false):

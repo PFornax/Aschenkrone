@@ -190,12 +190,15 @@ static func ground(n: String) -> Material:
 	if not mats.has(n):
 		var d = GROUNDS[n]
 		var s = ShaderMaterial.new()
-		s.shader = load("res://assets/shaders/%s.gdshader" % ("pflaster" if d[0] == "cobble" else "boden"))
+		# Stein und Erde haben Höhenkarten (Relief), Schnee und Fels nicht
+		var mit_hoehe: bool = d[0] in ["cobble", "ground", "gravel"]
+		s.shader = load("res://assets/shaders/%s.gdshader" % ("pflaster" if mit_hoehe else "boden"))
 		var sc: float = {"ground": 0.2, "gravel": 0.25, "cobble": 0.2, "snow": 0.14, "rock": 0.16}[d[0]]
 		s.set_shader_parameter("a_tex", Lib.tex(d[0] + "_alb.jpg"))
 		s.set_shader_parameter("a_nrm", Lib.tex(d[0] + "_nrm.jpg"))
-		if d[0] == "cobble":
-			s.set_shader_parameter("a_orh", Lib.tex("cobble_orh.png"))
+		if mit_hoehe:
+			s.set_shader_parameter("a_orh", Lib.tex(d[0] + "_orh.png"))
+			s.set_shader_parameter("depth", {"cobble": 0.07, "ground": 0.035, "gravel": 0.045}[d[0]])
 		s.set_shader_parameter("a_scale", sc)
 		s.set_shader_parameter("a_tint", d[1])
 		s.set_shader_parameter("c_tint", d[2])

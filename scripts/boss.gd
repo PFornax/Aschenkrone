@@ -76,13 +76,13 @@ static func info(bid: String) -> Dictionary:
 		"geist": ["Rens Blitzgeist", "Was das Gewitter behalten hat", "Rens Blitzgeist, die tausend Schatten", "geist1", "boss3b", 30000, Color(0.6, 0.8, 1.0), "thunder-1", "thunder-1", "", "", 6, "", true],
 		"wendel": ["Wendel, der Letzte der Torwache", "Er wartet noch auf den Befehl zum Öffnen", "Wendel, der Letzte der Torwache", "mini", "mini", 1500, Color(0.95, 0.7, 0.4), "roar-4", "bell-1", "", "", 1, "", false],
 		"zwillinge": ["Kaspar und Melchior, die Sternwächter", "Die mit den verbrannten Augen", "Der letzte Sternwächter", "boss7", "boss7b", 20000, Color(0.6, 0.65, 1.0), "roar-3", "bell-1", "p_zwillinge", "Gipfel der Sternwächter", 4, "", true],
-		"drache": ["Der Schattendrache", "Wächter der Schattenkluft", "Der Schattendrache", "boss4", "boss4", 20000, Color(0.55, 0.7, 1.0), "roar-5", "thunder-1", "k_drache", "Drachenhort", 4, "", true],
+		"drache": ["Der Schattendrache", "Wächter der Schattenkluft", "Der Schattendrache, entfesselt", "boss4", "boss4b", 20000, Color(0.55, 0.7, 1.0), "roar-5", "thunder-1", "k_drache", "Drachenhort", 4, "", true],
 	}
 	if not t.has(bid):
 		return {}
 	var v = t[bid]
 	var r = {"name": v[0], "title": v[1], "p2name": v[2], "music": v[3], "music2": v[4], "runes": v[5], "col": v[6], "roar": v[7], "card_sfx": v[8], "bonfire": v[9], "bonfire_title": v[10], "glut": v[11], "weapon": v[12], "side": v[13], "flag": "boss_" + bid, "phases": 2, "finisher": FINISHERS.has(bid)}
-	if bid == "wendel" or bid == "drache":
+	if bid == "wendel":
 		r.phases = 1
 	if bid == "koenig":
 		r.phases = 3
@@ -329,6 +329,56 @@ func recover():
 	if not rig.visible:
 		rig.visible = true
 		collision_layer = 4
+
+# Mittelpunkt fuer Kamera und Anvisieren (Kit kann ihn verlegen, z. B. an die Koerpermitte des Drachen)
+func lock_point() -> Vector3:
+	if kit and kit.has_method("lock_point"):
+		return kit.lock_point(self)
+	return super.lock_point()
+
+# Zuschlag zum Kameraabstand (Kit: cam_dist)
+func cam_extra() -> float:
+	if kit and kit.has_method("cam_dist"):
+		return kit.cam_dist()
+	return 0.0
+
+# Der Drache hat eine eigene Trefferform entlang seines Koerpers (Kit: target_arc/in_arc)
+func target_arc(from, reach: float, arc: float) -> bool:
+	if kit and kit.has_method("target_arc"):
+		return kit.target_arc(self, from, reach, arc)
+	var d: Vector3 = global_position - from.global_position
+	if abs(d.y) > 2.6:
+		return false
+	d.y = 0
+	var dist = d.length() - radius
+	if dist > reach:
+		return false
+	if dist < 0.35:
+		return true
+	return rad_to_deg(from.forward().angle_to(d.normalized())) <= arc
+
+func in_arc(t, reach: float, arc: float) -> bool:
+	if kit and kit.has_method("in_arc"):
+		return kit.in_arc(self, t, reach, arc)
+	return super.in_arc(t, reach, arc)
+
+func push_spheres(pos: Vector3) -> Array:
+	if kit and kit.has_method("push_spheres"):
+		return kit.push_spheres(self, pos)
+	return []
+
+# Unparierbare Angriffe zeigen ihre rote Warnung ueber das Kit (Drache: am Kopf)
+func _start_red():
+	if kit and kit.has_method("start_red"):
+		kit.start_red(self)
+	else:
+		super._start_red()
+
+func _end_red():
+	if kit and kit.has_method("end_red"):
+		kit.end_red(self)
+	else:
+		super._end_red()
 
 func receive_hit(from, dmg: float, poise_dmg: float, parryable: bool, inf: = {}):
 	var owner_b: Boss = main_boss if is_partner else self

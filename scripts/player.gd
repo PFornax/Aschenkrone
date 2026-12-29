@@ -194,10 +194,11 @@ func lock_candidates() -> Array:
 	for e in get_tree().get_nodes_in_group("enemy"):
 		if e.dead or not e.visible:
 			continue
-		var d = e.global_position - global_position
+		var lp: Vector3 = e.lock_point()
+		var d = lp - global_position
 		if d.length() > (40.0 if e.is_in_group("boss") else 22.0):
 			continue
-		var q = PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 1.5, 0), e.global_position + Vector3(0, e.height * 0.7, 0), 1)
+		var q = PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 1.5, 0), lp, 1)
 		if space.intersect_ray(q):
 			continue
 		out.append(e)
@@ -205,7 +206,7 @@ func lock_candidates() -> Array:
 
 func _screen_score(e) -> float:
 	var f = Vector3(sin(cam.yaw), 0, cos(cam.yaw)) * -1.0
-	var d = e.global_position - global_position
+	var d = e.lock_point() - global_position
 	d.y = 0
 	return f.angle_to(d.normalized()) * 8.0 + d.length() * 0.35
 
@@ -232,7 +233,7 @@ func switch_lock(dir: int):
 		return
 	var f = Vector3( - sin(cam.yaw), 0, - cos(cam.yaw))
 	var ang = func(e):
-		var d = e.global_position - global_position
+		var d = e.lock_point() - global_position
 		return atan2(f.cross(d).y, f.dot(d))
 	c.sort_custom( func(a, b): return ang.call(a) > ang.call(b))
 	var i = c.find(lock)
@@ -254,13 +255,13 @@ func _physics_process(delta):
 	if not dead:
 		_tick_burn(delta)
 	tick_poise(delta)
-	if lock and ( not is_instance_valid(lock) or lock.dead or lock.global_position.distance_to(global_position) > 45):
+	if lock and ( not is_instance_valid(lock) or lock.dead or lock.lock_point().distance_to(global_position) > 45):
 		var was = lock
 		lock = null
 		if is_instance_valid(was) and was.dead:
 			var c = lock_candidates()
-			c.sort_custom( func(a, b): return a.global_position.distance_to(global_position) < b.global_position.distance_to(global_position))
-			if c.size() > 0 and c[0].global_position.distance_to(global_position) < 9.0:
+			c.sort_custom( func(a, b): return a.lock_point().distance_to(global_position) < b.lock_point().distance_to(global_position))
+			if c.size() > 0 and c[0].lock_point().distance_to(global_position) < 9.0:
 				lock = c[0]
 	_regen(delta)
 	_pad_feel(delta)
@@ -445,7 +446,7 @@ func _locomotion(delta):
 		state = "move"
 		if tg and not sprinting:
 			move_vel *= 0.86
-			face_dir(tg.global_position - global_position, 12.0, delta)
+			face_dir(tg.lock_point() - global_position, 12.0, delta)
 		else:
 			face_dir(dir, 11.0, delta)
 		if faellt:
@@ -465,7 +466,7 @@ func _locomotion(delta):
 	else:
 		state = "idle"
 		if tg:
-			face_dir(tg.global_position - global_position, 12.0, delta)
+			face_dir(tg.lock_point() - global_position, 12.0, delta)
 		if faellt:
 			rig.play("Held_Fall", 0.25)
 		elif land_t <= 0.0:
@@ -550,7 +551,7 @@ func press_deflect():
 				best = d
 				tg = e
 	if tg:
-		face_now(tg.global_position - global_position)
+		face_now(tg.lock_point() - global_position)
 	set_state("block")
 
 	if not rig.cur.begins_with("Held_Block"):
@@ -567,7 +568,7 @@ func _block(delta):
 	var dir = input_dir()
 	var tg = current_target()
 	if tg:
-		face_dir(tg.global_position - global_position, 14.0, delta)
+		face_dir(tg.lock_point() - global_position, 14.0, delta)
 	elif dir != Vector3.ZERO:
 		face_dir(dir, 8.0, delta)
 	move_vel = dir * BLOCK_SPEED * (0.55 if slow > 0 else 1.0)
@@ -667,7 +668,7 @@ func _try_actions(list: Array) -> bool:
 func _face_input_or_target():
 	var tg = current_target()
 	if tg:
-		face_now(tg.global_position - global_position)
+		face_now(tg.lock_point() - global_position)
 	else:
 		var d = input_dir()
 		if d != Vector3.ZERO:
@@ -688,7 +689,7 @@ func _start_evade():
 	if backstep:
 		var tg = current_target()
 		if tg:
-			face_now(tg.global_position - global_position)
+			face_now(tg.lock_point() - global_position)
 		evade_dir = - forward()
 		evade_len *= 0.7
 		evade_dist *= 0.55
@@ -852,7 +853,7 @@ func _charge(delta):
 			Fx.burst(G.main.fx_root, rig.weapon.global_position, Color(1.0, 0.6, 0.2), 3, 1.2, 0.04, 0.35)
 	var tg = current_target()
 	if tg:
-		face_dir(tg.global_position - global_position, 8.0, delta)
+		face_dir(tg.lock_point() - global_position, 8.0, delta)
 	else:
 		face_dir(input_dir(), 8.0, delta)
 	if t >= hold_at and ( not Input.is_action_pressed("heavy") or charge > 0.9):
@@ -970,7 +971,7 @@ func _apply_item():
 		var from = global_position + Vector3(0, 1.4, 0) + forward() * 0.6
 		var aim = forward()
 		if tg:
-			aim = (tg.global_position + Vector3(0, tg.height * 0.5, 0) - from).normalized()
+			aim = (tg.lock_point() - from).normalized()
 		var fire = id == "brandkrug"
 		Fx.projectile(G.main.fx_root, from, aim * 20.0, {"dmg": (120.0 if fire else 70.0) + G.S.level * 3.0, "poise": 25.0 if fire else 80.0, "owner": self, "color": it.col, "size": 0.22, "explode": 2.6, "el": "feuer" if fire else "frost", "elp": 1.0, "home": tg, "homing": 0.8})
 		A.at("arrow-1", global_position, -2, 0.8)
@@ -1014,7 +1015,7 @@ func _drink(delta):
 	move_vel = dir * 1.4
 	if dir != Vector3.ZERO:
 		var tg = current_target()
-		face_dir(tg.global_position - global_position if tg else dir, 6.0, delta)
+		face_dir(tg.lock_point() - global_position if tg else dir, 6.0, delta)
 	if st > 0.62 and not drink_done:
 		drink_done = true
 		var sel = G.S.flask_sel
@@ -1071,7 +1072,7 @@ func _start_skill() -> bool:
 				var q = PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 1, 0), behind + Vector3(0, 1, 0), 1)
 				if not get_world_3d().direct_space_state.intersect_ray(q):
 					global_position = behind
-				face_now(tg.global_position - global_position)
+				face_now(tg.lock_point() - global_position)
 			else:
 				move_and_collide(forward() * 6.0)
 			iframes = 0.4
@@ -1089,7 +1090,7 @@ func _start_skill() -> bool:
 func _cast(delta):
 	var tg = current_target()
 	if tg and st < 0.4:
-		face_dir(tg.global_position - global_position, 12.0, delta)
+		face_dir(tg.lock_point() - global_position, 12.0, delta)
 	if st > 0.36 and not drink_done:
 		drink_done = true
 		rig.restart("Spell_Simple_Shoot", 0.05, 0.9)
@@ -1097,7 +1098,7 @@ func _cast(delta):
 		var from = global_position + Vector3(0, 1.35, 0) + forward() * 0.8
 		var aim = forward()
 		if tg:
-			aim = (tg.global_position + Vector3(0, tg.height * 0.55, 0) - from).normalized()
+			aim = (tg.lock_point() - from).normalized()
 		var p = G.spell_power()
 		match G.S.spell:
 			"feuerball":
@@ -1119,7 +1120,7 @@ func _throw_knife():
 	var from = global_position + Vector3(0, 1.4, 0) + forward() * 0.6
 	var aim = forward()
 	if tg:
-		aim = (tg.global_position + Vector3(0, tg.height * 0.6, 0) - from).normalized()
+		aim = (tg.lock_point() - from).normalized()
 	Fx.projectile(G.main.fx_root, from, aim * 30.0, {"dmg": 38.0 + G.stat("dex") * 2.0, "poise": 6.0, "dt": "stich", "owner": self, "mesh": "knife", "home": tg, "homing": 0.8})
 	A.at("arrow-1", global_position, -2, 1.4)
 

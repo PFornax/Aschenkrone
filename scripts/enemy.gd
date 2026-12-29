@@ -30,6 +30,8 @@ var guard_t: = 0.0
 var sleeping: = false
 var flame: Node3D = null
 var fuse_light: OmniLight3D = null
+# Drehgeschwindigkeit in rad/s (0 = Standard); grosse Gegner drehen langsamer
+var turn: = 0.0
 
 const FUSE_T: = 1.3
 const TELL_T: = 0.32
@@ -144,6 +146,7 @@ func _ready():
 	target_group = "player"
 	player = G.main.player
 	scl = d.get("scale", 1.0)
+	turn = float(d.get("turn", 0.0))
 	setup_body(d.get("radius", 0.42), d.get("height", 1.8), 4)
 	_build_visual()
 	max_hp = d.hp
@@ -451,7 +454,7 @@ func _walk_to(target: Vector3, speed: float, delta: float):
 			return
 	dir = dir.normalized()
 	move_vel = dir * speed
-	face_dir(dir, 8.0, delta)
+	face_dir(dir, turn if turn > 0.0 else 8.0, delta)
 
 func _chase(delta, to: Vector3, dist: float):
 	if global_position.distance_to(home) > leash and not is_in_group("boss"):
@@ -475,7 +478,7 @@ func _chase(delta, to: Vector3, dist: float):
 			return
 	var pref = 9.0 if ranged else max(1.4, radius + 1.0)
 	if ranged and dist < 4.5 and cd > 0.3:
-		face_dir(to, 6.0, delta)
+		face_dir(to, turn if turn > 0.0 else 6.0, delta)
 		move_vel = - forward() * d.walk * 1.4
 		rig.play("Jog_Bwd" if not d.get("dog", false) else d.walk_an, 0.2, 0.7)
 		return
@@ -489,7 +492,7 @@ func _chase(delta, to: Vector3, dist: float):
 		if cd > 0.25:
 			_begin_strafe()
 		else:
-			face_dir(to, 7.0, delta)
+			face_dir(to, turn if turn > 0.0 else 7.0, delta)
 			rig.play(d.idle, 0.2)
 
 func _begin_strafe():
@@ -498,9 +501,12 @@ func _begin_strafe():
 	strafe_t = randf_range(0.6, 1.6)
 
 func _strafe(delta, to: Vector3, dist: float):
-	face_dir(to, 7.0, delta)
+	face_dir(to, turn if turn > 0.0 else 7.0, delta)
 	var right = forward().cross(Vector3.UP)
-	move_vel = right * strafe_dir * d.walk * 0.8 + forward() * (0.6 if dist > 3.2 else (-0.5 if dist < 1.8 else 0.0))
+	if d.walk > 0.0:
+		move_vel = right * strafe_dir * d.walk * 0.8 + forward() * (0.6 if dist > 3.2 else (-0.5 if dist < 1.8 else 0.0))
+	else:
+		move_vel = Vector3.ZERO
 	rig.play(d.walk_an if d.get("dog", false) else ("Walk_R" if strafe_dir > 0 else "Walk_L"), 0.2, 1.0)
 	if get_slide_collision_count() > 1:
 		strafe_dir *= -1.0

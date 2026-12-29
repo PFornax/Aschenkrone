@@ -57,7 +57,10 @@ func _entry(id: String, nodes: Array, rec: Dictionary, sig: String, own := false
 
 func _sig(rec: Dictionary) -> String:
 	if rec.kind != "ent":
-		return String(rec.get("scene", "")) + String(rec.get("child", "")) + String(rec.get("shape", "")) + String(rec.get("source", ""))
+		var mesh_sig := ""
+		if rec.get("mesh", {}) is Dictionary and not (rec.get("mesh", {}) as Dictionary).is_empty():
+			mesh_sig = "|m%d" % int(rec.mesh.get("ver", 0))
+		return String(rec.get("scene", "")) + String(rec.get("child", "")) + String(rec.get("shape", "")) + String(rec.get("source", "")) + mesh_sig
 	var s := String(rec.type)
 	for k in REBUILD_PROPS.get(rec.type, []):
 		s += "|" + str(rec.props.get(k, ""))

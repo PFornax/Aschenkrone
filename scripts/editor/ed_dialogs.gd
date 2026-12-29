@@ -936,11 +936,12 @@ func help() -> void:
 		"Mausrad: vor/zurück · mittlere Taste (oder Alt+Linksklick): um den Blickpunkt drehen · mit Shift: verschieben",
 		"Trackpad: zwei Finger drehen, mit Shift verschieben, Spreizen zoomt", "",
 		"[b]Auswählen[/b]",
-		"Linksklick wählt, Shift+Klick ergänzt, Alt+Klick auf Gruppen wählt das einzelne Objekt",
+		"Linksklick wählt, Shift+Klick oder Strg/Kommando+Klick (Mac) ergänzt, Alt+Klick auf Gruppen wählt das einzelne Objekt",
 		"Erneuter Klick an derselben Stelle: das Objekt dahinter · Rechtsklick (kurz): Liste aller Objekte unter der Maus", "",
 		"[b]Bearbeiten[/b]",
 		Lang.t("%s / %s / %s: verschieben, drehen, skalieren. Dann X, Y, Z (oder Klick auf eine Achse), mit Shift die Ebene.") % [p.combo_of("move"), p.combo_of("rotate"), p.combo_of("scale")],
-		"Zahl tippen für genaue Werte. Linksklick/Enter bestätigt, Rechtsklick/Esc bricht ab. Strg rastet ein.", "",
+		"Zahl tippen für genaue Werte. Linksklick/Enter bestätigt, Rechtsklick/Esc bricht ab. Strg rastet ein.",
+		Lang.t("Flächen: %s wechselt vom Objekt in die Flächenauswahl, Klick wählt eine Fläche, %s extrudiert (X/Y/Z für die Richtung, Zahl tippen, Enter).") % [p.combo_of("face_mode"), p.combo_of("extrude")], "",
 		"[b]Alle Tasten[/b]"]
 	lines = lines.map(func(l): return Lang.t(l))
 	for a in Prefs.ACTIONS:

@@ -26,7 +26,7 @@ Im Spiel: **Einstellungen → Werkzeuge → Level-Editor**. Oder direkt:
 |---|---|
 | Umsehen / fliegen | rechte Maustaste halten, `W A S D`, `Q`/`E`, `Shift` |
 | Drehen um den Blickpunkt | mittlere Taste oder `Alt`+Linksklick, mit `Shift` verschieben |
-| Auswählen | Linksklick, `Shift` ergänzt, Rahmen ziehen |
+| Auswählen | Linksklick, `Shift` oder `Cmd` (Mac) ergänzt, Rahmen ziehen |
 | Objekt dahinter / darin | an derselben Stelle nochmal klicken, oder kurzer Rechtsklick für die Liste |
 | Hinzufügen-Menü mit Suche und Vorschau | `Shift+A` |
 | Verschieben / Drehen / Skalieren | `G` / `R` / `S`, dann `X` `Y` `Z` oder Achse anklicken, Zahl tippen |
@@ -37,7 +37,9 @@ Im Spiel: **Einstellungen → Werkzeuge → Level-Editor**. Oder direkt:
 | Verstecken / alles zeigen / fokussieren | `H` / `Alt+H` / `F` |
 | Ansicht Drahtgitter / Schattiert / Material / Spiel | `1` `2` `3` `4` |
 | Hitboxen / Namen / Raster | `B` / `N` / `Shift+G` |
-| Hitbox bearbeiten | `Tab` |
+| Hitbox bearbeiten | `Shift+H` |
+| Flächenauswahl (Objekt → Fläche) | `Tab` |
+| Fläche extrudieren | Fläche anklicken, `E`, dann `X` `Y` `Z` für die Richtung und Zahl tippen, `Enter` |
 | Vollbild | `F11` |
 | Live bearbeiten (im Testspiel) | `F4` |
 
@@ -47,6 +49,10 @@ automatisches Speichern.
 
 ## Was man bearbeiten kann
 
+- **Flächen:** gesetzte Objekte mit einer Form oder einem einzelnen Modell lassen
+  sich mit `Tab` in die Flächenauswahl schalten. Ein Klick wählt eine Fläche, `E`
+  zieht sie heraus (Richtung mit `X` `Y` `Z`, Zahl tippen, `Enter` bestätigt).
+  Gespeichert wird das geänderte Netz beim Objekt.
 - **Objekte:** Grundformen und alle Assets, Position/Drehung/Größe, Material
   (skalieren, drehen, verschieben, Farbton), Kollision, Gruppen mit eigenem Ursprung.
 - **Gegner, NPCs, Bosse:** Name, Leben, Größe, Runen, Beute, NPC-Texte.

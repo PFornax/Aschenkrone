@@ -3,9 +3,9 @@ extends "res://scripts/rig.gd"
 # Die Clips kommen aus der GLB-Datei selbst. Namen, die der Drache nicht kennt
 # (Walk_R, Death01, ...), fallen auf das Lauern zurück; der Tod auf das Finale.
 
-const PATH = "res://assets/drache/Schattendrache.glb"
+const PATH = "res://assets/drache/Schattendrache_kampf.glb"
 const IDLE = "Drache_Lauern"
-const FALL = "Drache_Finale"
+const FALL = "Drache_Tod"
 
 var model: Node3D
 var model_offset = Vector3.ZERO
@@ -22,7 +22,7 @@ func _init():
 	hand_l = null
 	arm_l = null
 	pieces.clear()
-	var scene = load(PATH).instantiate()
+	var scene = load(PATH if ResourceLoader.exists(PATH) else "res://assets/drache/Schattendrache.glb").instantiate()
 	model = Node3D.new()
 	add_child(model)
 	model.add_child(scene)

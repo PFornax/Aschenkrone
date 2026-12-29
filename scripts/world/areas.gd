@@ -845,7 +845,6 @@ static func _mond(w: World):
 		w.nature("Pine_%d" % [1, 3, 5][int(abs(p.x + p.z)) % 3], p, w.rf(0.75, 1.0), -100.0, 0.5)
 	for x in [-8.0, 8.0]:
 		for z in [53.0, 58.0, 70.0, 75.0]:
-			w.box(Vector3(x, 0.55, z), Vector3(5.0, 1.1, 1.1), "stone", Vector3.ZERO, true, false)
 			for i in 5:
 				w.nature("Bush_Common", Vector3(x - 2.0 + i, 0, z), 0.9)
 	w.scatter(["DeadTree_1", "Bush_Long_1", "Grass_Wispy_Tall"], -23, 48, -15, 60, 0, 12, 0.4, 0.8)
