@@ -1,5 +1,4 @@
 extends RefCounted
-const LevelMesh = preload("res://scripts/world/level_mesh.gd")
 # Änderungen aus dem Level-Editor (level_editor.tscn) über den erzeugten Gebieten.
 #
 # Die Gebiete werden weiter aus Code gebaut. maps/<gebiet>_edits.json legt darüber:
@@ -316,8 +315,6 @@ static func set_hitbox(n: Node3D, hit: Dictionary) -> void:
 
 # w wird nur für Kopien von Gebietsobjekten gebraucht (Feld "source" = edit_key)
 static func make_object(a: Dictionary, w: Node = null) -> Node3D:
-	if a.get("mesh", {}) is Dictionary and not (a.get("mesh", {}) as Dictionary).is_empty():
-		return make_mesh(a.mesh)
 	if String(a.get("shape", "")) != "":
 		return make_shape(String(a.shape))
 	if w != null and String(a.get("source", "")) != "":
@@ -360,14 +357,6 @@ static func dress(n: Node, path: String) -> void:
 	for mi: MeshInstance3D in MatLib.meshes_of(n):
 		if mi.mesh != null and mi.material_override == null and mi.skin == null:
 			Lib.skin_materials(mi)
-
-
-static func make_mesh(data: Dictionary) -> Node3D:
-	var mi := MeshInstance3D.new()
-	mi.mesh = LevelMesh.to_mesh(data)
-	mi.material_override = Lib.world("stone")
-	mi.name = "mesh"
-	return mi
 
 
 static func make_shape(kind: String) -> Node3D:

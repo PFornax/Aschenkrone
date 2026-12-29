@@ -158,4 +158,5 @@ static func _gate(w: World, m: Vector3, yaw: float) -> Node3D:
 	var n: = Interactable.new("Gitter untersuchen", func(): G.main.hud.subtitle("Das Gitter gibt nicht nach. Noch wacht etwas über diesen Weg.", 3.0), 1.2)
 	g.add_child(n)
 	n.position = Vector3(0, 0, -0.8)
+	Lib.follow(g)
 	return g

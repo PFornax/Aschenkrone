@@ -485,4 +485,5 @@ func fire(pos: Vector3, s: float, col: = Color(1.0, 0.42, 0.08)) -> Node3D:
 
 # Bewegt eine Figur von ihrer Position aus.
 func walk(r: Node3D, to: Vector3, time: float):
+	Lib.follow(r)
 	create_tween().tween_property(r, "position", to, time)

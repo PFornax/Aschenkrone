@@ -473,6 +473,13 @@ func _chase(delta, to: Vector3, dist: float):
 			_walk_to(player.global_position, d.run if dist < 11.0 else d.walk, delta)
 			rig.play(d.run_an if dist < 11.0 else d.walk_an, 0.2, 1.0)
 		return
+	# Ortsfester Gegner (Drache): bleibt stehen, dreht sich sanft zum Spieler und schlaegt zu
+	if d.get("walk", 0.0) <= 0.0 and d.get("run", 0.0) <= 0.0:
+		face_dir(to, turn if turn > 0.0 else 3.0, delta)
+		rig.play(d.idle, 0.2)
+		if cd <= 0:
+			_choose_attack(dist, to)
+		return
 	if cd <= 0:
 		if _choose_attack(dist, to):
 			return
@@ -543,7 +550,7 @@ func _choose_attack(dist: float, to: Vector3) -> bool:
 	return true
 
 func do_attack(a: Dictionary):
-	face_now(player.global_position - global_position)
+	_attack_face()
 	if a.has("cooldown"):
 		a["ready"] = Time.get_ticks_msec() + a.cooldown * 1000.0
 	shot_done = false
@@ -566,6 +573,10 @@ func do_attack(a: Dictionary):
 		Fx.strike(G.main.fx_root, global_position, 1.8, h0 / a.wind + a.get("hold", 0.0), 0.0, self, "heal")
 		A.at("bell-2", global_position, -6, 1.6)
 	start_attack(a)
+
+# Blick zum Spieler beim Angriffsbeginn (der Drache dreht sich sanft statt zu schnappen)
+func _attack_face():
+	face_now(player.global_position - global_position)
 
 # Manche Bosse kuendigen ihren Schritt an, bevor sie erscheinen (Boss ueberschreibt das)
 func _tp_vorlauf(_a: Dictionary) -> bool:

@@ -1,0 +1,125 @@
+{
+  "added": [
+    {
+      "child": "",
+      "collision": "none",
+      "id": "a_8585958_1",
+      "name": "Block · obsidian",
+      "p": [
+        -12.119,
+        -0.0461,
+        157.6
+      ],
+      "phase": "",
+      "r": [
+        0.0175,
+        6.038,
+        -0.0157
+      ],
+      "s": [
+        5.4,
+        24.0,
+        4.9345
+      ],
+      "scene": "",
+      "shape": "box",
+      "source": ""
+    },
+    {
+      "child": "",
+      "collision": "none",
+      "id": "a_8585958_2",
+      "name": "Block · ash_rock",
+      "p": [
+        -9.719,
+        2.7597,
+        153.4
+      ],
+      "phase": "",
+      "r": [
+        -0.001,
+        2.0523,
+        -0.0175
+      ],
+      "s": [
+        4.2,
+        17.0,
+        3.9534
+      ],
+      "scene": "",
+      "shape": "box",
+      "source": ""
+    }
+  ],
+  "area": "kluft",
+  "cutscenes": {
+
+  },
+  "entities": [],
+  "env": {
+
+  },
+  "groups": [],
+  "hitbox": {
+
+  },
+  "mats": {
+    "a_8585958_1": {
+      "base": "obsidian"
+    },
+    "a_8585958_2": {
+      "base": "ash_rock"
+    }
+  },
+  "moved": {
+    "deco:Node3D:23051fd8d9": {
+      "p": [
+        9.6,
+        -0.0461,
+        157.6
+      ]
+    },
+    "deco:Node3D:aa435f2d18": {
+      "p": [
+        12.0,
+        2.7597,
+        153.4
+      ]
+    },
+    "deco:Node3D:caafaaf7c2": {
+      "p": [
+        42.0,
+        12.15,
+        -1.0364
+      ],
+      "s": [
+        2.3668,
+        1.0,
+        1.0
+      ]
+    },
+    "nav:StaticBody3D:a6e52247d4": {
+      "p": [
+        42.0,
+        6.0,
+        -1.0364
+      ],
+      "s": [
+        2.3668,
+        1.0,
+        1.0
+      ]
+    }
+  },
+  "overrides": {
+
+  },
+  "removed": [
+    "deco:Node3D:9ea5d3b77d",
+    "deco:Node3D:e98d46a9f8",
+    "deco:Node3D:8b0bc0bb6d",
+    "deco:Node3D:16da52849e"
+  ],
+  "removed_entities": [],
+  "version": 2
+}

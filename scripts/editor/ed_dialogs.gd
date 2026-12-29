@@ -940,8 +940,7 @@ func help() -> void:
 		"Erneuter Klick an derselben Stelle: das Objekt dahinter · Rechtsklick (kurz): Liste aller Objekte unter der Maus", "",
 		"[b]Bearbeiten[/b]",
 		Lang.t("%s / %s / %s: verschieben, drehen, skalieren. Dann X, Y, Z (oder Klick auf eine Achse), mit Shift die Ebene.") % [p.combo_of("move"), p.combo_of("rotate"), p.combo_of("scale")],
-		"Zahl tippen für genaue Werte. Linksklick/Enter bestätigt, Rechtsklick/Esc bricht ab. Strg rastet ein.",
-		Lang.t("Flächen: %s wechselt vom Objekt in die Flächenauswahl, Klick wählt eine Fläche, %s extrudiert (X/Y/Z für die Richtung, Zahl tippen, Enter).") % [p.combo_of("face_mode"), p.combo_of("extrude")], "",
+		"Zahl tippen für genaue Werte. Linksklick/Enter bestätigt, Rechtsklick/Esc bricht ab. Strg rastet ein.", "",
 		"[b]Alle Tasten[/b]"]
 	lines = lines.map(func(l): return Lang.t(l))
 	for a in Prefs.ACTIONS:

@@ -31,6 +31,7 @@ var theme_node: Node3D = null
 var theme_id: = ""
 var theme_saved: = {}
 var reactors: = {}
+var gate_levers: = {}	# Kennung -> {gate, handle, n, gate_pos, opened}: Gitter mit einzelnem Hebel
 var open_ids: = {}
 var hints: = []
 
@@ -756,6 +757,7 @@ func torch(pos: Vector3, col: = Color(1.0, 0.5, 0.15), s: = 0.7):
 	n.rotation.y = rf(0.0, TAU)
 	n.scale = Vector3.ONE * k
 	piv.add_child(n)
+	Lib.follow(piv)
 	wandfackeln.append([piv, pos, 1.02 * k])
 	Fx.fire(deco, pos + Vector3(0, -0.06 * k, 0), s, col, true)
 
@@ -997,9 +999,12 @@ func gate_and_lever(id: String, gate_pos: Vector3, gate_yaw: float, lever_pos: V
 	handle.set_meta("dynamic", true)
 	handle.add_child(Lib.prop("hebel_griff"))
 	post.add_child(handle)
+	Lib.follow(gate)
+	Lib.follow(handle)
 	var n = Interactable.new("Hebel ziehen", Callable(), 0.3)
 	add_child(n)
 	n.position = lever_pos
+	gate_levers[id] = {"gate": gate, "handle": handle, "n": n, "gate_pos": gate_pos, "opened": opened}
 	_capture(rl.key, m)
 	if opened:
 		gate.position.y -= 4.6
@@ -2144,6 +2149,26 @@ func when_open(id: String, beyond: Array, cb: Callable):
 		reactors[id] = []
 	reactors[id].append(cb)
 
+# Entwicklermenü: löst alle Rätsel dieses Gebiets (Sperren, Schalter, Winden, Flammen, Wächter, Banner)
+func solve_puzzles() -> int:
+	var count: = 0
+	for id in reactors.keys():
+		if not open_ids.get(id, false):
+			open_obstacle(String(id), "")
+			count += 1
+	for id in gate_levers.keys():
+		var gl: Dictionary = gate_levers[id]
+		if gl.opened:
+			continue
+		gl.opened = true
+		G.set_flag("gate_" + String(id))
+		gl.n.remove_from_group("interact")
+		gl.handle.rotation.x = -0.65
+		gl.gate.position.y = gl.gate_pos.y - 4.6
+		count += 1
+	G.save_game()
+	return count
+
 func open_obstacle(id: String, msg: = ""):
 	if open_ids.get(id, false):
 		return
@@ -2231,6 +2256,7 @@ func barrier(id: String, pos: Vector3, yaw: float, width: float, h: float, look:
 				Fx.fire(vis, Vector3(x, 0.2, 0), 2.6, Color(1.0, 0.42, 0.08), i % 5 == 2)
 				piece.call(Vector3(x, 0.15, 0), Vector3(width / n, 0.3, 1.0), Lib.emat("ember_bed", Color(0.75, 0.16, 0.02), 0.6))
 				piece.call(Vector3(x, 0.45, 0), Vector3(2.0, 0.22, 0.22), Lib.world("wood"), Vector3(0, sin(i * 3.1) * 0.8, 0.3))
+	Lib.follow(g)
 	_capture(r.key, m)
 	when_open(id, beyond, func(anim: bool):
 		if look == "feuer":
@@ -2280,6 +2306,7 @@ func lever(id: String, pos: Vector3, msg: String, prompt: = "Hebel ziehen", kind
 		handle.rotation.x = 0.65
 		post.rotation.y = yaw_
 		cylinder_col(pos, 0.35, 1.0)
+	Lib.follow(handle)
 	glow(pos + Vector3(0, 2.0, 0), Color(1.0, 0.75, 0.4), 0.9, 5.0)
 	var n = Interactable.new(prompt, Callable(), 0.6)
 	add_child(n)
@@ -2310,6 +2337,7 @@ func lever(id: String, pos: Vector3, msg: String, prompt: = "Hebel ziehen", kind
 				say(msg, 4.0)
 			LevelEvents.run(self, r.props.actions)
 			G.save_game()
+			return 1.7 if kind == "winde" else 0.5
 		return
 	when_open(id, beyond, func(anim: bool):
 		n.remove_from_group("interact")
@@ -2375,6 +2403,7 @@ func drawbridge(id: String, hinge: Vector3, tip: Vector3, width: float, beyond: 
 		c2.shape = b2
 		c2.position = Vector3(s * (width / 2.0 + 0.02), 0.65, len_ / 2.0)
 		body.add_child(c2)
+	Lib.follow(tilt)
 	tilt.rotation.x = -1.45
 	when_open(id, beyond, func(anim: bool):
 		if anim:
@@ -2530,6 +2559,7 @@ func flame_puzzle(id: String, spots: Array, order: Array, names: Array, msg: Str
 			A.at("magic-1", p, 6, 0.7 + 0.2 * lit.size())
 			if lit.size() == (spots.size() if order.is_empty() else order.size()):
 				open_obstacle(id, msg)
+			return 0.45
 		_capture(part.key, m)
 
 # Drehbare Wächterstatuen: jede Drehung 90°. facing: 0=Nord(+z) 1=Ost(+x) 2=Süd 3=West
@@ -2549,6 +2579,7 @@ func turn_puzzle(id: String, spots: Array, start: Array, want: Array, msg: Strin
 		var s = Lib.prop("statue_knight")
 		h.add_child(s)
 		s.scale = Vector3.ONE * 0.85
+		Lib.follow(s)
 		var beam = MeshInstance3D.new()
 		beam.mesh = unit_box()
 		beam.scale = Vector3(0.14, 0.05, 2.4)
@@ -2567,9 +2598,11 @@ func turn_puzzle(id: String, spots: Array, start: Array, want: Array, msg: Strin
 		n.action = func():
 			state[i] = (state[i] + 1) % 4
 			A.at("creak1", p, 5, 0.6)
-			create_tween().tween_property(heads[i], "rotation:y", heads[i].rotation.y + PI / 2.0, 0.45)
+			var tw = create_tween()
+			tw.tween_property(heads[i], "rotation:y", heads[i].rotation.y + PI / 2.0, 0.45)
 			if state == want:
-				open_obstacle(id, msg)
+				tw.tween_callback(func(): open_obstacle(id, msg))
+			return 0.55
 		_capture(part.key, m)
 
 # Bannerwinden: jede schaltet ihr Banner oben/unten; die richtige Stellung öffnet
@@ -2591,6 +2624,7 @@ func banner_puzzle(id: String, spots: Array, want: Array, names: Array, msg: Str
 		f.set_meta("hide_in_theme", true)
 		add_child(f)
 		f.position = p + Vector3(0, 2.2, 0.48)
+		Lib.follow(f)
 		flags_.append(f)
 		var n = Interactable.new(G.t("%s: Winde drehen") % G.t(names[i]), Callable(), 0.7)
 		n.name = "banner_%s_%d" % [id, i]
@@ -2602,10 +2636,12 @@ func banner_puzzle(id: String, spots: Array, want: Array, names: Array, msg: Str
 		n.action = func():
 			state[i] = not state[i]
 			A.at("creak1", p, 5, 0.9)
-			create_tween().tween_property(flags_[i], "position:y", p.y + (5.0 if state[i] else 2.2), 0.6)
+			var tw = create_tween()
+			tw.tween_property(flags_[i], "position:y", p.y + (5.0 if state[i] else 2.2), 0.6)
 			say(G.t("%s: Banner %s.") % [G.t(names[i]), G.t("gehisst" if state[i] else "eingeholt")], 2.0)
 			if state == want:
-				open_obstacle(id, msg)
+				tw.tween_callback(func(): open_obstacle(id, msg))
+			return 0.7
 		_capture(part.key, m)
 
 # Tutorial-/Orientierungshinweis, sobald der Spieler näher als radius kommt

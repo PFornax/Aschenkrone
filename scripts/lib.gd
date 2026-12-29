@@ -11,6 +11,63 @@ static func tex(n: String) -> Texture2D:
 	return load("res://assets/tex/" + n)
 
 
+# Bewegtes Objekt: Texturen sollen mit dem Objekt mitgehen statt in der Welt stehen zu bleiben.
+# Für alle Mesh-Kinder: Welt-Triplanar wird zu lokalem Triplanar mit passender Skalierung,
+# Editor-Materialien bekommen die Kennzeichnung follow_object. Nichts wird für statische Objekte geändert.
+static var _follow_mats: = {}
+
+static func follow(root: Node) -> void:
+	var list: Array = []
+	if root is MeshInstance3D:
+		list.append(root)
+	for c in root.find_children("*", "MeshInstance3D", true, false):
+		list.append(c)
+	for mi: MeshInstance3D in list:
+		if mi.mesh == null:
+			continue
+		var s: Vector3 = mi.global_transform.basis.get_scale().abs() if mi.is_inside_tree() else Vector3.ONE
+		var k: String = "%.4f,%.4f,%.4f" % [s.x, s.y, s.z]
+		if mi.material_override != null:
+			var m: Material = _follow_mat(mi.material_override, s, k)
+			if m != null:
+				mi.material_override = m
+		else:
+			for i in mi.mesh.get_surface_count():
+				var src: Material = mi.get_surface_override_material(i)
+				if src == null:
+					src = mi.mesh.surface_get_material(i)
+				var m: Material = _follow_mat(src, s, k)
+				if m != null:
+					mi.set_surface_override_material(i, m)
+
+static func _follow_mat(src: Material, s: Vector3, k: String) -> Material:
+	if src is StandardMaterial3D:
+		var st: StandardMaterial3D = src
+		if not st.uv1_world_triplanar:
+			return null
+		var key: String = "std:%d:%s" % [src.get_instance_id(), k]
+		if not _follow_mats.has(key):
+			var d: StandardMaterial3D = st.duplicate()
+			d.uv1_world_triplanar = false
+			d.uv1_triplanar = true
+			d.uv1_scale = Vector3(st.uv1_scale.x * s.x, st.uv1_scale.y * s.y, st.uv1_scale.z * s.z)
+			_follow_mats[key] = d
+		return _follow_mats[key]
+	if src is ShaderMaterial:
+		var sm: ShaderMaterial = src
+		if sm.shader == null or sm.shader.resource_path != "res://assets/shaders/editor_mat.gdshader":
+			return null
+		if sm.get_shader_parameter("follow_object") == true:
+			return null
+		var key: String = "sh:%d" % src.get_instance_id()
+		if not _follow_mats.has(key):
+			var d: ShaderMaterial = sm.duplicate()
+			d.set_shader_parameter("follow_object", true)
+			_follow_mats[key] = d
+		return _follow_mats[key]
+	return null
+
+
 static func wmat(name: String, alb: String, nrm: String, scale: float, tint: Color, rough: = 0.92, metal: = 0.0, nstr: = 1.0) -> StandardMaterial3D:
 	if mats.has(name):
 		return mats[name]

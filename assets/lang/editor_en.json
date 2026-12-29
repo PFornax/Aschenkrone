@@ -586,22 +586,5 @@
  "keine": "none",
  "triplanar": "triplanar",
  "Figur": "Character",
- "NPCs": "NPCs",
- "Flächenauswahl": "Face select",
- "Extrudieren": "Extrude",
- "Flächenauswahl beendet.": "Face selection finished.",
- "Flächen bearbeiten geht für ein einzelnes gesetztes Objekt mit einer Form oder einem einzelnen Modell.": "Face editing needs a single placed object with a shape or a single model.",
- "Flächen bearbeiten geht für ein einzelnes gesetztes Objekt mit einer der Formen oder einem einzelnen Modell.": "Face editing needs a single placed object with one of the shapes or a single model.",
- "Dieses Modell hat keine Flächen.": "This model has no faces.",
- "Flächenauswahl: Klick wählt eine Fläche, %s extrudiert (danach X/Y/Z und Zahl), %s beendet.": "Face selection: click picks a face, %s extrudes (then X/Y/Z and a number), %s finishes.",
- "Keine Fläche unter der Maus.": "No face under the mouse.",
- "Fläche %d von %d ausgewählt. %s extrudiert.": "Face %d of %d selected. %s extrudes.",
- "Zum Extrudieren zuerst mit %s in die Flächenauswahl wechseln.": "To extrude, first switch to face selection with %s.",
- "Zuerst eine Fläche anklicken.": "Click a face first.",
- "Extrudieren  %.3f m": "Extrude  %.3f m",
- "      Klick/Enter: OK · Rechtsklick/Esc: Abbruch · X Y Z: Richtung · Zahl tippen": "      Click/Enter: OK · Right click/Esc: cancel · X Y Z: direction · type a number",
- "Fläche extrudiert (%.3f m).": "Face extruded (%.3f m).",
- "Fläche bearbeiten": "Edit face",
- "Flächen bearbeiten": "Edit faces",
- "Flächen: %s wechselt vom Objekt in die Flächenauswahl, Klick wählt eine Fläche, %s extrudiert (X/Y/Z für die Richtung, Zahl tippen, Enter).": "Faces: %s switches from objects to face selection, click picks a face, %s extrudes (X/Y/Z for the direction, type a number, Enter)."
+ "NPCs": "NPCs"
 }

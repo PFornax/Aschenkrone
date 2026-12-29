@@ -4,6 +4,8 @@ extends Node3D
 var prompt: = ""
 var action: Callable
 var cond: Callable
+var cooldown: = 0.3	# Sperre nach jeder Benutzung; die Aktion kann eine längere Dauer zurückgeben
+var busy: = false
 
 func _init(p: = "", act: = Callable(), reach: = 0.0):
 	prompt = p
@@ -14,6 +16,19 @@ func _init(p: = "", act: = Callable(), reach: = 0.0):
 func can_interact() -> bool:
 	return visible and ( not cond.is_valid() or cond.call())
 
+# Aktion läuft erst wieder, wenn die vorige "fertig" ist.
 func interact():
-	if action.is_valid():
-		action.call()
+	if busy or not action.is_valid():
+		return
+	var r = action.call()
+	var t: float = cooldown
+	if (r is float or r is int) and float(r) > 0.0:
+		t = maxf(t, float(r))
+	if t > 0.0:
+		_hold(t)
+
+func _hold(t: float):
+	busy = true
+	var tw = create_tween()
+	tw.tween_interval(t)
+	tw.tween_callback(func(): busy = false)
