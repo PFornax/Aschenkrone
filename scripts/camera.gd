@@ -7,6 +7,8 @@ extends Node3D
 # Abstand hinter der Figur in Metern. Beim Laufen kommt der Nachlauf (FOLLOW) dazu oder geht ab.
 const DIST_IDLE: = 2.5
 const DIST_BOSS: = 4.6        # dazu je nach Größe des Gegners mehr
+# Einstellung "Kameraabstand": Zuschlag zum Abstand in Metern (0 = nah, 1 = mittel, 2 = weit)
+const DIST_STEPS: = [0.0, 1.0, 2.2]
 const FOV_NEAR: = 55.0
 const FOV_BOSS: = 62.0
 const PIVOT_H: = 1.5          # Blickpunkt über dem Boden
@@ -327,14 +329,18 @@ func _big_foe():
 
 # [Abstand, Übersicht 0..1, Zuschlag für große Gegner]. Kleine Gegner ändern nichts, auch nicht
 # beim Anvisieren.
+func _dist_add() -> float:
+	return DIST_STEPS[clampi(int(G.cfg.get("cam_dist", 1)), 0, DIST_STEPS.size() - 1)]
+
 func _wanted() -> Array:
+	var add: = _dist_add()
 	var foe = _big_foe()
 	if foe == null:
-		return [DIST_IDLE, 0.0, 0.0]
+		return [DIST_IDLE + add, 0.0, 0.0]
 	var big: float = max(0.0, foe.height - 2.2)
 	var o: = 1.0 if foe.is_in_group("boss") else clampf(big / 0.7, 0.0, 1.0)
 	var zus: float = foe.cam_extra() if foe.has_method("cam_extra") else 0.0
-	return [lerpf(DIST_IDLE, DIST_BOSS + big * 0.9 + zus, o), o, big]
+	return [lerpf(DIST_IDLE, DIST_BOSS + big * 0.9 + zus, o) + add, o, big]
 
 func _follow(delta: float):
 	var want: = _wanted()

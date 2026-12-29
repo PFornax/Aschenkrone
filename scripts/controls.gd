@@ -81,6 +81,8 @@ func _ready():
 		G.cfg.sens_y = G.cfg.sens
 	if not G.cfg.has("invert_x"):
 		G.cfg.invert_x = false
+	if not G.cfg.has("cam_dist"):
+		G.cfg.cam_dist = 1
 	pad_type = G.cfg.get("pad_last", "xbox")
 	Input.joy_connection_changed.connect(_on_joy)
 	for id in Input.get_connected_joypads():

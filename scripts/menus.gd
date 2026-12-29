@@ -1646,6 +1646,8 @@ func settings(back: Callable, p: = false):
 		list.add_child(go)
 	_selector(list, "camturn", "Kamera dreht mit", "Ja" if cfg.cam_turn else "Nein", func(_d):
 		cfg.cam_turn = not cfg.cam_turn, back, p)
+	var dist_names = ["Nah", "Mittel", "Weit"]
+	_slider(list, "cam_dist", "Kameraabstand", 0, dist_names.size() - 1, 1, func(x): return G.t(dist_names[clampi(roundi(x), 0, dist_names.size() - 1)]))
 
 	_section(list, "Anzeige")
 	_selector(list, "window", "Anzeigemodus", "Vollbild" if cfg.fullscreen else "Fenster", func(_d):
