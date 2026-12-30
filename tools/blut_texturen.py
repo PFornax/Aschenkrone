@@ -282,106 +282,6 @@ def make_mist(seed=13, size=256):
     return Image.fromarray(out.clip(0, 255).astype(np.uint8), "RGBA")
 
 
-def make_normal(seed=17, size=512):
-    # Normal-Map fuer Boden-Blut (Tangentenraum, OpenGL: R=X, G=Y, B=Z; flach = 0.5,0.5,1).
-    # Dickes Blut: grosse weiche Wulste, kleine Tropfen als Erhebungen, Raender flach.
-    rnd = random.Random(seed)
-    W = size * SS
-    c = W / 2
-    # Grosse Wulste aus einer Pool-Form
-    big = Image.new("L", (W, W), 0)
-    db = ImageDraw.Draw(big)
-    _blob(db, c, c, W * 0.30, rnd, rough=0.32)
-    for _ in range(7):
-        a = rnd.uniform(0, 6.28)
-        dist = rnd.uniform(0.10, 0.22) * W
-        _blob(db, c + math.cos(a) * dist, c + math.sin(a) * dist, rnd.uniform(0.08, 0.17) * W, rnd, rough=0.3)
-    big = big.filter(ImageFilter.GaussianBlur(radius=W * 0.045))
-    # Kleine Tropfen als Erhebungen
-    drops = Image.new("L", (W, W), 0)
-    dd = ImageDraw.Draw(drops)
-    for _ in range(46):
-        a = rnd.uniform(0, 6.28)
-        dist = rnd.uniform(0.0, 0.42) * W
-        px, py = c + math.cos(a) * dist, c + math.sin(a) * dist
-        r = rnd.uniform(0.006, 0.022) * W
-        dd.ellipse((px - r, py - r, px + r, py + r), fill=255)
-    drops = drops.filter(ImageFilter.GaussianBlur(radius=W * 0.008))
-
-    def to_arr(im):
-        return np.asarray(im.resize((size, size), Image.LANCZOS), dtype=np.float32) / 255.0
-
-    hb = to_arr(big)
-    hd = to_arr(drops)
-    rng = np.random.default_rng(seed)
-    noise = rng.normal(0.0, 1.0, (size, size)).astype(np.float32)
-    n_img = Image.fromarray(((noise * 0.5 + 0.5) * 255).clip(0, 255).astype(np.uint8))
-    hn = np.asarray(n_img.filter(ImageFilter.GaussianBlur(radius=12)), dtype=np.float32) / 255.0
-    hn = (hn - 0.5) * 2.0
-    # Hoehe: Wulst dominiert, Tropfen sitzen darauf, leichte Wellen obendrauf
-    height = hb * 0.55 + hd * 0.5 + hn * 0.05
-    # Gradientskala: 1 Pixel entspricht 1/512 der Flaeche
-    scale = 7.0
-    dx = np.zeros_like(height)
-    dy = np.zeros_like(height)
-    dx[:, 1:-1] = (height[:, 2:] - height[:, :-2]) * 0.5
-    dy[1:-1, :] = (height[2:, :] - height[:-2, :]) * 0.5
-    # Bild-y zeigt nach unten, Tangenraum-y nach oben
-    nx = -dx * scale
-    ny = dy * scale
-    nz = np.ones_like(height)
-    ln = np.sqrt(nx * nx + ny * ny + nz * nz)
-    nx /= ln
-    ny /= ln
-    nz /= ln
-    out = np.zeros((size, size, 3), dtype=np.uint8)
-    out[..., 0] = ((nx * 0.5 + 0.5) * 255).clip(0, 255).astype(np.uint8)
-    out[..., 1] = ((ny * 0.5 + 0.5) * 255).clip(0, 255).astype(np.uint8)
-    out[..., 2] = ((nz * 0.5 + 0.5) * 255).clip(0, 255).astype(np.uint8)
-    return Image.fromarray(out, "RGB")
-
-
-def make_droplet_gloss(seed=23, size=128):
-    # Weicher, kleiner runder Tropfen mit Glanzpunkt (fuer ferne/weiche Tropfen)
-    W = size * SS
-    c = W / 2
-    yy, xx = np.mgrid[0:W, 0:W].astype(np.float32)
-    dx = (xx - c) / (W * 0.34)
-    dy = (yy - c) / (W * 0.36)
-    r = np.sqrt(dx * dx + dy * dy)
-    # Weicher Rand, innen kraeftig
-    body = np.clip(1.0 - np.clip((r - 0.62) / 0.38, 0.0, 1.0), 0.0, 1.0)
-    body = body * body * (3.0 - 2.0 * body)
-    # Leichte Verdickung nach unten (Schwerkraft), kleiner dunkler Rand
-    rim = np.clip((r - 0.72) / 0.28, 0.0, 1.0)
-    # Glanzpunkt oben links
-    hx = (dx + 0.28) / 0.30
-    hy = (dy + 0.34) / 0.20
-    hl = np.exp(-(hx * hx + hy * hy) * 2.2)
-    # Zweiter kleiner Schimmer
-    hx2 = (dx - 0.12) / 0.16
-    hy2 = (dy + 0.05) / 0.10
-    hl2 = np.exp(-(hx2 * hx2 + hy2 * hy2) * 2.5) * 0.35
-    hl = np.clip(hl + hl2, 0.0, 1.0)
-    deep = np.array([0.14, 0.004, 0.006], dtype=np.float32)
-    base = np.array([0.27, 0.010, 0.013], dtype=np.float32)
-    hi = np.array([0.62, 0.14, 0.11], dtype=np.float32)
-    rgb = np.zeros((W, W, 3), dtype=np.float32)
-    shade = 1.0 - 0.35 * rim
-    for ch in range(3):
-        col = base[ch] * shade + (deep[ch] - base[ch]) * rim * 0.5
-        rgb[..., ch] = col * (1.0 - hl * 0.75) + hi[ch] * hl * 0.75
-    alpha = np.clip(body * 0.96, 0.0, 1.0)
-    rgba = np.zeros((W, W, 4), dtype=np.float32)
-    rgba[..., :3] = rgb * 255.0
-    rgba[..., 3] = alpha * 255.0
-    im = Image.fromarray(rgba.clip(0, 255).astype(np.uint8), "RGBA")
-    im = im.resize((size, size), Image.LANCZOS)
-    arr = np.asarray(im).copy()
-    arr[arr[..., 3] == 0, :3] = (np.array(deep) * 255).astype(np.uint8)
-    return Image.fromarray(arr, "RGBA")
-
-
 def main():
     os.makedirs(OUT, exist_ok=True)
     jobs = {
@@ -394,8 +294,6 @@ def main():
         "blood_streak.png": make_streak(9),
         "blood_orm.png": make_orm(),
         "blood_mist.png": make_mist(),
-        "blood_normal.png": make_normal(),
-        "blood_droplet_gloss.png": make_droplet_gloss(),
     }
     for name, im in jobs.items():
         path = os.path.join(OUT, name)

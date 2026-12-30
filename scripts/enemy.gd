@@ -901,9 +901,6 @@ func _hit_react(from, dmg: float, poise_dmg: float, info: = {}, killed: bool = f
 			Fx.blood_stain(G.main.fx_root, hit_pos, bdir)
 		else:
 			Fx.blood_burst(G.main.fx_root, hit_pos, bdir, 26 if heavy else 18, 1.15 if heavy else 0.9)
-		# Blut klebt an der Figur, kurzer Schweif entlang der Schlagbahn
-		BloodBody.apply_hit(self, hit_pos, bdir, 1.2 if heavy else 0.8)
-		BloodArc.slash(G.main.fx_root, hit_pos, bdir, Vector3.UP.cross(bdir), 1.1 if heavy else 0.9, 120.0 if heavy else 95.0)
 	if killed:
 		return
 	if not boss and rig is Rig and state in ["chase", "strafe", "idle", "return"]:
@@ -1053,8 +1050,7 @@ func die():
 		G.add_runes(d.runes)
 		Fx.burst(G.main.fx_root, global_position + Vector3(0, 1.0, 0), Color(1.0, 0.8, 0.35), 24, 1.5, 0.05, 1.4, true, 1.5)
 		if not d.get("ghost", false) and d.get("body", "") != "stone_dark":
-			BloodFx.burst(G.main.fx_root, global_position + Vector3(0, height * 0.55, 0), forward() * 0.3, 46, 1.3)
-			# Arterielle Fontaene mit wachsender Pfuetze und Landespritzern
-			BloodDeath.start(G.main.fx_root, global_position + Vector3(0, height * 0.45, 0), forward(), 1.2, BloodFx.level())
+			Fx.blood_burst(G.main.fx_root, global_position + Vector3(0, height * 0.55, 0), forward() * 0.3, 46, 1.3)
+			Fx.blood_stain(G.main.fx_root, global_position, forward(), 1.6)
 		A.at(d.get("death_snd", "dog-3" if d.get("dog", false) else A.rnd1("foe_die", 3)), global_position, 0, 0.9)
 		A.at("impactSoft_heavy_001", global_position, -3, 0.8)
