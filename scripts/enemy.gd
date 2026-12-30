@@ -967,6 +967,8 @@ func _hit_react(from, dmg: float, poise_dmg: float, info: = {}, killed: bool = f
 		BloodBody.apply_hit(self, hit_pos, bdir, 1.2 if heavy else 0.8)
 		if from != null and is_instance_valid(from):
 			BloodBody.apply_weapon(from, 1.0 if heavy else 0.6)
+		# Gore: Bei einem Treffer kann zufaellig eine Gliedmasse abgetrennt werden
+		load("res://scripts/gore.gd").try_sever(self, hit_pos, bdir, 1.0 if heavy else 0.7, heavy or killed)
 	if killed:
 		return
 	if not boss and rig is Rig and state in ["chase", "strafe", "idle", "return"]:

@@ -739,6 +739,8 @@ func _fx(what: String, args: Array, area: String) -> void:
 			load("res://scripts/fx.gd").callv("blood_stain", [root] + args)
 		"blood_burst":
 			load("res://scripts/fx.gd").callv("blood_burst", [root] + args)
+		"gore":
+			load("res://scripts/gore.gd").callv("spawn_remote", [root] + args)
 		"bolt":
 			load("res://scripts/fx.gd").callv("bolt", [root] + args)
 		"pulse":
