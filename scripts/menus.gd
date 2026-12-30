@@ -406,6 +406,9 @@ func _input(e):
 		return
 	if not (e is InputEventKey and e.pressed) or dialog_lines.size() > 0 and not choosing:
 		return
+	# Textfelder bekommen alle Buchstaben, auch W, A, S, D, E und Leertaste
+	if _text_focused():
+		return
 	var dir: = Vector2i.ZERO
 	if e.is_action("forward") or e.is_action("ui_up"):
 		dir.y = -1
@@ -423,6 +426,10 @@ func _input(e):
 		_accept()
 	elif e.physical_keycode == KEY_DELETE and not e.echo:
 		_clear_focused()
+
+func _text_focused() -> bool:
+	var f := get_viewport().gui_get_focus_owner()
+	return f is LineEdit or f is TextEdit
 
 func _pad_button(i: int):
 	if dialog_lines.size() > 0 and not choosing:

@@ -55,7 +55,7 @@ static func _follow_mat(src: Material, s: Vector3, k: String) -> Material:
 		return _follow_mats[key]
 	if src is ShaderMaterial:
 		var sm: ShaderMaterial = src
-		if sm.shader == null or sm.shader.resource_path != "res://assets/shaders/editor_mat.gdshader":
+		if sm.shader == null or not (sm.shader.resource_path in ["res://assets/shaders/editor_mat.gdshader", "res://assets/shaders/mauer.gdshader"]):
 			return null
 		if sm.get_shader_parameter("follow_object") == true:
 			return null
@@ -194,7 +194,9 @@ static func named(n: String) -> Material:
 		"gold": return umat("gold", "metal_alb.jpg", "metal_nrm.jpg", Color(1.0, 0.74, 0.34), 0.95, 0.35)
 		"bronze": return umat("bronze", "metal_alb.jpg", "metal_nrm.jpg", Color(0.66, 0.46, 0.27), 0.9, 0.45)
 		"rust": return umat("rust", "metal_alb.jpg", "metal_nrm.jpg", Color(0.42, 0.26, 0.17), 0.55, 0.75)
-		"iron": return umat("iron", "metal_alb.jpg", "metal_nrm.jpg", Color(0.22, 0.2, 0.19), 0.75, 0.55)
+		# Eigene Schlüssel: "wood" und "iron" vergibt Lib.world() schon an die Weltmaterialien.
+		# Mit demselben Schlüssel bekäme ein bewegtes Teil das Welt-Material (Textur bleibt in der Welt stehen).
+		"iron": return umat("u_iron", "metal_alb.jpg", "metal_nrm.jpg", Color(0.22, 0.2, 0.19), 0.75, 0.55)
 		"chain": return umat("chain", "chain_alb.jpg", "chain_nrm.jpg", Color(0.42, 0.42, 0.44), 0.7, 0.55, 3.0)
 		"leather": return umat("leather", "leather_alb.jpg", "leather_nrm.jpg", Color(0.33, 0.21, 0.13), 0.0, 0.7)
 		"leather_dark": return umat("leather_dark", "leather_alb.jpg", "leather_nrm.jpg", Color(0.15, 0.11, 0.09), 0.0, 0.65)
@@ -207,7 +209,7 @@ static func named(n: String) -> Material:
 		"bone": return umat("bone", "leather_alb.jpg", "leather_nrm.jpg", Color(0.78, 0.72, 0.6), 0.0, 0.7)
 		"skin": return umat("skin", "leather_alb.jpg", "leather_nrm.jpg", Color(0.5, 0.36, 0.28), 0.0, 0.75)
 		"black": return umat("black", "", "", Color(0.004, 0.004, 0.004), 0.0, 1.0)
-		"wood": return umat("wood", "wood_alb.jpg", "wood_nrm.jpg", Color(0.42, 0.3, 0.2), 0.0, 0.8)
+		"wood": return umat("u_wood", "wood_alb.jpg", "wood_nrm.jpg", Color(0.42, 0.3, 0.2), 0.0, 0.8)
 		"ember": return emat("ember", Color(1.0, 0.36, 0.05), 3.0)
 		"rune_line": return emat("rune_line", Color(1.0, 0.75, 0.35), 1.1)
 		"glass": return emat("glass", Color(1.0, 0.62, 0.22), 1.6)
@@ -220,6 +222,8 @@ static func named(n: String) -> Material:
 			return mats["uice"]
 		"stone", "roof": return world(n)
 		"stone_dark": return wmat("stone_dark_figur", "brick_alb.jpg", "brick_nrm.jpg", 0.35, Color(0.42, 0.42, 0.45), 0.9)
+		# Stein für bewegte Figuren (Steingargoyle): Textur in UV-Raum, damit sie am Koerper haelt
+		"stone_figur": return umat("stone_figur", "brick_alb.jpg", "brick_nrm.jpg", Color(0.42, 0.42, 0.45), 0.0, 0.9, 2.0)
 		"snow": return world("snow")
 		# Waffen (assets/models/weapons.glb)
 		"silver": return umat("silver", "metal_alb.jpg", "", Color(0.86, 0.89, 0.95), 0.95, 0.24)
