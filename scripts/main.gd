@@ -849,6 +849,12 @@ func unstuck():
 	travel(area, id)
 
 func _separate(b: Boss):
+	# Der Drache ist 20 m lang: Der Spieler steht fuer die Phase vor seinem Kopf
+	if b.id == "drache":
+		var vor: Vector3 = b.clamp_arena(b.global_position + b.forward() * 14.0, 2.0)
+		player.global_position = Vector3(vor.x, player.global_position.y, vor.z)
+		player.face_now(b.global_position - player.global_position)
+		return
 	var off = player.global_position - b.global_position
 	off.y = 0
 	if off.length() < 7.0:

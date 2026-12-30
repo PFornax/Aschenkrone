@@ -9,6 +9,19 @@ const FALL = "Drache_Tod"
 
 var model: Node3D
 var model_offset = Vector3.ZERO
+# Im Bosskampf bleibt der Wurzelknochen an seinem Platz. Sonst verschieben die Clips den
+# ganzen Drachen (Lauern ~11 m nach hinten, Flug-Clips bis 30 m aus der Arena)
+# und Koerper, Trefferform und Kamera passen nicht mehr zusammen.
+var lock_root: = false
+var _root_bone: = -1
+var _root_pos: = Vector3.ZERO
+var _root_rot: = Quaternion.IDENTITY
+var _root_free: = true
+var _blend_from_p: = Vector3.ZERO
+var _blend_from_r: = Quaternion.IDENTITY
+var _blend_t0: = 0
+# Diese Clips brauchen ihre Wurzelbewegung (Einleitungs-Flugsequenz)
+const FREE: = ["Schattendrache_Phase2", "Drache_Flug", "Drache_Steigflug", "Drache_Vorbeiflug"]
 
 func _init():
 	# Die Grundfigur aus Rig._init wird nicht gebraucht.
@@ -32,16 +45,43 @@ func _init():
 	var aps = scene.find_children("*", "AnimationPlayer", true, false)
 	if aps.size() > 0:
 		ap = aps[0]
+	if skel:
+		_root_bone = skel.find_bone("body")
+		if _root_bone >= 0:
+			var rest: Transform3D = skel.get_bone_rest(_root_bone)
+			_root_pos = rest.origin
+			_root_rot = rest.basis.get_rotation_quaternion()
 	if ap:
 		ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_PHYSICS
 		if ap.has_animation(IDLE):
 			ap.get_animation(IDLE).loop_mode = Animation.LOOP_LINEAR
+		ap.mixer_applied.connect(_root_lock)
 
 # Rückt das Modell gegenüber der Spielposition des Bosses zurecht.
 func set_model_offset(v: Vector3):
 	model_offset = v
 	if model:
 		model.position = v
+
+func _root_lock():
+	if not lock_root or skel == null or _root_bone < 0:
+		return
+	if cur in FREE:
+		_root_free = true
+		return
+	if _root_free:
+		_root_free = false
+		_blend_from_p = skel.get_bone_pose_position(_root_bone)
+		_blend_from_r = skel.get_bone_pose_rotation(_root_bone)
+		_blend_t0 = Time.get_ticks_msec()
+	var t: float = clampf(float(Time.get_ticks_msec() - _blend_t0) / 450.0, 0.0, 1.0)
+	if t < 1.0:
+		var e: float = t * t * (3.0 - 2.0 * t)
+		skel.set_bone_pose_position(_root_bone, _blend_from_p.lerp(_root_pos, e))
+		skel.set_bone_pose_rotation(_root_bone, _blend_from_r.slerp(_root_rot, e))
+	else:
+		skel.set_bone_pose_position(_root_bone, _root_pos)
+		skel.set_bone_pose_rotation(_root_bone, _root_rot)
 
 func _clip(n: String) -> String:
 	if ap == null:

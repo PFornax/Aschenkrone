@@ -6,7 +6,6 @@ const Lang = preload("res://scripts/editor/ed_lang.gd")
 # daneben (scripts/editor/ed_doc.gd) und werden in maps/<gebiet>_edits.json gespeichert.
 
 const LevelEdits = preload("res://scripts/world/level_edits.gd")
-const LevelMesh = preload("res://scripts/world/level_mesh.gd")
 const Doc = preload("res://scripts/editor/ed_doc.gd")
 const Prefs = preload("res://scripts/editor/ed_prefs.gd")
 const T = preload("res://scripts/editor/ed_theme.gd")
@@ -66,9 +65,6 @@ var hidden_ids: Dictionary = {}
 var tool_mode := "move"
 var xf: Dictionary = {}			# laufendes Verschieben/Drehen/Skalieren
 var hitbox_edit := false
-var face_edit := false
-var face_sel := -1
-var extrude: Dictionary = {}		# laufendes Herausziehen einer Fläche
 var box_from = null				# Auswahlrahmen: Startpunkt
 var press_pos := Vector2.ZERO
 var right_press := Vector2.ZERO
@@ -476,8 +472,7 @@ func refresh_menus() -> void:
 		["Verschieben", start_transform.bind("move"), "move"], ["Drehen", start_transform.bind("rotate"), "rotate"], ["Skalieren", start_transform.bind("scale"), "scale"], null,
 		["Gruppieren", group_selection, "group"], ["Gruppe lösen", ungroup_selection, "ungroup"],
 		["Gruppen-Ursprung: Mitte", set_origin.bind("center")], ["Gruppen-Ursprung: aktives Objekt", set_origin.bind("active")], null,
-		["Hitbox bearbeiten", toggle_hitbox_edit, "edit_hitbox"], ["Flächenauswahl", toggle_face_mode, "face_mode"], ["Extrudieren", start_extrude, "extrude"],
-		["Auf den Boden setzen", drop_to_floor, "drop"],
+		["Hitbox bearbeiten", toggle_hitbox_edit, "edit_hitbox"], ["Auf den Boden setzen", drop_to_floor, "drop"],
 		["Drehung und Größe zurücksetzen", reset_transform], null,
 		["Verstecken", hide_selection, "hide"], ["Alles zeigen", unhide_all, "unhide"], ["Fokussieren", focus_selection, "focus"]])
 	_menu("Ansicht", [
@@ -629,10 +624,6 @@ func _close_world() -> void:
 	active = ""
 	hidden_ids.clear()
 	hitbox_edit = false
-	face_edit = false
-	face_sel = -1
-	extrude = {}
-	modal_label.text = ""
 	face_cache.clear()
 	gizmo.visible = false
 	sel_lines.mesh = null
@@ -794,8 +785,6 @@ func change(label: String, ids: Array, action: Callable, merge := false) -> void
 func _on_doc_changed(ids: Array, meta: bool) -> void:
 	if world == null:
 		return
-	face_cache.clear()
-	_clamp_face()
 	# Kopien übernehmen die Originalmaterialien, nicht die der Ansicht
 	view.restore()
 	for id in ids:
@@ -831,8 +820,6 @@ func redo() -> void:
 
 func _after_history(text: String) -> void:
 	selection = selection.filter(func(i): return doc.alive(i))
-	face_cache.clear()
-	_clamp_face()
 	queue_env()
 	refresh_outliner()
 	inspector.rebuild.call_deferred()
@@ -850,9 +837,6 @@ func select(ids: Array, new_active := "") -> void:
 			selection.append(i)
 	active = new_active if new_active in selection else (selection.back() if not selection.is_empty() else "")
 	hitbox_edit = false
-	face_edit = false
-	face_sel = -1
-	extrude = {}
 	lines_dirty = true
 	get_viewport().gui_release_focus()
 	inspector.rebuild.call_deferred()
@@ -1017,9 +1001,6 @@ func view_point() -> Vector3:
 
 
 func _click(mouse: Vector2, shift: bool, alt: bool) -> void:
-	if face_edit:
-		_face_click(mouse, shift)
-		return
 	var hits := hits_at(mouse)
 	var id := ""
 	if not hits.is_empty():
@@ -1340,9 +1321,6 @@ func _outliner_pick() -> void:
 	selection = ids.filter(func(i): return doc.alive(i))
 	active = selection.back() if not selection.is_empty() else ""
 	hitbox_edit = false
-	face_edit = false
-	face_sel = -1
-	extrude = {}
 	lines_dirty = true
 	inspector.rebuild.call_deferred()
 
@@ -1773,228 +1751,7 @@ func start_origin_move() -> void:
 		start_transform("move", "", false, "origin")
 
 
-func _rel_xform(n: Node3D, root: Node3D) -> Transform3D:
-	var xf := Transform3D.IDENTITY
-	var p: Node = n
-	while p != null and p != root:
-		if p is Node3D:
-			xf = (p as Node3D).transform * xf
-		p = p.get_parent()
-	return xf
-
-
-func _mesh_instance(id: String) -> MeshInstance3D:
-	var e = visuals.entries.get(id)
-	if e == null or e.roots.is_empty() or not is_instance_valid(e.roots[0]):
-		return null
-	var meshes := MatLib.meshes_of(e.roots[0])
-	if meshes.size() != 1:
-		return null
-	return meshes[0]
-
-
-func _clamp_face() -> void:
-	if not face_edit or active == "" or not doc.alive(active):
-		face_sel = -1
-		return
-	var md: Dictionary = doc.recs[active].get("mesh", {})
-	if face_sel >= (md.get("faces", []) as Array).size():
-		face_sel = -1
-
-
-func toggle_face_mode() -> void:
-	if face_edit:
-		extrude = {}
-		face_edit = false
-		face_sel = -1
-		modal_label.text = ""
-		lines_dirty = true
-		status(Lang.t("Flächenauswahl beendet."))
-		return
-	if active == "" or selection.size() != 1 or doc.recs[active].kind != "add" or doc.recs[active].type in VOLUMES or doc.recs[active].type in ACTORS or doc.recs[active].type == "collider":
-		status(Lang.t("Flächen bearbeiten geht für ein einzelnes gesetztes Objekt mit einer Form oder einem einzelnen Modell."))
-		return
-	if not xf.is_empty():
-		cancel_transform()
-	var md: Dictionary = doc.recs[active].get("mesh", {})
-	if md.is_empty():
-		var mi := _mesh_instance(active)
-		if mi == null or mi.mesh == null:
-			status(Lang.t("Flächen bearbeiten geht für ein einzelnes gesetztes Objekt mit einer der Formen oder einem einzelnen Modell."))
-			return
-		var data: Dictionary = LevelMesh.from_mesh(mi.mesh, _rel_xform(mi, visuals.entries[active].roots[0]))
-		if (data.faces as Array).is_empty():
-			status(Lang.t("Dieses Modell hat keine Flächen."))
-			return
-		data["ver"] = 1
-		var id := active
-		change("Flächen bearbeiten", [id], func(): doc.recs[id]["mesh"] = data)
-	hitbox_edit = false
-	face_edit = true
-	face_sel = -1
-	lines_dirty = true
-	status(Lang.t("Flächenauswahl: Klick wählt eine Fläche, %s extrudiert (danach X/Y/Z und Zahl), %s beendet.") % [prefs.combo_of("extrude"), prefs.combo_of("face_mode")])
-
-
-func _face_at(mouse: Vector2) -> int:
-	if active == "" or not doc.alive(active):
-		return -1
-	var md: Dictionary = doc.recs[active].get("mesh", {})
-	if md.is_empty():
-		return -1
-	var e = visuals.entries.get(active)
-	if e == null or e.roots.is_empty() or not is_instance_valid(e.roots[0]):
-		return -1
-	var r := _ray(mouse)
-	var inv: Transform3D = (e.roots[0] as Node3D).global_transform.affine_inverse()
-	var ro: Vector3 = inv * r[0]
-	var rd: Vector3 = inv.basis * r[1]
-	var verts: Array = md.get("verts", [])
-	var faces: Array = md.get("faces", [])
-	var best := INF
-	var best_f := -1
-	for fi in faces.size():
-		var f: Array = faces[fi]
-		if f.size() < 3:
-			continue
-		var p0 := LevelMesh.v3(verts[int(f[0])])
-		for k in range(1, f.size() - 1):
-			var hit = Geometry3D.ray_intersects_triangle(ro, rd, p0, LevelMesh.v3(verts[int(f[k])]), LevelMesh.v3(verts[int(f[k + 1])]))
-			if hit != null:
-				var t: float = (hit - ro).dot(rd) / rd.length_squared()
-				if t > 0.0 and t < best:
-					best = t
-					best_f = fi
-	return best_f
-
-
-func _face_click(mouse: Vector2, shift: bool) -> void:
-	var fi := _face_at(mouse)
-	if fi < 0:
-		if not shift:
-			face_sel = -1
-		status(Lang.t("Keine Fläche unter der Maus."))
-	else:
-		face_sel = -1 if (shift and fi == face_sel) else fi
-		var md: Dictionary = doc.recs[active].get("mesh", {})
-		status(Lang.t("Fläche %d von %d ausgewählt. %s extrudiert.") % [face_sel + 1, (md.get("faces", []) as Array).size(), prefs.combo_of("extrude")])
-	last_click = mouse
-	lines_dirty = true
-
-
-func start_extrude() -> void:
-	if not face_edit:
-		status(Lang.t("Zum Extrudieren zuerst mit %s in die Flächenauswahl wechseln.") % prefs.combo_of("face_mode"))
-		return
-	if face_sel < 0 or active == "" or not doc.alive(active):
-		status(Lang.t("Zuerst eine Fläche anklicken."))
-		return
-	if not extrude.is_empty():
-		return
-	var md: Dictionary = doc.recs[active].get("mesh", {})
-	var e = visuals.entries.get(active)
-	if md.is_empty() or e == null or e.roots.is_empty() or not is_instance_valid(e.roots[0]):
-		return
-	var id := active
-	extrude = {"before": doc.snapshot([id]), "mesh": md.duplicate(true), "axis": "", "normal": LevelMesh.face_normal(md, face_sel),
-		"center": LevelMesh.face_center(md, face_sel), "start": sub_box.get_local_mouse_position(), "num": "", "dist": 0.0, "ctrl": false,
-		"ver": int(md.get("ver", 0))}
-	_apply_extrude()
-
-
-func _apply_extrude() -> void:
-	if extrude.is_empty():
-		return
-	var id := active
-	var e = visuals.entries.get(id)
-	if e == null or e.roots.is_empty() or not is_instance_valid(e.roots[0]):
-		return
-	var node: Node3D = e.roots[0]
-	var mouse := sub_box.get_local_mouse_position()
-	var ai: int = ["x", "y", "z"].find(String(extrude.axis))
-	var dir_local: Vector3 = Vector3.ZERO
-	if ai >= 0:
-		dir_local[ai] = 1.0
-	else:
-		dir_local = extrude.normal
-	var dir_world: Vector3 = node.global_transform.basis * dir_local
-	var world_dir := dir_world.normalized() if dir_world.length() > 0.00001 else Vector3.BACK
-	var origin_world: Vector3 = node.global_transform * extrude.center
-	var dist := 0.0
-	if String(extrude.num) != "" and String(extrude.num).is_valid_float():
-		dist = String(extrude.num).to_float()
-	else:
-		dist = _axis_t(mouse, origin_world, world_dir) - _axis_t(extrude.start, origin_world, world_dir)
-		if bool(prefs.v("snap")) != bool(extrude.ctrl):
-			dist = snappedf(dist, float(prefs.v("snap_move")))
-	extrude.dist = dist
-	var res: Dictionary = LevelMesh.extrude(extrude.mesh, face_sel, dir_local * dist)
-	doc.recs[id]["mesh"] = {"verts": res.verts, "faces": res.faces, "ver": int(extrude.ver) + 1}
-	visuals.sync(doc, id)
-	lines_dirty = true
-	var axis_text := ""
-	if String(extrude.axis) != "":
-		axis_text = Lang.t("   Achse %s") % String(extrude.axis).to_upper()
-	modal_label.text = Lang.t("Extrudieren  %.3f m") % dist + axis_text + ("   [%s]" % extrude.num if String(extrude.num) != "" else "") + Lang.t("      Klick/Enter: OK · Rechtsklick/Esc: Abbruch · X Y Z: Richtung · Zahl tippen")
-
-
-func confirm_extrude() -> void:
-	if extrude.is_empty():
-		return
-	var before: Dictionary = extrude.before
-	var dist: float = extrude.dist
-	extrude = {}
-	modal_label.text = ""
-	if absf(dist) < 0.0001:
-		doc._restore(before)
-		visuals.sync(doc, active)
-		lines_dirty = true
-		return
-	doc.commit("Extrudieren", before)
-	inspector.rebuild.call_deferred()
-	lines_dirty = true
-	status(Lang.t("Fläche extrudiert (%.3f m).") % dist)
-
-
-func cancel_extrude() -> void:
-	if extrude.is_empty():
-		return
-	var before: Dictionary = extrude.before
-	extrude = {}
-	modal_label.text = ""
-	doc._restore(before)
-	visuals.sync(doc, active)
-	lines_dirty = true
-
-
-func _extrude_key(e: InputEventKey) -> bool:
-	var code := e.keycode
-	if code in [KEY_X, KEY_Y, KEY_Z]:
-		var a: String = {KEY_X: "x", KEY_Y: "y", KEY_Z: "z"}[code]
-		extrude.axis = "" if extrude.axis == a else a
-	elif code == KEY_ESCAPE:
-		cancel_extrude()
-		return true
-	elif code in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
-		confirm_extrude()
-		return true
-	elif code == KEY_BACKSPACE:
-		extrude.num = String(extrude.num).left(-1)
-	elif code == KEY_CTRL or code == KEY_META:
-		extrude.ctrl = e.pressed
-	else:
-		var ch := char(e.unicode) if e.unicode > 0 else ""
-		if ch != "" and ch in "0123456789.,-":
-			extrude.num = String(extrude.num) + ("." if ch == "," else ch)
-		else:
-			return true
-	_apply_extrude()
-	return true
-
-
 func toggle_hitbox_edit() -> void:
-	if face_edit:
-		toggle_face_mode()
 	if hitbox_edit:
 		hitbox_edit = false
 		status(Lang.t("Hitbox-Bearbeitung beendet."))
@@ -2616,26 +2373,6 @@ func _rebuild_selection_lines() -> void:
 		if prefs.v("triggers") and doc.alive(id) and doc.recs[id].type in VOLUMES and not id in selection and not hidden_ids.has(id):
 			var rec: Dictionary = doc.recs[id]
 			view.box_lines(segs, Transform3D(Basis(Vector3.UP, rec.r.y), rec.p), vol_size(rec), {"teleport": Color(0.2, 0.9, 1.0, 0.6), "wall": Color(1.0, 0.25, 0.3, 0.6), "passage": Color(0.3, 1.0, 0.45, 0.6), "hint": Color(0.6, 0.5, 1.0, 0.5)}.get(rec.type, Color(1.0, 0.62, 0.15, 0.6)))
-	if face_edit and active != "" and face_sel >= 0 and doc.alive(active):
-		var md: Dictionary = doc.recs[active].get("mesh", {})
-		var e = visuals.entries.get(active)
-		var faces: Array = md.get("faces", [])
-		if not md.is_empty() and face_sel < faces.size() and e != null and not e.roots.is_empty() and is_instance_valid(e.roots[0]):
-			var xf: Transform3D = (e.roots[0] as Node3D).global_transform
-			var verts: Array = md.get("verts", [])
-			var pts: Array = []
-			for vi in faces[face_sel]:
-				pts.append(xf * LevelMesh.v3(verts[int(vi)]))
-			if pts.size() >= 3:
-				var hi := Color(0.2, 1.0, 0.9, 1.0)
-				var fill := Color(0.2, 1.0, 0.9, 0.3)
-				var ctr := Vector3.ZERO
-				for p in pts:
-					ctr += p
-				ctr /= float(pts.size())
-				for i in pts.size():
-					segs.append([pts[i], pts[(i + 1) % pts.size()], hi])
-					segs.append([ctr, pts[i], fill])
 	if cine_panel.visible:
 		cine_panel.draw_paths(segs)
 	var g := _active_group()
@@ -2674,9 +2411,6 @@ func _on_view_input(e: InputEvent) -> void:
 					if not xf.is_empty():
 						cancel_transform()
 						return
-					if not extrude.is_empty():
-						cancel_extrude()
-						return
 					right_press = mb.position
 					flying = true
 					Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -2686,7 +2420,7 @@ func _on_view_input(e: InputEvent) -> void:
 					held.clear()
 					Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 					Input.warp_mouse(sub_box.global_position + right_press)
-					if press_time_short(mb) and camera.global_position == fly_start and not face_edit:
+					if press_time_short(mb) and camera.global_position == fly_start:
 						_pick_list(right_press)
 				if mb.pressed:
 					fly_start = camera.global_position
@@ -2715,9 +2449,6 @@ func _on_view_input(e: InputEvent) -> void:
 		elif not xf.is_empty():
 			xf.ctrl = mm.ctrl_pressed or mm.meta_pressed
 			_apply_transform()
-		elif not extrude.is_empty():
-			extrude.ctrl = mm.ctrl_pressed or mm.meta_pressed
-			_apply_extrude()
 		elif box_from != null:
 			overlay.queue_redraw()
 	elif e is InputEventPanGesture:
@@ -2743,9 +2474,6 @@ func press_time_short(_mb) -> bool:
 func _left(mb: InputEventMouseButton) -> void:
 	var mouse := mb.position
 	if mb.pressed:
-		if not extrude.is_empty():
-			confirm_extrude()
-			return
 		if not xf.is_empty():
 			var h: String = gizmo.handle_at(camera, mouse)
 			if h != "" and h != "xyz" and not xf.drag and xf.axis == "":
@@ -2760,7 +2488,7 @@ func _left(mb: InputEventMouseButton) -> void:
 			orbiting = true
 			return
 		var handle: String = gizmo.handle_at(camera, mouse)
-		if handle != "" and not face_edit:
+		if handle != "":
 			press_pos = mouse
 			start_transform(gizmo.mode, "" if handle == "xyz" else handle, true)
 			return
@@ -2777,11 +2505,6 @@ func _left(mb: InputEventMouseButton) -> void:
 				_click(mouse, add, mb.alt_pressed)
 			else:
 				confirm_transform()
-			return
-		if face_edit:
-			box_from = null
-			overlay.queue_redraw()
-			_click(mouse, add, mb.alt_pressed)
 			return
 		if box_from == null:
 			return
@@ -2839,11 +2562,6 @@ func _input(e: InputEvent) -> void:
 			_transform_key(key)
 		get_viewport().set_input_as_handled()
 		return
-	if not extrude.is_empty():
-		if key.pressed or key.keycode in [KEY_CTRL, KEY_META]:
-			_extrude_key(key)
-		get_viewport().set_input_as_handled()
-		return
 	if not key.pressed or key.echo and not (key.keycode in [KEY_Z, KEY_Y]):
 		return
 	var action: String = prefs.action_of(key)
@@ -2858,8 +2576,6 @@ func _input(e: InputEvent) -> void:
 	if key.keycode == KEY_ESCAPE:
 		if hitbox_edit:
 			toggle_hitbox_edit()
-		elif face_edit:
-			toggle_face_mode()
 		else:
 			select([])
 		get_viewport().set_input_as_handled()
@@ -2890,8 +2606,6 @@ func run_action(action: String) -> void:
 		"focus": focus_selection()
 		"drop": drop_to_floor()
 		"edit_hitbox": toggle_hitbox_edit()
-		"face_mode": toggle_face_mode()
-		"extrude": start_extrude()
 		"view_wire": set_view(1)
 		"view_solid": set_view(2)
 		"view_material": set_view(3)
@@ -2948,7 +2662,7 @@ func _process(delta):
 	if lines_dirty:
 		_rebuild_lines()
 	selection = selection.filter(func(i): return doc.alive(i))
-	if not selection.is_empty() and not face_edit and (tool_mode != "select" or not xf.is_empty()):
+	if not selection.is_empty() and (tool_mode != "select" or not xf.is_empty()):
 		gizmo.visible = true
 		gizmo.mode = xf.mode if not xf.is_empty() else tool_mode
 		gizmo.axes_basis = xf.basis if not xf.is_empty() else _axes_basis()

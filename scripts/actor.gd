@@ -139,7 +139,10 @@ func _separate():
 	for o in get_tree().get_nodes_in_group(target_group):
 		if o == self or not o is Actor or o.dead or o.collision_layer == 0:
 			continue
-		# Große Gegner mit eigener Körperform: Abstand zum nächsten Körperteil
+		# Grosse Gegner mit eigener Koerperform (Drache): kein Schieben. Der Spieler kann
+		# zwischen den Beinen stehen und wird nur von Angriffen getroffen.
+		if o.has_method("body_spheres") and o.body_spheres().size() > 0:
+			continue
 		if o.has_method("push_spheres"):
 			var ps = o.push_spheres(global_position)
 			if ps.size() == 2:

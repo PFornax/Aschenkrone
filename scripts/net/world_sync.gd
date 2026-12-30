@@ -296,7 +296,7 @@ func puppet_tick(e, delta: float) -> void:
 	if e.dead:
 		# nach dem Tod läuft die Animation hier weiter, nur der Ort folgt noch
 		e.global_position = e.global_position.lerp(x[1], minf(1.0, delta * 10.0))
-		if e.st > 7.0 and not e.is_in_group("boss"):
+		if e.st > 90.0 and not e.is_in_group("boss"):
 			e.visible = false
 			e.set_physics_process(false)
 		return
@@ -735,6 +735,8 @@ func _fx(what: String, args: Array, area: String) -> void:
 			load("res://scripts/fx.gd").callv("burst", [root] + args)
 		"blood":
 			load("res://scripts/fx.gd").callv("blood", [root] + args)
+		"blood_stain":
+			load("res://scripts/fx.gd").callv("blood_stain", [root] + args)
 		"blood_burst":
 			load("res://scripts/fx.gd").callv("blood_burst", [root] + args)
 		"bolt":

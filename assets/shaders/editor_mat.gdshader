@@ -23,13 +23,28 @@ uniform vec2 uv_scale = vec2(1.0);
 uniform vec2 uv_offset = vec2(0.0);
 uniform float uv_rotation = 0.0;
 uniform bool triplanar = true;
+// Nur für bewegte Objekte im Spiel: Projektion in Objekt-Koordinaten statt Welt-Koordinaten,
+// damit die Textur beim Bewegen und Drehen mit dem Objekt geht. Im Editor bleibt sie aus.
+uniform bool follow_object = false;
 
 varying vec3 wp;
 varying vec3 wn;
+varying vec3 lp;
+varying vec3 ln;
+varying vec3 mc0;
+varying vec3 mc1;
+varying vec3 mc2;
 
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
+	ln = NORMAL;
+	mc0 = MODEL_MATRIX[0].xyz;
+	mc1 = MODEL_MATRIX[1].xyz;
+	mc2 = MODEL_MATRIX[2].xyz;
+	// Objekt-Koordinaten in Metern: die Achsenlängen gleichen die Skalierung aus
+	vec3 ls = max(vec3(length(mc0), length(mc1), length(mc2)), vec3(0.0001));
+	lp = VERTEX * ls;
 }
 
 mat2 rot() {
@@ -74,10 +89,15 @@ void fragment() {
 	float met = 0.0;
 	float ao = 0.0;
 	if (triplanar) {
-		vec3 g = normalize(wn);
+		vec3 view_w = normalize(CAMERA_POSITION_WORLD - wp);
+		vec3 pos = follow_object ? lp : wp;
+		vec3 g = follow_object ? normalize(ln) : normalize(wn);
+		vec3 view = view_w;
+		if (follow_object) {
+			view = normalize(vec3(dot(view_w, mc0), dot(view_w, mc1), dot(view_w, mc2)));
+		}
 		vec3 w = pow(abs(g), vec3(6.0));
 		w /= (w.x + w.y + w.z);
-		vec3 view = normalize(CAMERA_POSITION_WORLD - wp);
 		vec3 nsum = vec3(0.0);
 		for (int k = 0; k < 3; k++) {
 			if (w[k] < 0.01) {
@@ -87,7 +107,7 @@ void fragment() {
 			vec3 t = k == 0 ? vec3(0.0, 0.0, -s) : (k == 1 ? vec3(1.0, 0.0, 0.0) : vec3(s, 0.0, 0.0));
 			vec3 b = k == 1 ? vec3(0.0, 0.0, s) : vec3(0.0, -1.0, 0.0);
 			vec3 n = k == 0 ? vec3(s, 0.0, 0.0) : (k == 1 ? vec3(0.0, s, 0.0) : vec3(0.0, 0.0, s));
-			vec2 base = vec2(dot(wp, t), dot(wp, b));
+			vec2 base = vec2(dot(pos, t), dot(pos, b));
 			vec2 uv = xf(base);
 			vec2 gx = dFdx(uv);
 			vec2 gy = dFdy(uv);
@@ -102,7 +122,11 @@ void fragment() {
 			float nz = sqrt(max(0.0, 1.0 - dot(nm, nm)));
 			nsum += (t * nm.x + b * nm.y + n * nz) * w[k];
 		}
-		NORMAL = normalize((VIEW_MATRIX * vec4(normalize(nsum), 0.0)).xyz);
+		vec3 nb = normalize(nsum);
+		if (follow_object) {
+			nb = normalize(mat3(mc0, mc1, mc2) * nb);
+		}
+		NORMAL = normalize((VIEW_MATRIX * vec4(nb, 0.0)).xyz);
 	} else {
 		vec2 uv = xf(UV);
 		vec2 gx = dFdx(uv);

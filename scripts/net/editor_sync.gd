@@ -477,8 +477,6 @@ func _apply(recs: Dictionary, meta: Dictionary) -> void:
 	ed.selection = kept
 	if not kept.has(ed.active):
 		ed.active = kept.back() if not kept.is_empty() else ""
-		ed.face_edit = false
-		ed.face_sel = -1
 		ed.hitbox_edit = false
 	ed._on_doc_changed(recs.keys(), not meta.is_empty())
 	if meta.has("env"):
@@ -512,7 +510,7 @@ func _process(delta: float) -> void:
 			_say("Der Gastgeber antwortet nicht. Hat er den Editor mit offener Koop-Sitzung an?", true)
 			return
 	# Während des Ladens oder eines laufenden Verschiebens warten die Nachrichten
-	while running and not inbox.is_empty() and not ed.loading and ed.xf.is_empty() and ed.extrude.is_empty():
+	while running and not inbox.is_empty() and not ed.loading and ed.xf.is_empty():
 		var m: Array = inbox.pop_front()
 		_handle(m[0], m[1], m[2])
 	_pres_t -= delta

@@ -6,7 +6,7 @@ const SOUL = Color(0.55, 1.0, 0.75)
 func stats() -> Dictionary:
 	return {"hp": 3350.0, "poise": 140.0, "walk": 1.8, "run": 4.0, "aggr": 0.7, "scale": 1.55, "radius": 0.6, "height": 2.85, "female": true, "float": 0.3,
 		"outfit": ["helm_veil", "chest_robe", "skirt_tatter", "candles_back", "arm_upper_cloth", "sleeve_robe"],
-		"override": {"cloth": "black"}, "body": "bone", "weapon": "w_censer", "idle": "Spell_Simple_Idle", "walk_an": "Walk_Formal", "run_an": "Walk_Formal"}
+		"override": {"cloth": "black"}, "body": "skin", "weapon": "w_censer", "idle": "Spell_Simple_Idle", "walk_an": "Walk_Formal", "run_an": "Walk_Formal"}
 
 func attacks(_b) -> Array:
 	var m2 = m("B", 0.45, 160.0, 3.4, {"arc": 120.0})

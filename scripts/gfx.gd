@@ -74,6 +74,9 @@ static func migrate(had_preset: bool):
 	for k in PRESETS.hoch:
 		if not G.cfg.has(k):
 			G.cfg[k] = PRESETS.get(G.cfg.preset, PRESETS.hoch)[k]
+	# Blutmenge: Standard ist Mittel (1), auch fuer alte Spielstaende
+	if not G.cfg.has("blood"):
+		G.cfg["blood"] = 1
 
 # ---------------------------------------------------------------- Renderer
 

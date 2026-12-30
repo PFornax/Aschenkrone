@@ -14,6 +14,8 @@ var buffer: = ""
 var buffer_t: = 0.0
 var combo: = 0
 var sprinting: = false
+var sprint_lock: = false      # Sprint gesperrt, bis sich die Ausdauer wieder erholt hat
+const SPRINT_RECOVER: = 0.15  # Anteil der Ausdauer, ab dem Sprint wieder geht
 var iframes: = 0.0
 # Eigene Clips (assets/anim/held.glb): Tempo in m/s, bei dem die Füße genau mit dem Boden laufen
 const RICHTUNGEN: = ["vor", "vor_l", "l", "rueck_l", "rueck", "rueck_r", "r", "vor_r"]
@@ -115,6 +117,7 @@ func full_restore():
 	flask_hp = G.S.flask_hp
 	flask_mp = G.S.flask_total - G.S.flask_hp
 	slow = 0.0
+	sprint_lock = false
 	burn_t = 0.0
 	burn_dps = 0.0
 	if burn_fx:
@@ -224,10 +227,16 @@ func toggle_lock():
 	lock = best
 	if lock:
 		A.play("click_001", -8, 1.4)
+		if lock.has_method("reset_part"):
+			lock.reset_part()
 	else:
 		cam.recenter(yaw)
 
 func switch_lock(dir: int):
+	# Beim Drachen wechselt das Ziel zwischen Kopf und den beiden Beinen
+	if lock and is_instance_valid(lock) and lock.has_method("switch_part") and lock.switch_part(dir):
+		A.play("click_001", -8, 1.5)
+		return
 	var c = lock_candidates()
 	if c.size() < 2:
 		return
@@ -427,6 +436,8 @@ func _regen(delta):
 func use_stam(v: float):
 	stamina = max(-20.0, stamina - v)
 	stam_delay = 0.75
+	if stamina <= 0.0:
+		sprint_lock = true
 
 func _locomotion(delta):
 	if _try_actions(["jump", "evade", "light", "heavy", "skill", "art", "use", "knife", "item"]):
@@ -438,12 +449,17 @@ func _locomotion(delta):
 	var dir = input_dir()
 	var wc = G.weight_class()
 	var base = [4.4, 3.85, 3.1][wc]
-	sprinting = C.sprint_wanted(dir != Vector3.ZERO) and control and dir != Vector3.ZERO and (stamina > 1.0 or not in_combat())
+	if sprint_lock and stamina >= max_stamina * SPRINT_RECOVER:
+		sprint_lock = false
+	sprinting = C.sprint_wanted(dir != Vector3.ZERO) and control and dir != Vector3.ZERO and stamina > 0.0 and not sprint_lock
 	if sprinting:
-		base *= SPRINT
 		if in_combat():
 			use_stam(11.0 * delta)
 			stam_delay = 0.2
+		if sprint_lock:
+			sprinting = false
+		else:
+			base *= SPRINT
 	if slow > 0:
 		base *= 0.55
 	land_t -= delta

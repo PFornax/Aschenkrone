@@ -356,7 +356,7 @@ func _simulate(delta):
 	if dead:
 		if st < 2.5:
 			physics_move(delta)
-		elif st > 7.0 and not is_in_group("boss"): # Bosse blendet erst die Todesszene aus
+		elif st > 90.0 and not is_in_group("boss"): # Leichen bleiben lange liegen; Bosse blendet die Todesszene aus
 			visible = false
 			set_physics_process(false)
 		return
@@ -499,6 +499,13 @@ func _chase(delta, to: Vector3, dist: float):
 			_walk_to(player.global_position, d.run if dist < 11.0 else d.walk, delta)
 			rig.play(d.run_an if dist < 11.0 else d.walk_an, 0.2, 1.0)
 		return
+	# Ortsfester Gegner (Drache): bleibt stehen, dreht sich sanft zum Spieler und schlaegt zu
+	if d.get("walk", 0.0) <= 0.0 and d.get("run", 0.0) <= 0.0:
+		face_dir(to, turn if turn > 0.0 else 3.0, delta)
+		rig.play(d.idle, 0.2)
+		if cd <= 0:
+			_choose_attack(dist, to)
+		return
 	if cd <= 0:
 		if _choose_attack(dist, to):
 			return
@@ -569,7 +576,7 @@ func _choose_attack(dist: float, to: Vector3) -> bool:
 	return true
 
 func do_attack(a: Dictionary):
-	face_now(player.global_position - global_position)
+	_attack_face()
 	if a.has("cooldown"):
 		a["ready"] = Time.get_ticks_msec() + a.cooldown * 1000.0
 	shot_done = false
@@ -592,6 +599,10 @@ func do_attack(a: Dictionary):
 		Fx.strike(G.main.fx_root, global_position, 1.8, h0 / a.wind + a.get("hold", 0.0), 0.0, self, "heal")
 		A.at("bell-2", global_position, -6, 1.6)
 	start_attack(a)
+
+# Blick zum Spieler beim Angriffsbeginn (der Drache dreht sich sanft statt zu schnappen)
+func _attack_face():
+	face_now(player.global_position - global_position)
 
 # Manche Bosse kuendigen ihren Schritt an, bevor sie erscheinen (Boss ueberschreibt das)
 func _tp_vorlauf(_a: Dictionary) -> bool:
@@ -948,7 +959,8 @@ func _hit_react(from, dmg: float, poise_dmg: float, info: = {}, killed: bool = f
 	if not d.get("ghost", false) and d.get("body", "") != "stone_dark":
 		var bdir = dir if dir != Vector3.ZERO else forward()
 		if killed:
-			Fx.blood_burst(G.main.fx_root, hit_pos, bdir, 38, 1.4)
+			Fx.blood_burst(G.main.fx_root, hit_pos, bdir, 50, 1.5)
+			Fx.blood_stain(G.main.fx_root, hit_pos, bdir)
 		else:
 			Fx.blood_burst(G.main.fx_root, hit_pos, bdir, 26 if heavy else 18, 1.15 if heavy else 0.9)
 	if killed:
@@ -1120,5 +1132,8 @@ func _die_now():
 	if not is_in_group("boss"):
 		G.add_runes(d.runes)
 		Fx.burst(G.main.fx_root, global_position + Vector3(0, 1.0, 0), Color(1.0, 0.8, 0.35), 24, 1.5, 0.05, 1.4, true, 1.5)
+		if not d.get("ghost", false) and d.get("body", "") != "stone_dark":
+			Fx.blood_burst(G.main.fx_root, global_position + Vector3(0, height * 0.55, 0), forward() * 0.3, 46, 1.3)
+			Fx.blood_stain(G.main.fx_root, global_position, forward(), 1.6)
 		A.at(d.get("death_snd", "dog-3" if d.get("dog", false) else A.rnd1("foe_die", 3)), global_position, 0, 0.9)
 		A.at("impactSoft_heavy_001", global_position, -3, 0.8)

@@ -28,7 +28,7 @@ Sortiert nach technischer Abhängigkeit, dann Wirkung im Spiel, dann Risiko.
 | Nr. | Aufgabe | Status |
 |---|---|---|
 | A1 | Schadensarten, Schwächen, Resistenzen | Getestet |
-| A2 | Sprint ohne Ausdauer außerhalb von Kämpfen | Getestet |
+| A2 | Kein Sprint bei leerer Ausdauer (wie in Souls-Spielen), auch außerhalb von Kämpfen | Implementiert |
 | A3 | Helligkeit | Getestet |
 | A4 | Verkaufen bei Händlern | Getestet |
 | A5 | Entwicklermodus: Geheimnisse, Creative-Inventar, Boss- und Zustandstest | Getestet |

@@ -509,6 +509,8 @@ func _used(key: String) -> void:
 	for n in get_tree().get_nodes_in_group("interact"):
 		if n is Interactable and n.net_key() == key:
 			applying = true
+			# was der andere ausgelöst hat, gilt auch, wenn hier noch die Sperre läuft
+			n.busy = false
 			n.interact()
 			applying = false
 			return

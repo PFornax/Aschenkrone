@@ -18,6 +18,10 @@ static func open(m: Menus):
 		G.cfg.dev_show = not G.cfg.get("dev_show", false)
 		G.save_cfg()
 		open(m)})
+	if main.world != null:
+		list.append({"text": "Alle Rätsel lösen", "desc": "Öffnet alle Tore und Gitter und stellt alle Schalter, Winden und Rätsel richtig.", "cb": func():
+			main.world.solve_puzzles()
+			open(m)})
 	if main.can_skip_phase():
 		list.append({"text": "Bossphase überspringen  [F7]", "desc": "Löst die nächste Phase aus; in der letzten Phase den Tod.", "cb": func():
 			m.close()

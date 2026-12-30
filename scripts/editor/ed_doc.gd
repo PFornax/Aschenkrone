@@ -197,8 +197,6 @@ func load_world(a: String, w: World, data = null) -> void:
 		for k in ["scene", "child", "shape", "collision", "name", "source", "phase"]:
 			rec[k] = String(x.get(k, ""))
 		rec.hit = x.get("hitbox", {})
-		if x.get("mesh", {}) is Dictionary and not (x.get("mesh", {}) as Dictionary).is_empty():
-			rec["mesh"] = x.mesh
 		recs[id] = rec
 	for key in d.get("mats", {}):
 		if recs.has(key):
@@ -264,8 +262,6 @@ func to_data() -> Dictionary:
 				x[k] = n.get(k, "")
 			if not n.hit.is_empty():
 				x["hitbox"] = n.hit
-			if n.get("mesh", {}) is Dictionary and not (n.get("mesh", {}) as Dictionary).is_empty():
-				x["mesh"] = n.mesh
 			out.added.append(x)
 			if not n.mat.is_empty():
 				out.mats[id] = n.mat

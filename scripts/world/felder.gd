@@ -417,6 +417,7 @@ static func _muehle(w: World):
 	w.deco.add_child(hub)
 	hub.position = m + Vector3(5.3, 10.75, 0)
 	hub.add_child(Lib.prop("muehle_fluegel"))
+	Lib.follow(hub)
 	w.deco_box(m + Vector3(4.2, 10.75, 0), Vector3(2.4, 0.42, 0.42), "wood")
 	w.when_open("fe_west", ["f_dorf", "f_prinz"], func(_a: bool): hub.speed = 0.42)
 
@@ -561,6 +562,7 @@ static func _schleuse(w: World, beyond: Array):
 			w.deco_box(Vector3(x, 5.2, -6.6), Vector3(0.9, 0.06, 0.06), "iron", Vector3(0, 0, k * PI / 3))
 	var tor = w.deco_box(Vector3(70, 1.2, -7.2), Vector3(6.6, 2.4, 0.3), "wood")
 	tor.set_meta("dynamic", true)
+	Lib.follow(tor)
 	for y in [-0.3, 0.3]:
 		var band = MeshInstance3D.new()
 		band.mesh = World.unit_box()
@@ -699,6 +701,7 @@ static func _kulisse(w: World):
 		f.material_override = dunkel
 		f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		hub.add_child(f)
+		Lib.follow(root)
 	# niedergebranntes Kirchdorf am Horizont
 	for p in [[Vector3(-40, -14, 250), 2.2], [Vector3(60, -20, 262), 2.8], [Vector3(-230, -12, 90), 2.4]]:
 		w.prop("spire_big", p[0], 0.0, Vector3.ONE * p[1])

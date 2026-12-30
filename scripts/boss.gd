@@ -51,6 +51,7 @@ var ward_lift: = 0.0 # Hoehe, auf die der Angriff den Boss hebt
 var lift_tw: Tween = null
 var ward_note_t: = 0.0
 var offen: = 0 # noch ausstehende later()-Aufrufe
+var part: = 0 # anvisierter Koerperteil (Drache: Kopf, linkes Bein, rechtes Bein)
 # angekuendigter Schritt (Zustand "tp")
 const TP_WARN: = 0.55
 var tp_a: Dictionary = {}
@@ -260,11 +261,23 @@ func _physics_process(delta):
 		if d.has("float"):
 			base *= 1.0 + 0.5 * sin(Time.get_ticks_msec() * 0.003)
 		rig.position.y = move_toward(h0, base, delta * 14.0)
-	elif not atk.has("leap"):
+	elif not atk.has("leap") and not atk.get("flug", false):
 		rig.position.y = lerp(h0, float(d.get("float", 0.0)), min(1.0, delta * 8.0))
 	if ward_lift > 0.01:
 		rig.position.y = ward_lift
 	_unperch(delta)
+
+# Ein Angriff beginnt: das Kit richtet besondere Angriffe ein (Drache: Flugangriffe)
+func start_attack(a: Dictionary, blend: = 0.12):
+	super.start_attack(a, blend)
+	if kit and kit.has_method("start_attack"):
+		kit.start_attack(self, a)
+
+# Der Drache schnappt beim Angriffsbeginn nicht mit der Blickrichtung um
+func _attack_face():
+	if d.get("dragon", false):
+		return
+	super._attack_face()
 
 func _update_ward():
 	var want: bool = not dead and not broken and not transitioning and state == "attack" and atk.get("ward", false)
@@ -340,6 +353,17 @@ func lock_point() -> Vector3:
 		return kit.lock_point(self)
 	return super.lock_point()
 
+# Zielwechsel am selben Gegner (Drache: Kopf / linkes Bein / rechtes Bein)
+func switch_part(dir: int) -> bool:
+	if kit and kit.has_method("switch_part"):
+		kit.switch_part(self, dir)
+		return true
+	return false
+
+func reset_part():
+	if kit and kit.has_method("reset_part"):
+		kit.reset_part(self)
+
 # Zuschlag zum Kameraabstand (Kit: cam_dist)
 func cam_extra() -> float:
 	if kit and kit.has_method("cam_dist"):
@@ -369,6 +393,12 @@ func in_arc(t, reach: float, arc: float) -> bool:
 func push_spheres(pos: Vector3) -> Array:
 	if kit and kit.has_method("push_spheres"):
 		return kit.push_spheres(self, pos)
+	return []
+
+# Alle Koerperkugeln eines grossen Gegners (Drache) fuer das Herausdruecken des Spielers
+func body_spheres() -> Array:
+	if kit and kit.has_method("body_spheres"):
+		return kit.body_spheres(self)
 	return []
 
 # Unparierbare Angriffe zeigen ihre rote Warnung ueber das Kit (Drache: am Kopf)

@@ -534,8 +534,8 @@ static func _intro_drache(b) -> Array:
 	var rig = b.rig
 	var world = G.main.world
 	var F = G.main.fx_root
-	# Blender-Ursprung: Der Drache steht mit yaw = PI und model_offset (0, 0, 14.9) auf dem Bossplatz.
-	var ORG = Vector3(b.global_position.x, 0.0, b.global_position.z - float(b.d.get("model_offset", Vector3(0, 0, 14.9)).z))
+	# Blender-Ursprung: Der Drache steht mit yaw = PI und model_offset (0, 0, 2.9) vor dem Bossplatz.
+	var ORG = Vector3(b.global_position.x, 0.0, b.global_position.z - float(b.d.get("model_offset", Vector3(0, 0, 2.9)).z))
 	var camdata: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/kluft/drache_kamera.json"))
 	var timing: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/kluft/drache_timing.json"))
 	var frames: Array = camdata["cam"]
@@ -1263,12 +1263,12 @@ static func _phase_prinz(b, tr: Callable) -> Array:
 # Sturm los. Ab hier kämpft er entfesselt (Phase 2).
 static func _phase_drache(b, tr: Callable) -> Array:
 	var D = "Der Schattendrache"
-	var kopf = func(): return b.global_position + b.forward() * 20.0 + Vector3(0, 4.0, 0)
+	var kopf = func(): return b.global_position + b.forward() * 8.0 + Vector3(0, 4.0, 0)
 	var T = 6.0
 	var s1 = {"t": T + 0.4, "fov": 56, "dof": 0.12, "in": 0.9,
 		"a": func(): return G.main._cam_point(b, 2.5, 21.0, 1.6),
 		"b": func(): return G.main._cam_point(b, 1.85, 15.0, 4.2),
-		"la": func(): return b.global_position + b.forward() * 18.0 + Vector3(0, 2.6, 0),
+		"la": func(): return b.global_position + b.forward() * 6.0 + Vector3(0, 2.6, 0),
 		"lb": func(): return kopf.call() + Vector3(0, 0.5, 0),
 		"call": func():
 			A.music("", 0.6)
@@ -1288,7 +1288,7 @@ static func _phase_drache(b, tr: Callable) -> Array:
 				A.play("roar-5", 6, 0.8)],
 			[3.5, _shake(0.11)],
 			[3.9, func():
-				Fx.shockwave(G.main.fx_root, b.global_position + b.forward() * 12.0, 22.0, 0.0, null, Color(0.55, 0.7, 1.0), 12.0)
+				Fx.shockwave(G.main.fx_root, b.global_position, 22.0, 0.0, null, Color(0.55, 0.7, 1.0), 12.0)
 				Fx.burst(G.main.fx_root, kopf.call(), Color(0.55, 0.7, 1.0), 160, 20.0, 0.24, 1.0, true, 0.5)],
 			[4.4, func():
 				for i in 12:
@@ -1301,8 +1301,8 @@ static func _phase_drache(b, tr: Callable) -> Array:
 	var s2 = {"t": T + 2.2, "fov": 50, "dof": 0.2,
 		"a": func(): return G.main._cam_point(b, 2.2, 18.0, 2.0),
 		"b": func(): return G.main._cam_point(b, 2.75, 22.0, 5.5),
-		"la": func(): return b.global_position + b.forward() * 16.0 + Vector3(0, 3.0, 0),
-		"lb": func(): return b.global_position + b.forward() * 19.0 + Vector3(0, 4.4, 0),
+		"la": func(): return b.global_position + b.forward() * 4.0 + Vector3(0, 3.0, 0),
+		"lb": func(): return b.global_position + b.forward() * 7.0 + Vector3(0, 4.4, 0),
 		"cues": [
 			[T, func():
 				tr.call()
@@ -1310,13 +1310,13 @@ static func _phase_drache(b, tr: Callable) -> Array:
 				A.music(_info(b).music2, 0.5)
 				G.main.cine.flash(Color(0.75, 0.85, 1.0), 0.22, 0.24, 0.85, 0.96)],
 			[T + 0.25, func():
-				Fx.shockwave(G.main.fx_root, b.global_position + b.forward() * 12.0, 30.0, 0.0, null, Color(0.55, 0.7, 1.0), 12.0)
+				Fx.shockwave(G.main.fx_root, b.global_position, 30.0, 0.0, null, Color(0.55, 0.7, 1.0), 12.0)
 				Fx.burst(G.main.fx_root, kopf.call(), Color(0.55, 0.7, 1.0), 200, 24.0, 0.26, 1.2, true, 0.5)
 				A.play("roar-5", 7, 0.7)
 				_shake(0.12).call()],
 			[T + 0.9, func():
 				_zapfx(kopf.call(), 32.0, 0.05).call()
-				Fx.bolt(G.main.fx_root, b.global_position + Vector3(10, 34, -8), b.global_position + b.forward() * 12.0, Color(0.65, 0.75, 1.0))],
+				Fx.bolt(G.main.fx_root, b.global_position + Vector3(10, 34, -8), b.global_position, Color(0.65, 0.75, 1.0))],
 			[T + 1.3, _shake(0.012)],
 		]}
 	var titel = _reveal(b, [[D, "Dann zeige ich dir, was im Sturm schläft."]], {"t": 5.5})
@@ -2561,6 +2561,7 @@ static func arrival() -> Array:
 	g.scatter(["grave0", "grave1", "grave2", "rubble_pile"], 18, 6.0, 11.0, 91.0)
 	g.scatter(["DeadTree_1", "DeadTree_3"], 8, 14.0, 22.0, 92.0)
 	var bar = g.block(Vector3(0, 1.35, -1.15), Vector3(4.4, 0.24, 0.24), "wood")
+	Lib.follow(bar)
 	g.sun_disc(Vector3(0, 12, 70), 9.0, Color(1.0, 0.55, 0.2), 4.0)
 	g.spot(Vector3(-3, 7, -8), Vector3(0, 1, -1), Color(1.0, 0.72, 0.5), 9.0, 34, 24)
 	g.lamp(Vector3(2.5, 2.6, -3.5), Color(1.0, 0.6, 0.3), 2.0, 8.0, true)
