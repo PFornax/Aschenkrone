@@ -1,0 +1,20 @@
+[gd_resource type="ShaderMaterial" load_steps=8 format=3]
+
+[ext_resource type="Shader" path="res://assets/models/felsen/felsen.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://assets/models/felsen/felsen_farbe.jpg" id="2"]
+[ext_resource type="Texture2D" path="res://assets/models/felsen/felsen_normal.png" id="3"]
+[ext_resource type="Texture2D" path="res://assets/models/felsen/felsen_orm.jpg" id="4"]
+[ext_resource type="Texture2D" path="res://assets/models/felsen/felsen_gras_maske.png" id="5"]
+[ext_resource type="Texture2D" path="res://assets/models/felsen/felsen_gras_farbe.jpg" id="6"]
+[ext_resource type="Texture2D" path="res://assets/models/felsen/felsen_gras_normal.png" id="7"]
+
+[resource]
+resource_name = "felsen"
+shader = ExtResource("1")
+shader_parameter/farbe = ExtResource("2")
+shader_parameter/normale = ExtResource("3")
+shader_parameter/orm = ExtResource("4")
+shader_parameter/gras_maske = ExtResource("5")
+shader_parameter/gras_farbe = ExtResource("6")
+shader_parameter/gras_normale = ExtResource("7")
+shader_parameter/gras_meter = 3.0
