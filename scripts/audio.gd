@@ -89,6 +89,8 @@ func play(name: String, vol: = 0.0, pitch: = 1.0, rand: = 0.08):
 	p.play()
 
 func at(name: String, pos: Vector3, vol: = 0.0, pitch: = 1.0, rand: = 0.08):
+	if Net.scope > 0:
+		Net.sync.fx("at", [name, pos, vol, pitch, rand])
 	var s = _pick(name)
 	if s == null:
 		return

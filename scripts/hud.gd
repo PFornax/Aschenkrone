@@ -100,6 +100,8 @@ func _fade_stats(delta: float, m):
 	stats.modulate.a = move_toward(stats.modulate.a, target, delta * (7.0 if target > 0.5 else 1.6))
 
 func subtitle(text: String, t: = 2.5):
+	if Net.scope > 0:
+		Net.sync.fx("subtitle", [text, t])
 	sub_text = text
 	sub_t = t
 

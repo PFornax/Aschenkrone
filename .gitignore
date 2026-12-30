@@ -14,3 +14,6 @@ build/
 
 # Python
 __pycache__/
+# Epic-Zugangsdaten niemals ins (öffentliche) Repository
+eos_credentials.cfg
+addons/epic-online-services-godot/bin/linux/

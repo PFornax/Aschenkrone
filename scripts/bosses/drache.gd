@@ -136,7 +136,8 @@ func reset_part(b):
 	var best: = 0
 	var bd: = 1e9
 	for i in PART_KNOCHEN.size():
-		var d: float = part_point(b, i).distance_to(b.player.global_position)
+		# Koop: der eigene Spieler zielt, nicht das Ziel des Drachen
+		var d: float = part_point(b, i).distance_to(G.main.player.global_position)
 		if d < bd:
 			bd = d
 			best = i

@@ -222,6 +222,10 @@ func _choose_attack(dist: float, to: Vector3) -> bool:
 func _physics_process(delta):
 	if player == null:
 		return
+	if netp:
+		super._physics_process(delta)
+		_update_ward()
+		return
 	away_t -= delta
 	if skip_req:
 		_do_skip()
@@ -417,7 +421,7 @@ func receive_hit(from, dmg: float, poise_dmg: float, parryable: bool, inf: = {})
 	if owner_b.guarded or guarded:
 		_ward_bounce(from)
 		return
-	if kit.has_method("intercept") and kit.intercept(self, from, inf):
+	if not netp and kit.has_method("intercept") and kit.intercept(self, from, inf):
 		return
 	super.receive_hit(from, dmg, poise_dmg, parryable, inf)
 
@@ -470,6 +474,8 @@ func _begin_transition():
 	ward_lift = 0.0
 	settle()
 	set_state("chase")
+	if Net.active:
+		Net.sync.phase(self)
 	G.main.boss_phase_cinematic(self)
 	# Sicherung: ohne Einstellungen wuerde die Zwischensequenz nie enden
 	if G.main.cine.shots.is_empty():
@@ -645,7 +651,12 @@ func later(t: float, f: Callable):
 	tw.tween_callback( func():
 		offen -= 1
 		if not dead and not player.dead and g == gen and is_instance_valid(owner_b) and og == owner_b.gen:
-			f.call())
+			if Net.active:
+				Net.scope += 1
+				f.call()
+				Net.scope -= 1
+			else:
+				f.call())
 
 func ground(p: Vector3) -> Vector3:
 	p.y = global_position.y
@@ -727,6 +738,8 @@ func summon(t: String, n: int, hp_v: float):
 		e.leash = 9999.0
 		e.rise()
 		summons.append(e)
+		if Net.active:
+			Net.sync.summoned(e)
 
 # Die Kulisse je Phase lässt sich im Level-Editor ersetzen ("theme2", "theme3")
 func theme(t: String):

@@ -117,7 +117,15 @@ static func _spawn(parent: Node, p: CPUParticles3D, pos: Vector3, t: float) -> v
 	p.emitting = true
 	_free_later(p, t)
 
+# Koop: Was beim Anlegen klingt, spielen die anderen selbst ab
+static func _net_quiet() -> int:
+	var was: int = Net.scope
+	Net.scope = 0
+	return was
+
 static func burst(parent: Node, pos: Vector3, col: Color, n: int, speed: float, size: float, life: float, add: = true, grav: = -4.0):
+	if Net.scope > 0:
+		Net.sync.fx("burst", [pos, col, n, speed, size, life, add, grav])
 	if not add and size >= 0.1:
 		# Staub-/Rauchwolke: weiche Schwaden statt harter Punkte
 		var d = particles(col, n, size, life, false, "smoke.png")
@@ -260,6 +268,8 @@ static func blood_level() -> int:
 	return clampi(int(G.cfg.get("blood", 1)), 0, 2)
 
 static func blood_burst(parent: Node, pos: Vector3, dir: Vector3, n: = 40, power: = 1.0):
+	if Net.scope > 0:
+		Net.sync.fx("blood_burst", [pos, dir, n, power])
 	var d = (dir + Vector3(0, 0.5, 0)).normalized()
 	var lv: int = blood_level()
 	var nm: float = [0.5, 1.0, 1.65][lv]
@@ -396,6 +406,8 @@ static func blood_burst(parent: Node, pos: Vector3, dir: Vector3, n: = 40, power
 
 # Blutfleck am Boden als Decal: projiziert sauber auf den Untergrund, glänzt nass, bleibt lange.
 static func blood_stain(parent: Node, pos: Vector3, dir: Vector3, scale_mult: = 1.0):
+	if Net.scope > 0:
+		Net.sync.fx("blood_stain", [pos, dir, scale_mult])
 	if not parent is Node3D or not parent.is_inside_tree():
 		return
 	var at = pos + Vector3(dir.x, 0, dir.z) * 0.6
@@ -776,6 +788,8 @@ static func rune_ring(parent: Node, pos: Vector3, radius: float, col: Color, w: 
 
 # Schnell auslaufender Lichtring am Boden (Treffer, Teleport, Explosion).
 static func pulse(parent: Node, pos: Vector3, end_r: float, col: Color, life: = 0.4, glow: = 2.8) -> void:
+	if Net.scope > 0:
+		Net.sync.fx("pulse", [pos, end_r, col, life, glow])
 	var half = 1.0 / 0.88
 	var m = ring_mat(col, 1, glow, 0.88, 0.03)
 	var mi = ring_plane(parent, m, pos, half)
@@ -794,15 +808,25 @@ static func shockwave(parent: Node, pos: Vector3, max_r: float, dmg: float, owne
 	w.col = col
 	w.speed = speed
 	w.info = info
+	var quiet: = _net_quiet()
 	parent.add_child(w)
 	w.global_position = pos
+	if Net.active:
+		Net.scope = quiet
+		if not Net.applying:
+			Net.sync.out_shock(pos, max_r, dmg, owner, col, speed, info)
 
 static func projectile(parent: Node, pos: Vector3, vel: Vector3, o: Dictionary):
 	var p = preload("res://scripts/projectile.gd").new()
 	p.vel = vel
 	p.o = o
+	var quiet: = _net_quiet()
 	parent.add_child(p)
 	p.global_position = pos
+	if Net.active:
+		Net.scope = quiet
+		if not Net.applying:
+			Net.sync.out_projectile(p, pos, vel, o)
 	return p
 
 
@@ -813,10 +837,17 @@ static func strike(parent: Node, pos: Vector3, r: float, delay: float, dmg: floa
 	s.dmg = dmg
 	s.owner_actor = owner
 	s.kind = kind
+	var quiet: = _net_quiet()
 	parent.add_child(s)
 	s.global_position = pos
+	if Net.active:
+		Net.scope = quiet
+		if not Net.applying:
+			Net.sync.out_strike(pos, r, delay, dmg, owner, kind)
 
 static func bolt(parent: Node, top: Vector3, bottom: Vector3, col: = Color(0.75, 0.85, 1.0)):
+	if Net.scope > 0:
+		Net.sync.fx("bolt", [top, bottom, col])
 	var mi = MeshInstance3D.new()
 	var im = ImmediateMesh.new()
 	mi.mesh = im

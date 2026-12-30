@@ -7,8 +7,14 @@ const BLOOD_COL: = Color(0.26, 0.02, 0.016)
 const MAX_SPLATS: = 8
 const SPLAT_TEX: = ["blood_splat_1.png", "blood_splat_2.png", "blood_splat_3.png", "blood_spray.png"]
 # Tonstaerke je Blutmenge (0 = wenig, 1 = mittel, 2 = viel)
-const TINT_K: = [0.26, 0.5, 0.64]
-const TINT_CAP: = [0.35, 0.55, 0.68]
+const TINT_K: = [0.5, 0.8, 1.0]
+const TINT_CAP: = [0.4, 0.62, 0.74]
+# Maximale Zahl der Blutspritzer je Figur (wenig, mittel, viel)
+const SPLAT_CAP: = [5, 9, 14]
+# Knochen, an denen Spritzer haengen duerfen, mit ungefaehrem Abstand zur Koerperoberflaeche
+const ATTACH_BONES: = {"pelvis": 0.19, "spine_01": 0.19, "spine_02": 0.2, "spine_03": 0.21, "neck_01": 0.11, "Head": 0.145, 
+	"clavicle_l": 0.16, "clavicle_r": 0.16, "upperarm_l": 0.105, "upperarm_r": 0.105, "lowerarm_l": 0.085, "lowerarm_r": 0.085, 
+	"thigh_l": 0.13, "thigh_r": 0.13, "calf_l": 0.095, "calf_r": 0.095}
 
 static var _mats: = {}
 
@@ -109,7 +115,7 @@ static func _prepare(actor: Node3D, root: Node3D) -> void:
 				continue
 			var src2: BaseMaterial3D = cur
 			var dup2: BaseMaterial3D = src2.duplicate()
-			entries.append({"mi": mi, "surf": i, "mat": dup2, "base": src2.albedo_color, "orig": cur, "had_override": mi.get_surface_override_material(i) != null})
+			entries.append({"mi": mi, "surf": i, "mat": dup2, "base": src2.albedo_color, "orig": cur, "had_override": mi.get_surface_override_material(i) != null, "base_m": src2.metallic, "base_r": src2.roughness})
 			mi.set_surface_override_material(i, dup2)
 	actor.set_meta("bb_entries", entries)
 	if not actor.has_meta("blood_amt"):
@@ -117,7 +123,9 @@ static func _prepare(actor: Node3D, root: Node3D) -> void:
 
 
 static func _apply_tint(actor: Node3D, lv: int) -> void:
-	var entries = actor.get_meta("bb_entries", [])
+	if not actor.has_meta("bb_entries"):
+		return
+	var entries = actor.get_meta("bb_entries")
 	var amt: float = clampf(float(actor.get_meta("blood_amt", 0.0)), 0.0, 1.0)
 	var k: float = clampf(amt * TINT_K[lv], 0.0, TINT_CAP[lv])
 	for e in entries:
@@ -128,35 +136,58 @@ static func _apply_tint(actor: Node3D, lv: int) -> void:
 		var c: Color = base.lerp(BLOOD_COL, k)
 		c.a = base.a
 		e.mat.albedo_color = c
+		# Blut ist matt und nicht metallisch: Stahl und Kettenhemd verlieren ihren Glanz
+		if e.has("base_m"):
+			var kk: float = clampf(k * 1.6, 0.0, 1.0)
+			e.mat.metallic = lerpf(float(e.base_m), 0.05, kk)
+			e.mat.roughness = lerpf(float(e.base_r), 0.78, kk)
 
 
-# Naechsten Knochen zur Trefferstelle finden und einen Anhaenger dafuer bauen
-static func _bone_attach(root: Node3D, hit_world: Vector3, normal_world: Vector3) -> Dictionary:
+# Naechsten Knochen zur Trefferstelle finden, Punkt auf die Koerperoberflaeche legen und Anhaenger bauen
+static func _bone_attach(root: Node3D, hit_world: Vector3, normal_world: Vector3, reach: float = 1.0) -> Dictionary:
 	var skel = root.get("skel")
 	if skel == null or not is_instance_valid(skel) or not skel is Skeleton3D:
 		return {"parent": root, "local": root.to_local(hit_world), "basis": _basis_for(root.global_basis, normal_world)}
 	var sk: Skeleton3D = skel
-	var best: int = -1
-	var best_d: float = 1e20
 	var inv: Transform3D = sk.global_transform.affine_inverse()
 	var local_hit: Vector3 = inv * hit_world
+	var out_local: Vector3 = (inv.basis * normal_world).normalized()
+	var best: int = -1
+	var best_d: float = 1e20
 	for i in sk.get_bone_count():
-		var p: Vector3 = sk.get_bone_global_pose(i).origin
-		if String(sk.get_bone_name(i)).begins_with("ik_") or String(sk.get_bone_name(i)).begins_with("_"):
+		var bn: String = String(sk.get_bone_name(i))
+		if not ATTACH_BONES.has(bn):
 			continue
-		var d: float = p.distance_squared_to(local_hit)
+		var d: float = sk.get_bone_global_pose(i).origin.distance_squared_to(local_hit)
 		if d < best_d:
 			best_d = d
 			best = i
 	if best < 0:
 		return {"parent": root, "local": root.to_local(hit_world), "basis": _basis_for(root.global_basis, normal_world)}
-	# Anhaenger am Knochen: Transformation relativ zur Knochenpose
 	var bone_pose: Transform3D = sk.get_bone_global_pose(best)
-	var local_in_sk: Vector3 = local_hit
-	var b_local: Vector3 = bone_pose.affine_inverse() * local_in_sk
-	var b_basis: Basis = _basis_for(sk.global_basis, normal_world)
+	var b_origin: Vector3 = bone_pose.origin
+	var r_lim: float = float(ATTACH_BONES[String(sk.get_bone_name(best))]) * reach
+	# Vom Knochen nach aussen zur Trefferstelle; bei Treffern tief im Koerper in Schlagrichtung.
+	# Ein Teil Schlagrichtung bleibt drin, damit Spritzer nicht seitlich neben dem Knochen schweben.
+	var radial: Vector3 = local_hit - b_origin
+	if radial.length() < r_lim * 0.8:
+		radial = out_local
+	else:
+		radial = (radial.normalized() * 0.3 + out_local * 0.7).normalized()
+	# Auf die ungefaehre Oberflaeche setzen, nicht in die Luft oder ins Modell
+	var anchor: Vector3 = b_origin + radial * r_lim * randf_range(0.9, 1.06)
+	var world_n: Vector3 = (sk.global_basis.orthonormalized() * radial).normalized()
+	var b_local: Vector3 = bone_pose.affine_inverse() * anchor
+	var b_basis: Basis = _basis_for(sk.global_basis, world_n)
 	var bone_basis: Basis = bone_pose.basis.orthonormalized()
 	return {"skel": sk, "bone": sk.get_bone_name(best), "local": b_local, "basis": bone_basis.inverse() * b_basis}
+
+
+# Brustpanzer und Helm des Spielers stehen weiter vor als der nackte Koerper
+static func _reach(actor: Node3D, root: Node3D) -> float:
+	if actor.is_in_group("player") or (root.get_parent() != null and root.get_parent().is_in_group("player")):
+		return 1.32
+	return 1.0
 
 
 static func _basis_for(parent_basis: Basis, normal_world: Vector3) -> Basis:
@@ -173,11 +204,11 @@ static func _basis_for(parent_basis: Basis, normal_world: Vector3) -> Basis:
 	return Basis(x, y, local_n)
 
 
-static func _add_splat(actor: Node3D, root: Node3D, hit_world: Vector3, dir: Vector3, strength: float, lv: int) -> void:
-	var info: Dictionary = _bone_attach(root, hit_world, dir)
+static func _add_splat(actor: Node3D, root: Node3D, hit_world: Vector3, out_normal: Vector3, strength: float, lv: int) -> void:
+	var info: Dictionary = _bone_attach(root, hit_world, out_normal, _reach(actor, root))
 	var mi: MeshInstance3D = MeshInstance3D.new()
 	var q: QuadMesh = QuadMesh.new()
-	var s: float = randf_range(0.12, 0.22) * (1.0 + 0.15 * float(lv - 1)) * clampf(0.85 + 0.25 * strength, 0.8, 1.4)
+	var s: float = randf_range(0.17, 0.3) * (1.0 + 0.15 * float(lv - 1)) * clampf(0.85 + 0.25 * strength, 0.8, 1.4)
 	q.size = Vector2(s, s)
 	mi.mesh = q
 	mi.material_override = _splat_mat(SPLAT_TEX[randi() % SPLAT_TEX.size()])
@@ -185,27 +216,27 @@ static func _add_splat(actor: Node3D, root: Node3D, hit_world: Vector3, dir: Vec
 	mi.set_meta("bb_splat", true)
 	var attach: Node3D
 	if info.has("skel"):
+		# BoneAttachment3D folgt nur dem Knochen und ignoriert eigene Transforms.
+		# Der Spritzer selbst sitzt deshalb versetzt am Anhaenger.
 		var ba: BoneAttachment3D = BoneAttachment3D.new()
 		info.skel.add_child(ba)
 		ba.bone_name = info.bone
-		ba.transform = Transform3D(info.basis, info.local)
+		var bn: String = String(info.bone)
+		if bn == "":
+			return
 		attach = ba
-	else:
-		root.add_child(mi)
-		mi.transform = Transform3D(info.basis, info.local)
-		attach = mi
-	# leichter Abstand zur Oberflaeche, damit nichts flimmert
-	if info.has("skel"):
-		mi.position = Vector3(0, 0, 0.012)
-		mi.rotation.z = randf_range(-PI, PI)
+		var pb: Basis = info.basis.orthonormalized().rotated(Vector3(0, 0, 1), randf_range(-PI, PI))
+		mi.transform = Transform3D(pb, info.local + info.basis.z * 0.025)
 		attach.add_child(mi)
 	else:
-		mi.position += info.basis.z * 0.012
+		root.add_child(mi)
+		mi.transform = Transform3D(info.basis, info.local + info.basis.z * 0.025)
 		mi.rotate_object_local(Vector3(0, 0, 1), randf_range(-PI, PI))
+		attach = mi
 	var splats: Array = actor.get_meta("bb_splats") if actor.has_meta("bb_splats") else []
 	splats = splats.filter(func(x): return is_instance_valid(x))
 	splats.append(attach)
-	var cap: int = [3, 5, MAX_SPLATS][lv]
+	var cap: int = SPLAT_CAP[lv]
 	while splats.size() > cap:
 		var old = splats.pop_front()
 		if is_instance_valid(old):
@@ -226,15 +257,18 @@ static func apply_hit(actor: Node3D, hit_world_pos: Vector3, dir: Vector3, stren
 		d = hit_world_pos - root.global_position
 	d = d.normalized()
 	_prepare(actor, root)
-	var add: float = 0.18 * strength * (1.25 if lv == 2 else 1.0)
+	var add: float = 0.22 * strength * (1.25 if lv == 2 else 1.0)
 	var amt: float = clampf(float(actor.get_meta("blood_amt", 0.0)) + add, 0.0, 1.0)
 	actor.set_meta("blood_amt", amt)
 	_apply_tint(actor, lv)
-	if lv >= 1:
-		_add_splat(actor, root, hit_world_pos, d, strength, lv)
-		# bei viel Blut zusaetzlich ein zweiter, kleinerer Spritzer
-		if lv >= 2 and randf() < 0.6:
-			_add_splat(actor, root, hit_world_pos + Vector3(randf_range(-0.08, 0.08), randf_range(-0.12, 0.12), randf_range(-0.08, 0.08)), d, strength * 0.7, lv)
+	# d zeigt in die Figur hinein; die Oberflaeche schaut zum Angreifer
+	var out_n: Vector3 = -d
+	var surf: Vector3 = hit_world_pos + out_n * 0.06
+	# Mehrere Spritzer je Treffer, locker um die Trefferstelle verteilt
+	var count: int = 3 if lv >= 2 else 2
+	for i in count:
+		var off := Vector3.ZERO if i == 0 else Vector3(randf_range(-0.11, 0.11), randf_range(-0.14, 0.14), randf_range(-0.09, 0.09))
+		_add_splat(actor, root, surf + off, out_n, strength * (1.0 if i == 0 else 0.8), lv)
 
 
 # ---------------------------------------------------------------- Waffe

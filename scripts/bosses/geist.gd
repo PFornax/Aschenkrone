@@ -251,6 +251,8 @@ func _schnitt(b, from: Vector3, to: Vector3, breite: float, delay: float, dmg: f
 	n.boss = b
 	n.gen = b.gen
 	G.main.fx_root.add_child(n)
+	if Net.active:
+		Net.sync.out_schnitt(b, n)
 
 # Schnittlinie durch p in Richtung des Winkels
 func _durch(b, p: Vector3, ang: float, laenge: float, breite: float, delay: float, dmg: float, col: = STURM) -> Array:
@@ -271,6 +273,8 @@ func _welle(b, from: Vector3, dir: Vector3, steht: bool, speed: float, dmg: floa
 	n.col = col
 	n.boss = b
 	G.main.fx_root.add_child(n)
+	if Net.active:
+		Net.sync.out_sichel(b, n)
 
 # Gleißende Spur eines Schritts, den das Auge nicht sieht
 func _spur(a: Vector3, c: Vector3, col: Color):

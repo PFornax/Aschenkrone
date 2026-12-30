@@ -16,6 +16,10 @@ extends RefCounted
 # "edit_key" eine inhaltsbasierte Kennung aus Gruppe, Klasse, Lage und Mesh-/Formdaten.
 
 
+# Koop-Gast: Karten des Gastgebers (Dateiname -> JSON), vom Netzwerk gefüllt
+static var host_maps := {}
+
+
 static func edits_path(area: String) -> String:
 	return "res://maps/%s_edits.json" % area
 
@@ -25,9 +29,14 @@ static func load_edits(area: String) -> Dictionary:
 	if G.editor_test.get("area", "") == area and G.editor_test.has("data"):
 		return G.editor_test.data.duplicate(true)
 	var p = edits_path(area)
-	if not FileAccess.file_exists(p):
+	var text := ""
+	if Net.is_client():
+		text = String(host_maps.get(p.get_file(), "{}"))
+	elif FileAccess.file_exists(p):
+		text = FileAccess.get_file_as_string(p)
+	else:
 		return {}
-	var parsed = JSON.parse_string(FileAccess.get_file_as_string(p))
+	var parsed = JSON.parse_string(text)
 	if parsed is Dictionary:
 		return parsed
 	push_warning("Level-Änderungen nicht lesbar: " + p)

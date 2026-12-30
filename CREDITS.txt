@@ -95,3 +95,7 @@ SCHRIFTEN (SIL Open Font License, assets/fonts/OFL.txt)
 
 OBERFLÄCHE
   Logo, Rahmen und Zierat: eigens für dieses Spiel erzeugt (tools/ui_kit.py).
+
+KOOP (bis zu vier Spieler)
+  Epic Online Services, (c) Epic Games. SDK-Bibliotheken in addons/epic-online-services-godot/bin.
+  Godot-Plugin EOSG von Delano Lourenco, MIT-Lizenz (addons/epic-online-services-godot/LICENSE.md).

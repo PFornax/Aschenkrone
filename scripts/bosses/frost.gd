@@ -56,7 +56,9 @@ func fx(b, a: Dictionary):
 				b.later(0.5 + i * 0.28, func():
 					if is_instance_valid(p):
 						p.vel = (b.player.global_position + Vector3(0, 1.0, 0) - p.global_position).normalized() * 24.0
-						p.look_at(p.global_position + p.vel, Vector3.UP, true))
+						p.look_at(p.global_position + p.vel, Vector3.UP, true)
+						if Net.active:
+							Net.sync.proj_vel(p))
 		"bloom":
 			# Eisbluete: Blaetter in abwechselnden Sektoren. Sicher ist, wo gerade kein Blatt liegt.
 			var c = b.center()

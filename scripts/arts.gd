@@ -183,6 +183,8 @@ static func perform(p) -> bool:
 				d.y = 0
 				if not t.is_in_group("boss") and not t.d.get("miniboss", false):
 					t.push = d.normalized() * clampf((d.length() - 1.6) * 5.5, 0.0, 24.0)
+					if Net.active and t.netp:
+						Net.sync.pull(t, t.push)
 				Fx.bolt(G.main.fx_root, p.global_position + Vector3(0, 1.0, 0), t.global_position + Vector3(0, 1.0, 0), col)
 			Fx.pulse(G.main.fx_root, p.global_position + Vector3(0, 0.2, 0), 9.0, col, 0.5)
 			_go(p, base, {"an": "Sword_Regular_Combo", "hit": [0.66, 1.0], "wind": 1.0, "swing": 1.1, "rs": 1.4, "end": 1.9, "dmg": power, "arc": 180.0, "poise": 70.0})

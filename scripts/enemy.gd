@@ -47,6 +47,7 @@ var burn_dps: = 0.0
 var burn_fx: Node3D = null
 var chill_t: = 0.0
 var last_eff: = 1.0
+var netp: = false # Koop beim Gast: nur Abbild, der Gastgeber rechnet
 
 static func is_red(a: Dictionary) -> bool:
 	return a.get("red", false) or a.get("unblockable", false) or (not a.get("parry", true) and a.get("dmg", 0.0) > 0.0)
@@ -57,6 +58,8 @@ func start_attack(a: Dictionary, blend: = 0.12):
 	_end_red()
 	if is_red(a):
 		_start_red()
+		if Net.active:
+			Net.sync.tell(self, "red")
 
 # Sichtbare Ankuendigung: weissgoldenes Blitzen kurz vor parierbaren Treffern
 func update_attack(delta: float) -> bool:
@@ -83,6 +86,14 @@ func tip_pos() -> Vector3:
 	return global_position + Vector3(0, height * 0.75, 0) + forward() * (radius + 0.3)
 
 func glint():
+	if Net.active:
+		Net.sync.tell(self, "glint")
+	var quiet: int = Net.scope
+	Net.scope = 0
+	_glint()
+	Net.scope = quiet
+
+func _glint():
 	var pos = tip_pos()
 	var root = Node3D.new()
 	G.main.fx_root.add_child(root)
@@ -167,6 +178,9 @@ func _ready():
 	if d.has("lurk"):
 		_lie_down()
 		rig.ap.seek(rig.length("Death01"), true)
+	if Net.active:
+		Net.sync.register(self)
+		netp = Net.is_client()
 
 func _build_visual():
 	if d.get("dragon", false):
@@ -317,6 +331,18 @@ func sees_player() -> bool:
 func _physics_process(delta):
 	if player == null:
 		return
+	if netp:
+		Net.sync.puppet_tick(self, delta)
+		return
+	if not Net.active:
+		_simulate(delta)
+		return
+	Net.sync.retarget(self)
+	Net.scope += 1
+	_simulate(delta)
+	Net.scope -= 1
+
+func _simulate(delta):
 	st += delta
 	last_hurt += delta
 	cd -= delta
@@ -690,6 +716,11 @@ func _explode():
 	var i = player.get("iframes")
 	if not player.dead and (i == null or i <= 0) and Vector2(off.x, off.z).length() < d.explode[0] + player.radius * 0.5 and abs(off.y) < 2.5:
 		player.receive_hit(self, d.explode[1], 70.0, false, {"unblockable": true})
+	if Net.active:
+		for other in Net.players():
+			var o2: Vector3 = other.global_position - global_position
+			if other != player and not other.dead and other.iframes <= 0 and Vector2(o2.x, o2.z).length() < d.explode[0] + other.radius * 0.5 and abs(o2.y) < 2.5:
+				other.receive_hit(self, d.explode[1], 70.0, false, {"unblockable": true})
 	d.runes = 0
 	rig.visible = false
 	die()
@@ -715,12 +746,17 @@ func shoot(a: Dictionary):
 
 
 func hold_for_critical():
+	if netp:
+		Net.sync.action(self, "hold")
 	set_state("crit")
 	rig.set_trail(false)
 
 
 func deflected():
 	if dead or state in ["parried", "crit", "broken"]:
+		return
+	if netp:
+		Net.sync.action(self, "deflect")
 		return
 	var k: = 0.55
 	if is_in_group("boss"):
@@ -758,6 +794,11 @@ func tick_poise(delta: float):
 		poise = min(max_poise, poise + max_poise * 0.2 * delta)
 
 func receive_critical(from, dmg: float):
+	if netp:
+		Net.sync.critical(self, dmg)
+		HitFx.impact_sparks(G.main.fx_root, global_position + Vector3(0, height * 0.6, 0), Vector3.UP, Color(1.0, 0.4, 0.05), 40, 9.0, true)
+		return
+	dmg /= Net.toughness()
 	_apply_damage(dmg, from)
 	if not dead:
 		set_state("crit")
@@ -779,6 +820,27 @@ func receive_critical(from, dmg: float):
 func receive_hit(from, dmg: float, poise_dmg: float, _parryable: bool, info: = {}):
 	if dead:
 		return
+	if netp:
+		_puppet_hit(from, dmg, poise_dmg, info)
+		return
+	var own: bool = Net.active and G.main.player != null and from == G.main.player
+	if own:
+		Net.scope += 1
+	_take_hit(from, dmg, poise_dmg, info)
+	if own:
+		Net.scope -= 1
+
+# Koop beim Gast: Treffer sofort zeigen, den Schaden rechnet der Gastgeber
+func _puppet_hit(from, dmg: float, poise_dmg: float, info: Dictionary):
+	Net.sync.hit(self, dmg, poise_dmg, info)
+	var quiet: int = Net.scope
+	Net.scope = 0
+	last_eff = Dmg.factor(info, res_table())
+	_hit_react(from, dmg * last_eff, poise_dmg, info, false)
+	_impact_sound(false)
+	Net.scope = quiet
+
+func _take_hit(from, dmg: float, poise_dmg: float, info: Dictionary):
 	if not aggro or state == "lurk":
 		alert()
 		if state == "lurk":
@@ -936,7 +998,7 @@ func _typed(dmg: float, info: Dictionary) -> float:
 			if buildup[el] >= 90.0 + max_hp * 0.07:
 				buildup[el] = 0.0
 				_status(el, k)
-	return dmg * last_eff
+	return (dmg * last_eff) / Net.toughness()
 
 func _status(el: String, k: float):
 	var at_body: = global_position + Vector3(0, height * 0.6, 0)
@@ -962,6 +1024,9 @@ func _status(el: String, k: float):
 
 func ignite(power: float = 1.0):
 	if dead:
+		return
+	if netp:
+		Net.sync.action(self, "ignite")
 		return
 	var k: float = clampf(res_table().get("feuer", 1.0), 0.0, 2.0)
 	if k <= 0.25:
@@ -1014,6 +1079,24 @@ func _apply_damage(dmg: float, from):
 func die():
 	if dead:
 		return
+	if Net.active:
+		Net.sync.died(self)
+	var quiet: int = Net.scope
+	Net.scope = 0
+	_die_now()
+	Net.scope = quiet
+
+# Koop: beim Gast schon tote Gegner wegräumen (späterer Beitritt)
+func net_remove():
+	dead = true
+	hp = 0
+	aggro = false
+	visible = false
+	collision_layer = 0
+	set_meta("looted", true)
+	set_physics_process(false)
+
+func _die_now():
 	dead = true
 	hp = 0
 	aggro = false

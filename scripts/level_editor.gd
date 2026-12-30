@@ -19,6 +19,7 @@ const Dialogs = preload("res://scripts/editor/ed_dialogs.gd")
 const Browser = preload("res://scripts/editor/ed_browser.gd")
 const CutscenePanel = preload("res://scripts/editor/ed_cutscene.gd")
 const AnimView = preload("res://scripts/editor/ed_anim.gd")
+const EditorSync = preload("res://scripts/net/editor_sync.gd")
 
 const VOLUMES = ["teleport", "event", "wall", "passage", "hint"]
 const ACTORS = ["enemy", "boss", "npc"]
@@ -104,6 +105,8 @@ var env_dirty := false
 var grid_center := Vector3.INF
 var autosave_t := 0.0
 var loading := false
+var coop						# gemeinsames Bearbeiten (editor_sync.gd)
+var coop_state: Dictionary = {}	# Gast: vom Gastgeber empfangener Stand zum Laden
 var old_window := {}
 
 
@@ -152,6 +155,12 @@ func _ready():
 	add_child(dialogs)
 	dialogs.setup(self)
 	doc.changed.connect(_on_doc_changed)
+	coop = Net.get_node_or_null("editor")
+	if coop == null:
+		coop = EditorSync.new()
+		coop.name = "editor"
+		Net.add_child(coop)
+	coop.attach(self)
 	tool_mode = "move"
 	apply_prefs()
 	_show_start()
@@ -224,6 +233,8 @@ func _apply_scale():
 
 
 func _exit_tree():
+	if coop != null and is_instance_valid(coop):
+		coop.detach()
 	var w := get_window()
 	if not old_window.is_empty():
 		w.content_scale_mode = old_window.scale_mode
@@ -479,6 +490,8 @@ func refresh_menus() -> void:
 		["Glutmal-Reihenfolge …", func(): if world: dialogs.bonfire_order()],
 		["Ortsnamen …", func(): if world: dialogs.area_names()],
 		["Cutscenes …", func(): show_cutscenes(true)]])
+	if coop != null:
+		_menu("Koop", coop.menu_items())
 	_menu("Hilfe", [["Kurzanleitung", func(): dialogs.help(), "help"]])
 
 
@@ -510,6 +523,7 @@ func _show_start() -> void:
 		if a == prefs.v("last_area"):
 			b.add_theme_color_override("font_color", T.ACCENT)
 		grid.add_child(b)
+	v.add_child(F.button("Koop beitreten …", func(): coop.ask_join()))
 	v.add_child(F.button("Zurück zum Spiel", _to_game))
 
 
@@ -524,6 +538,16 @@ func switch_area(a: String) -> void:
 
 
 func open_area(a: String) -> void:
+	# Als Gast bestimmt der Gastgeber das Gebiet
+	var from_host := not coop_state.is_empty()
+	var host_game = coop_state.get("game")
+	if not from_host and coop != null and coop.is_guest():
+		if pending.is_empty():
+			status("Das Gebiet wechselt nur der Gastgeber.")
+			return
+		host_game = pending.get("stash", {}).get("game")
+	if host_game != null:
+		LevelContent._game = host_game.duplicate(true)
 	if loading or not Areas.all_names().has(a):
 		return
 	loading = true
@@ -540,11 +564,17 @@ func open_area(a: String) -> void:
 	G.new_game("ritter")
 	G.main = self
 	LevelContent.reload()
+	var shared: Dictionary = coop_state
+	coop_state = {}
+	if host_game != null:
+		LevelContent._game = host_game.duplicate(true)
+		BONFIRES = LevelContent.bonfires(preload("res://scripts/main.gd").BASE_BONFIRES)
+		refresh_menus()
 	MatLib.clear_cache()
 	world = Areas.build_for_editor(a)
 	sub.add_child(world)
 	_freeze(world)
-	doc.load_world(a, world)
+	doc.load_world(a, world, shared.get("data"))
 	if not pending.is_empty():
 		# Zurück aus dem Testspiel: ungespeicherter Stand samt Rückgängig-Liste
 		doc.unstash(pending.get("stash", {}))
@@ -572,6 +602,8 @@ func open_area(a: String) -> void:
 	_update_title()
 	status(Lang.t("%s geladen. %s öffnet „Hinzufügen“, F1 die Kurzanleitung.") % [Lang.t(LevelContent.area_name(a)), prefs.combo_of("add")])
 	loading = false
+	if coop != null:
+		coop.area_opened(not shared.is_empty())
 
 
 func _freeze(n: Node) -> void:
@@ -660,19 +692,25 @@ func save() -> bool:
 		return false
 	get_viewport().gui_release_focus()
 	cancel_transform()
+	if coop != null and coop.is_guest():
+		coop.request_save()
+		status("Speichern beim Gastgeber angefragt.")
+		return true
 	if not doc.save():
 		status(Lang.t("Speichern fehlgeschlagen (siehe Ausgabe)."))
 		return false
 	BONFIRES = LevelContent.bonfires(preload("res://scripts/main.gd").BASE_BONFIRES)
 	_update_title()
 	status(Lang.t("Gespeichert: maps/%s_edits.json (%d Änderungen).") % [doc.area, doc.change_count()])
+	if coop != null:
+		coop.saved()
 	return true
 
 
 # Vor dem Verlassen nach ungespeicherten Änderungen fragen
 func _guard(title: String, action: Callable) -> void:
 	get_viewport().gui_release_focus()
-	if world == null or not doc.dirty():
+	if world == null or not doc.dirty() or (coop != null and coop.is_guest()):
 		action.call()
 		return
 	dialogs.confirm(title, "Es gibt ungespeicherte Änderungen.", "Speichern und weiter", func():
@@ -2636,6 +2674,6 @@ func _process(delta):
 	var every := float(prefs.v("autosave_min"))
 	if every > 0.0:
 		autosave_t += delta
-		if autosave_t >= every * 60.0 and xf.is_empty() and doc.dirty():
+		if autosave_t >= every * 60.0 and xf.is_empty() and doc.dirty() and not (coop != null and coop.is_guest()):
 			autosave_t = 0.0
 			save()

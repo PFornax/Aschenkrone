@@ -125,7 +125,7 @@ func _end(direct = null):
 				if t == direct or t.dead or (i != null and i > 0):
 					continue
 				if global_position.distance_to(t.global_position + Vector3(0, 1, 0)) < o.explode + t.radius:
-					t.receive_hit(owner_actor, o.dmg * 0.6, 20.0, false, o)
+					t.receive_hit(owner_actor, o.dmg * 0.6, 20.0, false, o.merged({"splash": true}))
 					if fire and t.has_method("ignite"):
 						t.ignite(0.7)
 	else:

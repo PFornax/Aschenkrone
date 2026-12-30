@@ -82,7 +82,9 @@ func fx(b, a: Dictionary):
 				b.later(0.7 + i * 0.22, func():
 					if is_instance_valid(p):
 						p.vel = (b.player.global_position + Vector3(0, 0.9, 0) - p.global_position).normalized() * 30.0
-						p.look_at(p.global_position + p.vel, Vector3.UP, true))
+						p.look_at(p.global_position + p.vel, Vector3.UP, true)
+						if Net.active:
+							Net.sync.proj_vel(p))
 		"nightmare":
 			for i in 5:
 				b.later(i * 0.45, func():
