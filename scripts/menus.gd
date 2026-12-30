@@ -1642,6 +1642,9 @@ func graphics(back: Callable, p: = false):
 			_cycle(list, key, o[1], steps[clampi(Gfx.v(key), 0, steps.size() - 1)], func(d):
 				Gfx.step_option(key, steps.size(), d)
 				G.main.apply_quality(), redraw)
+	_section(list, "Blut")
+	var blood_names = ["Wenig", "Mittel", "Viel"]
+	_slider(list, "blood", "Blutmenge", 0, blood_names.size() - 1, 1, func(x): return G.t(blood_names[clampi(roundi(x), 0, blood_names.size() - 1)]))
 	_label(list, "* wirkt erst, wenn ein Gebiet neu geladen wird. Cinematisch ist für starke Grafikkarten gedacht.", 14, Color(0.6, 0.57, 0.5))
 	_back_button(v, zurueck)
 	_keys([["nav", "Wählen"], ["ok", "Ändern"], ["back", "Zurück"]])
@@ -1692,8 +1695,6 @@ func settings(back: Callable, p: = false):
 		cfg.cam_turn = not cfg.cam_turn, back, p)
 	var dist_names = ["Nah", "Mittel", "Weit"]
 	_slider(list, "cam_dist", "Kameraabstand", 0, dist_names.size() - 1, 1, func(x): return G.t(dist_names[clampi(roundi(x), 0, dist_names.size() - 1)]))
-	var blood_names = ["Wenig", "Mittel", "Viel"]
-	_slider(list, "blood", "Blutmenge", 0, blood_names.size() - 1, 1, func(x): return G.t(blood_names[clampi(roundi(x), 0, blood_names.size() - 1)]))
 
 	_section(list, "Anzeige")
 	_selector(list, "window", "Anzeigemodus", "Vollbild" if cfg.fullscreen else "Fenster", func(_d):
