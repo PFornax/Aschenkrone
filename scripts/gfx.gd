@@ -9,6 +9,7 @@ const ORDER: = ["niedrig", "mittel", "hoch", "cinema"]
 # Schlüssel in G.cfg -> [Name im Menü, Stufen]
 const OPTIONS: = [
 	["Bild", [
+		["g_vsync", "VSync", ["Aus", "An"]],
 		["g_scale", "Renderskalierung", ["67 %", "77 %", "100 %", "125 % (Supersampling)"]],
 		["g_aa", "Kantenglättung", ["Aus", "FXAA", "MSAA 2× + FXAA", "4× (ohne SDFGI)"]],
 		["g_dof", "Tiefenunschärfe", ["Aus", "Nur Szenen und Rast", "Auch im Spiel (Ferne)"]],
@@ -35,6 +36,8 @@ const OPTIONS: = [
 ]
 
 const SCALES: = [0.67, 0.77, 1.0, 1.25]
+# Werte, die nicht zur Voreinstellung gehören (VSync bleibt beim Wechsel der Stufe, wie gewählt)
+const EXTRA: = {"g_vsync": 1}
 
 const PRESETS: = {
 	"niedrig": {"g_scale": 1, "g_aa": 1, "g_dof": 0, "g_bloom": 1, "g_grade": 1, "g_film": 0, "g_shadows": 1, "g_lshadows": 0, "g_ao": 0, "g_bounce": 0, "g_reflect": 0, "g_fog": 0, "g_sky": 1, "g_plants": 0, "g_plantfx": 0, "g_relief": 0, "g_wet": 0, "g_motes": 0},
@@ -44,7 +47,7 @@ const PRESETS: = {
 }
 
 static func v(key: String) -> int:
-	return int(G.cfg.get(key, PRESETS.hoch[key]))
+	return int(G.cfg.get(key, PRESETS.hoch.get(key, EXTRA.get(key, 0))))
 
 static func set_preset(id: String):
 	if not PRESETS.has(id):
@@ -81,6 +84,8 @@ static func migrate(had_preset: bool):
 # ---------------------------------------------------------------- Renderer
 
 static func apply_renderer(vp: Viewport):
+	if DisplayServer.get_name() != "headless":
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if v("g_vsync") > 0 else DisplayServer.VSYNC_DISABLED)
 	var aa: = v("g_aa")
 	# MSAA 4× zusammen mit SDFGI ergab im Test schwarze Flächen, dann bleibt es bei 2×
 	if aa == 3 and v("g_bounce") >= 3:

@@ -39,6 +39,7 @@ HMultiplayer="*res://addons/epic-online-services-godot/heos/hmultiplayer.gd"
 HEcom="*res://addons/epic-online-services-godot/heos/hecom.gd"
 HUI="*res://addons/epic-online-services-godot/heos/hui.gd"
 Net="*res://scripts/net/net.gd"
+AutoUpdate="*res://scripts/updater.gd"
 
 [display]
 

@@ -1,0 +1,8 @@
+{
+  "materials": {
+    "holz": {
+      "base": "stone",
+      "tint": "000000"
+    }
+  }
+}

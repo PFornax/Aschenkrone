@@ -45,7 +45,7 @@ const RES: = {
 	"aschekoloss": {"feuer": 0.1, "frost": 1.45, "wucht": 0.8},
 	"frostwaechter": {"frost": 0.1, "feuer": 1.45, "wucht": 1.15},
 	"sturmling": {"blitz": 0.1, "wucht": 1.2, "seele": 1.3},
-	"wolkenritter": {"blitz": 0.3, "schnitt": 0.75, "wucht": 1.25, "seele": 1.2},
+	"wolkenritter": {"blitz": 0.3, "schnitt": 0.75, "wucht": 1.25, "seele": 1.2}, 
 	# Bosse: kleinere Ausschläge, damit kein Kampf an der Waffe scheitert
 	"wendel": {"wucht": 1.15, "schnitt": 0.9},
 	"glocke": {"wucht": 0.8, "blitz": 1.2, "stich": 1.1, "feuer": 0.85},
@@ -64,7 +64,7 @@ const DEALS: = {
 	"wraith": ["stich", "seele", 0.6], "priest": ["wucht", "seele", 0.4], "reaper": ["schnitt", "seele", 0.35],
 	"gargoyle": ["wucht", "feuer", 0.0], "brute": ["wucht", "", 0.0], "henker": ["schnitt", "", 0.0], "spear": ["stich", "", 0.0],
 	"archer": ["stich", "", 0.0], "jaeger": ["stich", "", 0.0], "moench": ["wucht", "", 0.0], "aschekoloss": ["wucht", "feuer", 0.5],
-	"frostwaechter": ["schnitt", "frost", 0.5], "sturmling": ["schnitt", "blitz", 0.7], "wolkenritter": ["stich", "blitz", 0.5],
+	"frostwaechter": ["schnitt", "frost", 0.5], "sturmling": ["schnitt", "blitz", 0.7], "wolkenritter": ["stich", "blitz", 0.5], 
 	"glocke": ["wucht", "", 0.0], "mutter": ["wucht", "seele", 0.5], "frost": ["schnitt", "frost", 0.5], "klinge": ["schnitt", "", 0.0],
 	"prinz": ["schnitt", "feuer", 0.45], "zwillinge": ["wucht", "seele", 0.35], "koenig": ["stich", "feuer", 0.4], "geist": ["schnitt", "blitz", 0.6],
 }

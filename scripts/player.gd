@@ -349,7 +349,7 @@ func _falling():
 			if h > 9.0:
 				die()
 			elif h > 4.0:
-				C.rumble(0.6, 0.9, 0.35, true)
+				C.rumble(0.45, 0.75, 0.3, true)
 				damage_raw((h - 4.0) * 40.0)
 				set_state("stagger")
 				rig.restart("Held_Landung", 0.06, 0.6)
@@ -613,7 +613,7 @@ func _deflect(from, poise_dmg: float, info: Dictionary, dir: Vector3):
 	A.at("impactMetal_medium_000", global_position, 1, 1.55, 0.1)
 	A.at("impactBell_heavy_000", global_position, -9, 2.1, 0.05)
 	# Parade: harter, kurzer Schlag mit Nachklang
-	C.rumble_double(0.9, 0.75, 0.09, 0.03)
+	C.rumble_double(0.55, 0.5, 0.08, 0.03)
 	push = - dir * min(5.0, 1.5 + poise_dmg * 0.04)
 	stamina = min(max_stamina, stamina + 10.0)
 	iframes = 0.07
@@ -729,7 +729,7 @@ func _start_evade():
 		set_meta("evade_kind", "roll")
 	A.at("cloth2", global_position, -2)
 	A.at(A.rnd("impactPlate_medium", 1), global_position, -14 if wc < 2 else -8, 1.2 if wc == 0 else 0.9)
-	C.rumble(0.22, 0.08 if wc == 2 else 0.0, 0.09)
+	C.rumble(0.14, 0.05 if wc == 2 else 0.0, 0.08)
 
 func _evade(delta):
 	var f = st / evade_len
@@ -775,7 +775,7 @@ func _hop(_delta):
 	if st > 0.12 and is_on_floor():
 		set_state("idle")
 		step_acc = 0.0
-		C.rumble(0.0, 0.25, 0.08)
+		C.rumble(0.0, 0.18, 0.07)
 		# Wer weiterläuft, federt nur kurz ein
 		land_t = 0.15 if input_dir() != Vector3.ZERO else 0.42
 		rig.restart("Held_Landung", 0.06)
@@ -874,7 +874,7 @@ func _charge(delta):
 		rig.ap.speed_scale = 0.02
 		charge += delta
 		# Aufladen: die Spannung steigt spürbar an
-		C.rumble(0.12 + 0.4 * minf(charge / 0.9, 1.0), 0.0, 0.09)
+		C.rumble(0.08 + 0.24 * minf(charge / 0.9, 1.0), 0.0, 0.09)
 		if charge > 0.25 and Engine.get_physics_frames() % 4 == 0:
 			Fx.burst(G.main.fx_root, rig.weapon.global_position, Color(1.0, 0.6, 0.2), 3, 1.2, 0.04, 0.35)
 	var tg = current_target()
@@ -889,7 +889,7 @@ func _charge(delta):
 			a.dmg *= 1.45
 			a.poise *= 1.6
 			A.at("impactMetal_heavy_002", global_position, -4, 0.7)
-			C.rumble(0.3, 0.6, 0.15)
+			C.rumble(0.22, 0.4, 0.12)
 		use_stam(a.cost)
 		a.from = t
 		atk = a
@@ -1050,13 +1050,13 @@ func _drink(delta):
 		if sel == 0 and flask_hp > 0:
 			flask_hp -= 1
 			hp = min(max_hp, hp + G.flask_heal())
-			C.rumble_double(0.25, 0.1, 0.12, 0.1)
+			C.rumble_double(0.2, 0.08, 0.1, 0.1)
 			A.at(A.rnd1("drink", 2), global_position, 2)
 			Fx.burst(G.main.fx_root, global_position + Vector3(0, 1.0, 0), Color(1.0, 0.75, 0.25), 30, 1.6, 0.05, 0.9)
 		elif sel == 1 and flask_mp > 0:
 			flask_mp -= 1
 			mp = min(max_mp, mp + G.flask_mana())
-			C.rumble_double(0.25, 0.0, 0.12, 0.1)
+			C.rumble_double(0.2, 0.0, 0.1, 0.1)
 			A.at(A.rnd1("drink", 2), global_position, 2, 1.2)
 			Fx.burst(G.main.fx_root, global_position + Vector3(0, 1.0, 0), Color(0.3, 0.55, 1.0), 30, 1.6, 0.05, 0.9)
 		else:
@@ -1122,7 +1122,7 @@ func _cast(delta):
 	if st > 0.36 and not drink_done:
 		drink_done = true
 		rig.restart("Spell_Simple_Shoot", 0.05, 0.9)
-		C.rumble(0.55, 0.2, 0.18, true)
+		C.rumble(0.32, 0.12, 0.15, true)
 		var from = global_position + Vector3(0, 1.35, 0) + forward() * 0.8
 		var aim = forward()
 		if tg:
@@ -1186,7 +1186,7 @@ func receive_hit(from, dmg: float, poise_dmg: float, parryable: bool, info: = {}
 		rig.overlay("Held_Blocktreffer", 0.02)
 		Net.send_overlay("Held_Blocktreffer", 0.02)
 		cam.shake(0.15)
-		C.rumble(0.3, clampf(0.3 + poise_dmg / 150.0, 0.3, 0.8), 0.18)
+		C.rumble(0.18, clampf(0.18 + poise_dmg / 260.0, 0.18, 0.55), 0.14)
 		if stamina <= 0 and not dead:
 			set_state("stagger")
 			rig.restart("Idle_Shield_Break", 0.05, 0.9)
@@ -1214,7 +1214,7 @@ func receive_hit(from, dmg: float, poise_dmg: float, parryable: bool, info: = {}
 	HitFx.screenshake(clamp(dmg / 400.0, 0.1, 0.42), hit_dir)
 	G.main.hud.hurt()
 	var wucht: = clampf(dmg / max_hp, 0.0, 0.6)
-	C.rumble(0.4 + wucht, 0.45 + wucht, 0.2 + wucht * 0.5, true)
+	C.rumble(0.2 + wucht * 0.8, 0.22 + wucht * 0.65, 0.12 + wucht * 0.4, true)
 	if info.get("frost", false):
 		slow = 2.5
 	if info.get("el", "") == "feuer" and info.get("elp", 0.0) >= 0.45:
@@ -1284,7 +1284,7 @@ func die():
 		burn_fx = null
 	set_state("dead")
 	C.stop_vibration()
-	C.rumble(0.7, 1.0, 1.4, true)
+	C.rumble(0.5, 0.8, 1.15, true)
 	rig.show_flask(false)
 	rig.set_trail(false)
 	rig.restart("Death01", 0.1, 1.0)

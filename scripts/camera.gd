@@ -204,7 +204,6 @@ func punch(a: float):
 	fov_kick = max(fov_kick, a)
 
 func shake(a: float):
-	C.rumble(a * 0.5, a * 1.1, 0.12 + a * 0.35, true)
 	if a >= shake_amt:
 		shake_amt = a
 		shake_axis = Vector3.ZERO
@@ -215,7 +214,6 @@ func shake_dir(a: float, dir: Vector3):
 	if dir == Vector3.ZERO:
 		shake(a)
 		return
-	C.rumble(a * 0.6, a * 1.1, 0.1 + a * 0.3, true)
 	if a >= shake_amt:
 		shake_amt = a
 		var flat = Vector3(dir.x, 0.0, dir.z)

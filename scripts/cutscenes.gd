@@ -68,7 +68,7 @@ static func _shake(v: float) -> Callable:
 		if G.main.cine.running:
 			G.main.cine.shots[G.main.cine.i]["hand"] = v
 			if v > 0.025 and not A.mute_sfx:
-				C.rumble(v * 5.0, v * 8.0, 0.3 + v * 4.0, true)
+				C.rumble(minf(v * 2.5, 0.5), minf(v * 4.0, 0.8), 0.25 + v * 3.0, true)
 
 static func _over(b, t: float, o: = {}) -> Dictionary:
 	var pp: Vector3 = G.main.player.global_position

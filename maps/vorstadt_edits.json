@@ -1,0 +1,164 @@
+{
+  "added": [
+    {
+      "child": "balustrade",
+      "collision": "none",
+      "id": "a_8653918_4",
+      "name": "balustrade",
+      "p": [
+        27.3294,
+        6.0,
+        25.188
+      ],
+      "phase": "",
+      "r": [
+        0.0122,
+        0.0,
+        0.0
+      ],
+      "s": [
+        0.9467,
+        1.0,
+        1.0
+      ],
+      "scene": "res://assets/models/props.glb",
+      "shape": "",
+      "source": "deco:MeshInstance3D:94aa53c68a"
+    },
+    {
+      "child": "balustrade",
+      "collision": "none",
+      "id": "a_8653964_5",
+      "name": "balustrade",
+      "p": [
+        25.9,
+        6.0,
+        29.185
+      ],
+      "phase": "",
+      "r": [
+        0.0,
+        1.5708,
+        0.0
+      ],
+      "s": [
+        0.97,
+        1.0,
+        1.0
+      ],
+      "scene": "res://assets/models/props.glb",
+      "shape": "",
+      "source": "deco:MeshInstance3D:11b1bee200"
+    },
+    {
+      "child": "balustrade",
+      "collision": "none",
+      "id": "a_8653964_6",
+      "name": "balustrade",
+      "p": [
+        25.9,
+        6.0,
+        26.4228
+      ],
+      "phase": "",
+      "r": [
+        0.0,
+        1.5708,
+        0.0
+      ],
+      "s": [
+        0.97,
+        1.0,
+        1.0
+      ],
+      "scene": "res://assets/models/props.glb",
+      "shape": "",
+      "source": "deco:MeshInstance3D:11b1bee200"
+    },
+    {
+      "child": "rock0",
+      "collision": "none",
+      "id": "a_8654057_7",
+      "name": "rock0",
+      "p": [
+        28.8419,
+        -28.1342,
+        18.6703
+      ],
+      "phase": "",
+      "r": [
+        0.0,
+        5.7998,
+        0.0
+      ],
+      "s": [
+        19.9524,
+        47.8579,
+        16.7388
+      ],
+      "scene": "res://assets/models/props.glb",
+      "shape": "",
+      "source": "deco:MeshInstance3D:6f0481d72f"
+    }
+  ],
+  "area": "vorstadt",
+  "cutscenes": {
+
+  },
+  "entities": [],
+  "env": {
+
+  },
+  "groups": [],
+  "hitbox": {
+
+  },
+  "mats": {
+
+  },
+  "moved": {
+    "deco:MeshInstance3D:4379fb5d90": {
+      "p": [
+        31.1,
+        6.0,
+        26.5523
+      ]
+    },
+    "deco:MeshInstance3D:94aa53c68a": {
+      "p": [
+        29.6735,
+        6.0,
+        25.188
+      ]
+    }
+  },
+  "overrides": {
+    "chest:v_shield": {
+      "p": [
+        28.6112,
+        6.0,
+        26.1986
+      ]
+    }
+  },
+  "removed": [
+    "nav:StaticBody3D:be3bce8d5f",
+    "nav:StaticBody3D:646d29d86e",
+    "deco:MeshInstance3D:424c01c9eb",
+    "deco:MeshInstance3D:aa53ac0347",
+    "deco:MeshInstance3D:f3e5adbf3e",
+    "deco:Node3D:ae7829d7fe",
+    "deco:Node3D:a070f8fa09",
+    "deco:Node3D:a822e4279d",
+    "deco:MeshInstance3D:b9403e7539",
+    "deco:MeshInstance3D:d510f0196f",
+    "deco:MeshInstance3D:ae4e33c4b0",
+    "deco:MeshInstance3D:0103ae3e19",
+    "deco:MeshInstance3D:72359bb041",
+    "deco:MeshInstance3D:6f6640cc5d",
+    "deco:MeshInstance3D:d46cd7d8af",
+    "deco:MeshInstance3D:818b531c3f"
+  ],
+  "removed_entities": [],
+  "version": 2
+}

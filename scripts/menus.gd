@@ -328,6 +328,33 @@ func show_title(entries: Array):
 		list.add_child(b)
 		if first == null:
 			first = b
+	# Kleiner Update-Knopf oben rechts, sichtbar sobald auf dem Server etwas Neues liegt.
+	var ub: = Button.new()
+	ub.name = "UpdateButton"
+	ub.focus_mode = Control.FOCUS_NONE
+	ub.add_theme_font_size_override("font_size", 15)
+	ub.add_theme_stylebox_override("normal", UI.box(UI.SLOT_TEX, 20, 20, 14, 5))
+	ub.add_theme_stylebox_override("hover", UI.box(UI.SLOT_LIT_TEX, 20, 20, 14, 5))
+	ub.add_theme_stylebox_override("pressed", UI.box(UI.SLOT_LIT_TEX, 20, 20, 14, 5))
+	ub.add_theme_color_override("font_color", UI.GOLD_HI)
+	ub.add_theme_color_override("font_hover_color", Color(1.0, 0.94, 0.76))
+	ub.anchor_left = 1.0
+	ub.anchor_right = 1.0
+	ub.offset_left = -232
+	ub.offset_right = -20
+	ub.offset_top = 16
+	ub.offset_bottom = 50
+	ub.pressed.connect(_on_update_pressed)
+	root.add_child(ub)
+	var sync: = func():
+		ub.visible = AutoUpdate.has_update()
+		ub.text = AutoUpdate.button_text()
+		ub.tooltip_text = AutoUpdate.tooltip_text()
+	sync.call()
+	AutoUpdate.changed.connect(sync)
+	ub.tree_exiting.connect( func():
+		if AutoUpdate.changed.is_connected(sync):
+			AutoUpdate.changed.disconnect(sync))
 	var foot: = Label.new()
 	foot.text = "Crown of Ashes"
 	foot.add_theme_font_size_override("font_size", 16)
@@ -337,6 +364,12 @@ func show_title(entries: Array):
 	foot.position = Vector2(0, s.y - 36)
 	root.add_child(foot)
 	first.grab_focus.call_deferred()
+
+func _on_update_pressed():
+	A.play("click_001", -6)
+	var err: String = AutoUpdate.apply()
+	if err != "":
+		show_list("Update nicht möglich", [{"text": "OK", "cb": func(): G.main.title_menu()}], Callable(), err, 0.4, false, 0.4, 640)
 
 func _unhandled_input(e):
 	if not open or choosing:

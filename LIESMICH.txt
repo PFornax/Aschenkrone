@@ -50,8 +50,10 @@ CONTROLLER (Souls-Belegung; Xbox-Namen, PlayStation entsprechend)
   Einstellungen werden je Art gespeichert.
   Einstellungen -> Controller: Belegung, Empfindlichkeit, Totzonen, Vibration an/aus und Stärke.
   Einstellungen -> Tastatur & Maus: Belegung und Mausempfindlichkeit.
-  Vibration mit Godot 4.4.1: Windows nur Xbox-kompatible (XInput) Controller; PlayStation dort
-  über Steam Input oder DS4Windows.
+  Vibration mit Godot 4.4.1: Windows Xbox-kompatible (XInput) Controller; PlayStation am
+  USB-Kabel über das kleine Programm bin/windows/ps_usb_rumble.exe (Quelltext in
+  tools/ps_usb_rumble). PlayStation über Bluetooth oder Steam Input/DS4Windows vibriert
+  über den Treiber selbst.
   macOS gibt die Vibration bei Xbox-Controllern am USB-Kabel nicht weiter. Dafür liegt das
   kleine Programm bin/macos/xbox_usb_rumble bei (Quelltext in tools/xbox_usb_rumble).
 

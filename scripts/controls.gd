@@ -67,8 +67,10 @@ var _toast: Label
 var _toast_t: = 0.0
 var _usb_pipe: = {}            # Hilfsprogramm für Xbox-Vibration am USB-Kabel (nur macOS)
 var _usb_tried: = false
+var _ps_pipe: = {}             # Hilfsprogramm für PlayStation-Vibration am USB-Kabel (nur Windows)
 
 const USB_RUMBLE: = "res://bin/macos/xbox_usb_rumble"
+const PS_RUMBLE: = "res://bin/windows/ps_usb_rumble.exe"
 
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -683,10 +685,12 @@ func test_rumble():
 func _vib_start(weak: float, strong: float, time: float):
 	Input.start_joy_vibration(pad_id, weak, strong, time)
 	_usb_rumble(weak, strong, time)
+	_ps_rumble(weak, strong, time)
 
 func _vib_stop():
 	Input.stop_joy_vibration(pad_id)
 	_usb_rumble(0.0, 0.0, 0.0)
+	_ps_rumble(0.0, 0.0, 0.0)
 
 # macOS gibt die Vibration bei Xbox-Controllern am Kabel nicht weiter, deshalb
 # schickt ein kleines Hilfsprogramm sie direkt (tools/xbox_usb_rumble).
@@ -703,4 +707,22 @@ func _usb_rumble(weak: float, strong: float, time: float):
 		return
 	var io: FileAccess = _usb_pipe.stdio
 	io.store_string("%d %d %d\n" % [roundi(strong * 100.0), roundi(weak * 100.0), roundi(time * 1000.0)])
+	io.flush()
+
+# Windows gibt die Vibration bei PlayStation-Controllern nicht über XInput weiter,
+# deshalb schickt ein kleines Hilfsprogramm sie direkt per HID (tools/ps_usb_rumble).
+# Nur am USB-Kabel; über Bluetooth oder mit Steam Input reicht Godot selbst.
+func _ps_rumble(weak: float, strong: float, time: float):
+	if pad_type != "ps" or OS.get_name() != "Windows":
+		return
+	if _ps_pipe.is_empty() or not OS.is_process_running(_ps_pipe.pid):
+		_ps_pipe = {}
+		var path: = ProjectSettings.globalize_path(PS_RUMBLE)
+		if not FileAccess.file_exists(path):
+			return
+		_ps_pipe = OS.execute_with_pipe(path, [])
+		if _ps_pipe.is_empty():
+			return
+	var io: FileAccess = _ps_pipe.stdio
+	io.store_string("%d %d %d\n" % [roundi(strong * 255.0), roundi(weak * 255.0), roundi(time * 1000.0)])
 	io.flush()
