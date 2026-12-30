@@ -69,6 +69,25 @@ func stand():
 		rig.restart("rest/up", 0.3)
 	player.cam.rest_end(player.yaw)
 
+# Mitspieler: Sitzhaltung auf der fremden Figur zeigen (ohne Kamera, Menue und Steuerung)
+func remote_pose(cur: String, at: float, done: bool) -> void:
+	var rig: Rig = player.rig
+	if not cur.begins_with("rest/"):
+		if sit_k != 0.0 or not dressed.is_empty() or not gear.is_empty():
+			sit_k = 0.0
+			_undress()
+		return
+	if not rig.ap.has_animation_library("rest"):
+		rig.ap.add_animation_library("rest", SitPose.library(rig))
+	match cur:
+		"rest/down":
+			sit_k = 1.0 if done or at >= SitPose.DOWN_TIME else smoothstep(0.3, 1.4, at)
+		"rest/up":
+			sit_k = 0.0 if done else 1.0 - smoothstep(0.1, 0.8, at)
+		_:
+			sit_k = 1.0
+	_dress()
+
 # Sofort und restlos beenden (Reise, Tod, Gebietswechsel, fremder Zustand)
 func abort():
 	if phase == OFF:

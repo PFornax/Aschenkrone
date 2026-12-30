@@ -153,7 +153,7 @@ static func _type(t: String) -> Dictionary:
 		"gargoyle":
 			var s1 = H("Zombie_Scratch", [0.5, 0.68], {"wind": 0.75, "dmg": 140.0, "reach": 2.2, "arc": 90.0, "lunge": 1.4, "end": 1.2, "range": [0.0, 2.8]})
 			return {"name": "Steingargoyle", "hp": 560.0, "poise": 70.0, "runes": 750, "walk": 2.0, "run": 4.8, "sight": 11.0, "aggr": 0.8, "scale": 1.22, "radius": 0.6, "height": 2.2, 
-				"outfit": ["gargoyle_parts", "helm_horned", "belt_leather"], "override": {"iron": "stone_dark", "bronze": "stone_dark"}, "body": "stone_dark", "weapon": "w_axe", 
+				"outfit": ["gargoyle_parts", "helm_horned", "belt_leather"], "override": {"iron": "stone_figur", "bronze": "stone_figur", "stone_dark": "stone_figur"}, "body": "stone_figur", "weapon": "w_axe", 
 				"idle": "Crouch_Idle", "walk_an": "Walk_Fwd", "run_an": "Jog_Fwd", "dodge": 0.15, 
 				"attacks": [s1, 
 					H("Sword_GroundPound", [0.27, 0.4], {"wind": 0.3, "dmg": 220.0, "reach": 2.6, "arc": 180.0, "poise": 60.0, "leap": 3.2, "range": [3.5, 10.0], "shock": [5.0, 110.0], "w": 1.5}), 

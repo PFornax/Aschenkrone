@@ -134,6 +134,7 @@ func _smith_hammer():
 		mi.position = part[1]
 		h.add_child(mi)
 	h.transform = Transform3D(Basis(Vector3(0, 1, 0), Vector3(0, 0, 1), Vector3(1, 0, 0)), Vector3(-0.025, 0.085, 0.0))
+	Lib.follow(h)
 
 func talk(start: = "start"):
 	if rig and G.main.player:

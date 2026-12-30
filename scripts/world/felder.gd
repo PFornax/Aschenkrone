@@ -562,7 +562,6 @@ static func _schleuse(w: World, beyond: Array):
 			w.deco_box(Vector3(x, 5.2, -6.6), Vector3(0.9, 0.06, 0.06), "iron", Vector3(0, 0, k * PI / 3))
 	var tor = w.deco_box(Vector3(70, 1.2, -7.2), Vector3(6.6, 2.4, 0.3), "wood")
 	tor.set_meta("dynamic", true)
-	Lib.follow(tor)
 	for y in [-0.3, 0.3]:
 		var band = MeshInstance3D.new()
 		band.mesh = World.unit_box()
@@ -570,6 +569,7 @@ static func _schleuse(w: World, beyond: Array):
 		band.material_override = Lib.world("iron")
 		band.position.y = y
 		tor.get_child(0).add_child(band)
+	Lib.follow(tor)
 	# Gestautes Wasser hinter dem Tor
 	w.water(63.0, -9.0, 77.0, -7.4, 1.5, Color(0.07, 0.1, 0.1), Vector2.ZERO)
 	w.box(Vector3(70, 0.7, -8.2), Vector3(14.0, 1.4, 1.6), "brick_dark")

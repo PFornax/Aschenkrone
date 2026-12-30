@@ -26,6 +26,8 @@ func _ready():
 	rig = Rig.new()
 	rig.alias = Rig.HELD
 	add_child(rig)
+	rest = BonfireRest.new(self)
+	add_child(rest)
 	label = Label3D.new()
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = true
@@ -76,13 +78,25 @@ func apply(d: Array) -> void:
 	shown_name = String(d[21])
 	var bar := int(ceil(10.0 * clampf(hp / maxf(max_hp, 1.0), 0.0, 1.0)))
 	label.text = "%s\n%s" % [shown_name, G.t("gefallen") if dead else "|".repeat(bar)]
+	# d[22] fehlt bei aelteren Staenden: dann gilt die Bewegung als laufend
+	var done: bool = d.size() > 22 and not d[22]
 	if cur != "":
+		rest.remote_pose(cur, at, done)
 		if rig.cur != cur:
 			rig.play(cur, 0.12, speed, at if at > 0.05 else -1.0)
+			if done and rig.ap.has_animation(rig.clip(cur)):
+				rig.ap.seek(rig.length(cur), false)
+		elif done:
+			# Beim Besitzer ist der Clip ausgelaufen (z. B. Todespose): Endhaltung halten
+			rig.ap.speed_scale = speed
+			if rig.ap.has_animation(rig.clip(cur)) and rig.ap.is_playing() and rig.ap.current_animation_position < rig.length(cur) - 0.02:
+				rig.ap.seek(rig.length(cur), false)
 		else:
 			rig.ap.speed_scale = speed
 			if rig.ap.is_playing() and absf(rig.ap.current_animation_position - at) > 0.2:
 				rig.ap.seek(at, false)
+	elif rig.cur.begins_with("rest/"):
+		rest.remote_pose("", at, true)
 	rig.set_trail(d[15])
 	revive.prompt = G.t("%s wiederbeleben") % shown_name
 

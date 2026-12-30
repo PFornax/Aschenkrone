@@ -14,6 +14,9 @@ uniform float roughness = 0.92;
 uniform float depth = 0.055; // Meter zwischen Höhe 0 und 1 bei a_scale 0.28
 uniform float moos = 1.0;
 uniform float schmutz = 1.0;
+// Nur für bewegte Objekte im Spiel: Projektion in Objekt-Koordinaten statt Welt-Koordinaten,
+// damit die Textur beim Bewegen und Drehen mit dem Objekt geht. Im Editor bleibt sie aus.
+uniform bool follow_object = false;
 
 global uniform float gfx_relief; // Schritte des Blickstrahls, 0 = aus
 
@@ -21,10 +24,22 @@ const float FERN = 20.0; // ab hier ist das Relief nicht mehr zu sehen
 
 varying vec3 wp;
 varying vec3 wn;
+varying vec3 lp;
+varying vec3 ln;
+varying vec3 mc0;
+varying vec3 mc1;
+varying vec3 mc2;
 
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wn = MODEL_NORMAL_MATRIX * NORMAL;
+	ln = NORMAL;
+	mc0 = MODEL_MATRIX[0].xyz;
+	mc1 = MODEL_MATRIX[1].xyz;
+	mc2 = MODEL_MATRIX[2].xyz;
+	// Objekt-Koordinaten in Metern: die Achsenlängen gleichen die Skalierung aus
+	vec3 ls = max(vec3(length(mc0), length(mc1), length(mc2)), vec3(0.0001));
+	lp = VERTEX * ls;
 }
 
 // Weltrichtung in Bildrichtung der Lage: 0 = x, 1 = y, 2 = z
@@ -40,18 +55,23 @@ vec3 normale(vec2 rg, int k, vec3 s) {
 }
 
 void fragment() {
-	vec3 g = normalize(wn);
+	vec3 g = normalize(follow_object ? ln : wn);
+	vec3 pos = follow_object ? lp : wp;
 	vec3 w = pow(abs(g), vec3(6.0));
 	w /= (w.x + w.y + w.z);
 	vec3 s = vec3(g.x < 0.0 ? -1.0 : 1.0, g.y < 0.0 ? -1.0 : 1.0, g.z < 0.0 ? -1.0 : 1.0);
 	int haupt = w.y >= w.x && w.y >= w.z ? 1 : (w.x >= w.z ? 0 : 2);
 
-	vec2 uv = lage(wp, haupt) * a_scale;
+	vec2 uv = lage(pos, haupt) * a_scale;
 	vec2 gx = dFdx(uv);
 	vec2 gy = dFdy(uv);
-	vec3 ray = wp - CAMERA_POSITION_WORLD;
-	float dist = max(length(ray), 0.001);
-	ray /= dist;
+	vec3 ray_w = wp - CAMERA_POSITION_WORLD;
+	float dist = max(length(ray_w), 0.001);
+	ray_w /= dist;
+	vec3 ray = ray_w;
+	if (follow_object) {
+		ray = normalize(vec3(dot(ray_w, mc0), dot(ray_w, mc1), dot(ray_w, mc2)));
+	}
 	float auf = -dot(ray, g);
 	float nah = gfx_relief > 0.5 ? 1.0 - smoothstep(FERN * 0.5, FERN, dist) : 0.0;
 	// steht die Kamera direkt an der Wand, wird das Relief flacher, sonst verzerrt es
@@ -80,16 +100,16 @@ void fragment() {
 	vec4 orh = vec4(0.0);
 	for (int k = 0; k < 3; k++) {
 		if (w[k] > 0.01) {
-			vec2 u = k == haupt ? uv : lage(wp, k) * a_scale;
-			vec2 ux = k == haupt ? gx : dFdx(lage(wp, k)) * a_scale;
-			vec2 uy = k == haupt ? gy : dFdy(lage(wp, k)) * a_scale;
+			vec2 u = k == haupt ? uv : lage(pos, k) * a_scale;
+			vec2 ux = k == haupt ? gx : dFdx(lage(pos, k)) * a_scale;
+			vec2 uy = k == haupt ? gy : dFdy(lage(pos, k)) * a_scale;
 			a += textureGrad(a_tex, u, ux, uy).rgb * w[k];
 			orh += textureGrad(a_orh, u, ux, uy) * w[k];
 			nw += normale(textureGrad(a_nrm, u, ux, uy).rg, k, s) * w[k];
 		}
 	}
 	// Schmutz: große, senkrecht verlaufene Schatten
-	vec2 fl = lage(wp, haupt);
+	vec2 fl = lage(pos, haupt);
 	vec2 zug = haupt == 1 ? vec2(1.0) : vec2(1.0, 0.35);
 	float n1 = texture(noise_tex, fl * zug * 0.09 + vec2(0.37, 0.61)).r;
 	float n2 = texture(noise_tex, fl * zug * 0.31 + vec2(0.13, 0.29)).r;
@@ -106,5 +126,9 @@ void fragment() {
 	AO = mix(1.0, orh.r, max(nah, 0.35));
 	AO_LIGHT_AFFECT = 0.5;
 	ROUGHNESS = clamp(max(roughness * orh.g * 1.1, mo), 0.05, 1.0);
-	NORMAL = normalize((VIEW_MATRIX * vec4(nw + g * 0.001, 0.0)).xyz);
+	vec3 nn = nw + g * 0.001;
+	if (follow_object) {
+		nn = mat3(mc0, mc1, mc2) * nn;
+	}
+	NORMAL = normalize((VIEW_MATRIX * vec4(nn, 0.0)).xyz);
 }

@@ -386,7 +386,7 @@ func _physics_process(delta: float) -> void:
 		clip_t = r.ap.current_animation_position
 	_state.rpc([G.S.get("area", ""), p.global_position, p.yaw, r.rotation.y, r.position, r.cur, clip_t, r.ap.speed_scale,
 		p.state, p.hp, p.max_hp, p.dead, p.iframes > 0.0 or p.god or p.resting(), p.velocity, p.sprinting, r.trail_on,
-		G.S.armor, G.S.weapon, G.S.shield, p.is_on_floor(), _seq, my_name()])
+		G.S.armor, G.S.weapon, G.S.shield, p.is_on_floor(), _seq, my_name(), r.ap.is_playing()])
 	_seq += 1
 
 
