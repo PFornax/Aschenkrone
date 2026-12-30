@@ -147,6 +147,7 @@ static func apply_env(env: Environment, themed: = false):
 # Farbstimmung: [Tiefen, Lichter]
 const AREAS: = {
 	"friedhof": {"cloud": [0.52, Color(1.0, 0.55, 0.25), Color(0.2, 0.12, 0.18), 1.0, 2.2, 0.0], "mist": 0.022, "mist_col": Color(0.9, 0.62, 0.45), "shaft": 1.15, "grade": [Color(0.012, 0.004, 0.02), Color(1.0, 0.975, 0.94)], "motes": Color(1.0, 0.7, 0.4, 0.45)},
+	"testland": {"cloud": [0.4, Color(1.0, 0.86, 0.6), Color(0.34, 0.36, 0.46), 0.7, 1.8, 0.0], "mist": 0.008, "mist_col": Color(0.82, 0.8, 0.66), "shaft": 1.2, "grade": [Color(0.006, 0.006, 0.016), Color(1.0, 0.99, 0.95)], "motes": Color(1.0, 0.9, 0.55, 0.35)},
 	"hub": {"cloud": [0.46, Color(0.95, 0.55, 0.3), Color(0.14, 0.09, 0.14), 0.6, 1.8, 0.35], "mist": 0.025, "mist_col": Color(0.8, 0.62, 0.5), "shaft": 1.5, "grade": [Color(0.008, 0.004, 0.02), Color(1.0, 0.98, 0.945)], "motes": Color(1.0, 0.72, 0.34, 0.4)},
 	"vorstadt": {"cloud": [0.72, Color(0.66, 0.46, 0.34), Color(0.1, 0.08, 0.09), 1.1, 1.6, 0.0], "mist": 0.07, "mist_col": Color(0.66, 0.56, 0.48), "shaft": 1.6, "grade": [Color(0.01, 0.006, 0.012), Color(0.99, 0.965, 0.935)], "motes": Color(0.7, 0.62, 0.55, 0.45)},
 	"gruft": {"cloud": [0.0, Color.BLACK, Color.BLACK, 0.0, 1.0, 0.0], "mist": 0.09, "mist_col": Color(0.45, 0.7, 0.55), "shaft": 1.0, "grade": [Color(0.0, 0.012, 0.01), Color(0.94, 1.0, 0.965)], "motes": Color(0.6, 1.0, 0.72, 0.35)},

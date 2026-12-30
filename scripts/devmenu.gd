@@ -30,6 +30,9 @@ static func open(m: Menus):
 		list.append({"text": "Boss überspringen  [F9]", "desc": "Besiegt den Boss dieses Gebiets sofort, mit Belohnung.", "cb": func():
 			m.close()
 			main.skip_boss()})
+	list.append({"text": "Testgegend: Grünland", "desc": "Wiesen und Klippen aus dem neuen Fels, mit Kirche und Gegnern.", "cb": func():
+		m.close()
+		main.travel("testland", "x_beginn")})
 	list.append({"text": "Reisen (alle Glutmale)", "desc": "Springt an jedes Glutmal, auch an noch nicht entzündete.", "cb": func(): travel(m)})
 	list.append({"text": "Bosse zurücksetzen", "desc": "Besiegte Bosse stehen wieder auf. Ändert den Spielstand!", "cb": func(): reset_bosses(m)})
 	m.show_list("Entwickler", list, func(): m.pause(), "Nur zum Testen.", 0.5, true, 0.55, 520)
