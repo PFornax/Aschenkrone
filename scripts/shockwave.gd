@@ -18,7 +18,6 @@ func _ready():
 	material_override = mat
 	mat.set_shader_parameter("fade", 1.0)
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	position.y += 0.12
 	var s = r / 0.92
 	scale = Vector3(s, 1.0, s)
 

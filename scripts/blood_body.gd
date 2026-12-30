@@ -23,6 +23,21 @@ const ATTACH_BONES: = {"pelvis": 0.19, "spine_01": 0.19, "spine_02": 0.2, "spine
 static var _mats: = {}
 
 
+# Decal, das sich selbst fest an einen Knochen setzt und dabei immer den Knochenstand
+# desselben Bildes nimmt. Ein BoneAttachment3D aktualisiert seinen Transform erst nach
+# dem Skelett und haengt dadurch ein Bild hinterher; dadurch rutschten die Blutflecken
+# beim Laufen und Drehen ueber die Figur. Hier folgt das Decal starr dem Knochen.
+class BodyDecal extends Decal:
+	var skel: Skeleton3D = null
+	var bone_idx: int = -1
+	var bone_local: Transform3D = Transform3D.IDENTITY
+
+	func _process(_delta: float) -> void:
+		if skel == null or not is_instance_valid(skel) or bone_idx < 0 or bone_idx >= skel.get_bone_count():
+			return
+		global_transform = skel.global_transform * skel.get_bone_global_pose(bone_idx) * bone_local
+
+
 static func level() -> int:
 	return clampi(int(G.cfg.get("blood", 1)), 0, 2)
 
@@ -48,8 +63,8 @@ static func _tex(tex: String) -> Dictionary:
 
 
 # Nasses Blut-Decall: projiziert die Textur auf das Modell, glaenzt ueber die ORM-Textur
-static func _new_decal(tex: String, s: float, thick: float) -> Decal:
-	var dec = Decal.new()
+static func _new_decal(tex: String, s: float, thick: float) -> BodyDecal:
+	var dec = BodyDecal.new()
 	var bt = _tex(tex)
 	dec.texture_albedo = bt.tex
 	var orm = _tex("blood_orm.png")
@@ -184,7 +199,7 @@ static func _bone_attach(root: Node3D, hit_world: Vector3, normal_world: Vector3
 	var anchor: Vector3 = b_origin + radial * r_lim * randf_range(0.9, 1.06)
 	var b_local: Vector3 = bone_pose.affine_inverse() * anchor
 	var bone_global: Transform3D = sk.global_transform * bone_pose
-	return {"skel": sk, "bone": sk.get_bone_name(best), "local": b_local, "basis": bone_global.basis.orthonormalized().inverse() * wb}
+	return {"skel": sk, "bone": sk.get_bone_name(best), "bone_idx": best, "local": b_local, "basis": bone_global.basis.orthonormalized().inverse() * wb}
 
 
 # Brustpanzer und Helm des Spielers stehen weiter vor als der nackte Koerper
@@ -241,25 +256,22 @@ static func _add_decal(actor: Node3D, root: Node3D, hit_world: Vector3, out_norm
 		s *= 1.1
 	# Flache Projektionsbox, damit das Blut nicht auf weit entfernte Koerperteile faellt
 	var thick: float = clampf(s * 0.55, 0.22, 0.45)
-	var dec: Decal = _new_decal(tex, s, thick)
+	var local_xf: Transform3D = Transform3D(info.basis, info.local + info.basis.y * thick * 0.18)
+	var dec: BodyDecal = _new_decal(tex, s, thick)
 	var attach: Node3D
 	if info.has("skel"):
-		# BoneAttachment3D folgt nur dem Knochen und ignoriert eigene Transforms.
-		# Das Decal selbst sitzt deshalb versetzt am Anhaenger.
-		var ba: BoneAttachment3D = BoneAttachment3D.new()
-		info.skel.add_child(ba)
-		ba.bone_name = info.bone
-		var bn: String = String(info.bone)
-		if bn == "":
-			ba.queue_free()
-			dec.queue_free()
-			return
-		attach = ba
-		dec.transform = Transform3D(info.basis, info.local + info.basis.y * thick * 0.18)
-		attach.add_child(dec)
+		# Das Decal haengt an der Figur und setzt sich jeden Bild selbst starr auf den Knochen.
+		var sk: Skeleton3D = info.skel
+		var bi: int = int(info.bone_idx)
+		root.add_child(dec)
+		dec.global_transform = sk.global_transform * sk.get_bone_global_pose(bi) * local_xf
+		dec.bone_local = local_xf
+		dec.bone_idx = bi
+		dec.skel = sk
+		attach = dec
 	else:
 		root.add_child(dec)
-		dec.transform = Transform3D(info.basis, info.local + info.basis.y * thick * 0.18)
+		dec.transform = local_xf
 		attach = dec
 	var splats: Array = actor.get_meta("bb_splats") if actor.has_meta("bb_splats") else []
 	splats = splats.filter(func(x): return is_instance_valid(x))

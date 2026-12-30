@@ -495,9 +495,9 @@ GEHEN = dict(v=1.65, T=0.98, stand=0.60, vorn=0.36, hub=0.075, auf=-18, ab=56, l
              arm_r=0.07, arm_l=0.025, huefte=45, klingenschwung=0.05, nicken=0.6)
 # Schwerer, lockerer Trab: der Rumpf arbeitet gegen das Becken, das Gewicht fällt in jeden Schritt
 LAUF = dict(kurz=0.80, v=3.8, T=0.78, stand=0.36, vorn=0.31, hub=0.25, auf=-12, ab=58, loesen=0.42, spur=0.075, fuss=6,
-            wippen=-0.034, tief=-0.104, wiegen=0.024, neigung=11.0, beckendreh=12, brustdreh=15, kippen=4.5, halt=0.6,
-            arm_r=0.19, arm_l=0.075, huefte=52, klingenschwung=0.20, frueh=0.62, kick=1.35, nicken=2.8, ruck=0.10, blick=6,
-            vor=-0.04, nach=0.35, schulter=1.0, kopfkippen=-1.2, traeg=0.75)
+            wippen=-0.034, tief=-0.128, wiegen=0.024, neigung=24.0, beckendreh=12, brustdreh=15, kippen=4.5, halt=0.25,
+            arm_r=0.22, arm_l=0.09, huefte=52, klingenschwung=0.20, frueh=0.62, kick=1.35, nicken=2.8, ruck=0.10, blick=8,
+            vor=-0.04, nach=0.35, schulter=1.0, kopfkippen=-1.2, traeg=0.75, zp=-0.015)
 WACHE = dict(kurz=0.90, v=2.2, T=0.80, stand=0.54, vorn=0.40, hub=0.085, auf=-12, ab=36, loesen=0.55, spur=0.12, fuss=9,
              wippen=0.010, tief=-0.115, wiegen=0.018, neigung=4.0, beckendreh=5, brustdreh=2, kippen=1.4, halt=1.0,
              arm_r=0.010, arm_l=0.010, huefte=50, grundneigung=5, knie=6, nicken=0.5, blick=5, traeg=0.8)

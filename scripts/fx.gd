@@ -810,7 +810,8 @@ static func shockwave(parent: Node, pos: Vector3, max_r: float, dmg: float, owne
 	w.info = info
 	var quiet: = _net_quiet()
 	parent.add_child(w)
-	w.global_position = pos
+	# Leicht ueber dem Boden: auf gleicher Hoehe verschwindet der Ring im Boden (Z-Fighting)
+	w.global_position = pos + Vector3(0, 0.12, 0)
 	if Net.active:
 		Net.scope = quiet
 		if not Net.applying:
