@@ -51,6 +51,9 @@ void fragment() {
 	vec3 o = texture(orm, UV).rgb;
 	float m = texture(gras_maske, UV).r;
 	vec3 n = normalize(welt_n);
+	// stark gestreckt weicht die geglättete Normale von der Fläche ab, die Kachel liefe sonst in Streifen
+	vec3 flaeche = normalize(cross(dFdx(welt), dFdy(welt)));
+	n = normalize(mix(n, flaeche * sign(dot(flaeche, n) + 1e-5), riesig * 0.75));
 	vec3 b = pow(abs(n), vec3(6.0));
 	b /= b.x + b.y + b.z;
 
@@ -64,6 +67,8 @@ void fragment() {
 	korn = mix(korn, korn * 0.6 + dot(kachel(stein_farbe, p3, b), HELL) * 0.4, riesig);
 	// Grasrand entlang der Körnung ausfransen, damit er auch riesig gezogen nicht verschwimmt
 	m = clamp((m - 0.5) * 4.0 + 0.5 + (0.3 - korn) * 2.0, 0.0, 1.0) * smoothstep(0.02, 0.2, m);
+	// an gestreckten Steilwänden wächst nichts
+	m *= mix(1.0, smoothstep(0.35, 0.6, n.y), riesig);
 	vec3 stein = mix(vec3(0.026, 0.028, 0.032), vec3(0.158, 0.162, 0.167), smoothstep(0.16, 0.46, korn * 0.75 + 0.125));
 	stein *= mix(clamp(texture(grob, UV).rgb / grob_mittel, 0.3, 2.4), vec3(1.0), riesig * 0.65);
 	vec3 stein_n = entpackt(mix(texture(normale, UV, 1.0).xy, vec2(0.5), riesig * 0.7));

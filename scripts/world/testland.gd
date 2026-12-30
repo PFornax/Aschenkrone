@@ -14,14 +14,14 @@ const TIEFE: = -26.0        # darunter ist man abgestürzt
 const LAGEN: = [
 	[Vector3(0.0, 46.0, -150.0), -90.0, Vector3(7.0, 7.0, 7.0), 0.0, 0.0],	# Anhöhe am Start
 	[Vector3(10.0, 12.0, 0.0), -175.0, Vector3(21.0, 8.0, 21.0), 0.0, 0.0],	# große Wiese
-	[Vector3(-150.0, 0.0, 8.0), 60.0, Vector3(17.0, 9.0, 17.0), 0.0, 0.0],	# Senke im Westen
+	[Vector3(-169.2, 0.0, 12.4), 32.0, Vector3(17.0, 9.0, 17.0), 0.0, 0.0],	# Senke im Westen
 	[Vector3(98.0, 32.0, 140.0), 150.0, Vector3(20.0, 6.0, 20.0), 0.7, -60.0],	# Kirchterrasse
 	[Vector3(-100.0, 44.0, 182.0), 100.0, Vector3(17.0, 10.0, 16.0), 0.0, 0.0],	# Hochwiese
 	[Vector3(0.0, 74.0, 268.0), 150.0, Vector3(12.0, 11.0, 12.0), 0.0, 0.0],	# Gipfel
 	[Vector3(6.3, 25.7, -61.8), 90.0, Vector3(18.1, 8.0, 10.0), 17.6, -92.0],	# Abstieg vom Start zur Wiese
-	[Vector3(-109.0, 4.8, 11.7), -7.0, Vector3(12.7, 8.0, 9.0), 8.8, 4.3],	# Weg hinab in die Senke
-	[Vector3(37.3, 20.0, 49.2), -96.8, Vector3(17.0, 8.0, 10.0), 10.9, 94.7],	# Aufgang zur Kirche
-	[Vector3(-132.9, 17.7, 38.2), -81.6, Vector3(24.8, 9.0, 11.0), 16.7, 80.0],	# langer Aufgang zur Hochwiese
+	[Vector3(-104.3, 5.6, -11.8), -10.1, Vector3(16.9, 8.0, 9.0), 6.9, 8.1],	# Weg hinab in die Senke
+	[Vector3(37.7, 20.1, 46.3), -100.8, Vector3(16.2, 8.0, 10.0), 11.4, 98.5],	# Aufgang zur Kirche
+	[Vector3(-141.3, 19.7, 61.3), -80.4, Vector3(23.3, 9.0, 11.0), 19.6, 78.6],	# langer Aufgang zur Hochwiese
 	[Vector3(-74.6, 56.1, 215.6), -48.6, Vector3(14.4, 9.0, 10.0), 19.6, 46.0],	# Aufgang zum Gipfel
 	[Vector3(-0.3, 36.7, 143.1), -170.8, Vector3(21.5, 7.0, 6.5), 5.2, 169.7],	# Felsbrücke zwischen Kirche und Hochwiese
 	[Vector3(0.0, 34.0, -150.0), 110.0, Vector3(7.0, 9.0, 8.0), 0.0, 0.0],	# Sockel
@@ -29,8 +29,8 @@ const LAGEN: = [
 	[Vector3(-100.0, 28.0, 182.0), -80.0, Vector3(14.0, 10.0, 16.0), 0.0, 0.0],	# Sockel
 	[Vector3(0.0, 58.0, 268.0), -30.0, Vector3(11.0, 12.0, 11.0), 0.0, 0.0],	# Sockel
 	[Vector3(0.0, 24.0, 268.0), -170.0, Vector3(12.0, 12.0, 13.0), 0.0, 0.0],	# Sockel
-	[Vector3(37.3, 4.0, 49.2), 83.2, Vector3(10.0, 9.0, 12.0), 0.0, 0.0],	# Sockel
-	[Vector3(-132.9, 3.7, 38.2), 98.4, Vector3(11.0, 9.0, 12.0), 0.0, 0.0],	# Sockel
+	[Vector3(37.7, 4.1, 46.3), 79.2, Vector3(10.0, 9.0, 12.0), 0.0, 0.0],	# Sockel
+	[Vector3(-141.3, 5.7, 61.3), 99.6, Vector3(11.0, 9.0, 12.0), 0.0, 0.0],	# Sockel
 	[Vector3(-74.6, 40.1, 215.6), 131.4, Vector3(9.0, 10.0, 12.0), 0.0, 0.0],	# Sockel
 	[Vector3(-74.6, 12.1, 215.6), 11.4, Vector3(10.0, 9.0, 12.0), 0.0, 0.0],	# Sockel
 ]
@@ -59,9 +59,9 @@ const GEGNER: = [
 	["gargoyle", 5, 0.0, 1.3], ["brute", 5, -0.9, 1.9]]
 
 const ZELLE: = 0.7           # Raster der Oberfläche in Metern
-const X0: = -250.0
+const X0: = -264.0
 const Z0: = -190.0
-const NX: = 645
+const NX: = 665
 const NZ: = 755
 
 static var _h: = PackedFloat32Array()   # höchste Oberfläche je Zelle
@@ -163,10 +163,11 @@ static func _ferne(r: RandomNumberGenerator) -> Array[Transform3D]:
 		var a: = i * TAU / 15.0 + r.randf_range(-0.12, 0.12)
 		var d: = r.randf_range(400.0, 620.0)
 		var s: = r.randf_range(16.0, 38.0)
-		var hoch: = s * r.randf_range(0.7, 1.1)
+		# Die Unterseite (-3.13 im Modell) liegt so tief im Dunst, dass keiner schwebt
+		var oben: = r.randf_range(15.0, 95.0)
+		var hoch: = (oben + 280.0) / 5.42
 		var b: = Basis(Vector3.UP, r.randf_range(0, TAU)).scaled(Vector3(s, hoch, s))
-		# Unterseite immer tief im Dunst
-		out.append(Transform3D(b, Vector3(-20 + sin(a) * d, hoch * 3.0 - 70.0, 70 + cos(a) * d)))
+		out.append(Transform3D(b, Vector3(-20 + sin(a) * d, oben - 2.29 * hoch, 70 + cos(a) * d)))
 	return out
 
 
