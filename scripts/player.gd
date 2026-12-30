@@ -1195,6 +1195,9 @@ func receive_hit(from, dmg: float, poise_dmg: float, parryable: bool, info: = {}
 			hit_dir = - forward()
 	var hp = global_position + Vector3(0, 1.1, 0)
 	HitFx.impact_sparks(G.main.fx_root, hp, hit_dir, Color(1.0, 0.78, 0.42), 16, 5.0)
+	BloodBody.apply_hit(self, hp, hit_dir, 1.0)
+	if from != null and is_instance_valid(from) and from is Node3D:
+		BloodBody.apply_weapon(from, 0.8)
 	HitFx.screenshake(clamp(dmg / 400.0, 0.1, 0.42), hit_dir)
 	G.main.hud.hurt()
 	var wucht: = clampf(dmg / max_hp, 0.0, 0.6)
