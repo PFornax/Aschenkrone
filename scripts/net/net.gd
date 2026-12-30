@@ -75,7 +75,7 @@ func my_name() -> String:
 
 # ---------------------------------------------------------------- Epic
 
-# Die Epic-Bibliotheken liegen nur für Windows bei. Deshalb wird alles von Epic erst zur
+# Die Epic-Bibliotheken liegen für Windows und macOS bei. Deshalb wird alles von Epic erst zur
 # Laufzeit nachgeschlagen: ohne sie laufen Einzelspieler und LAN trotzdem.
 func _eos(autoload: String) -> Node:
 	var n := get_node_or_null("/root/" + autoload)

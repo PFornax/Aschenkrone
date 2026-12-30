@@ -39,6 +39,20 @@ Dann: **Koop → Spiel hosten → Über das Internet** und den sechsstelligen Co
 Hinweis: Epic erkennt einen Spieler am Windows-Benutzer des PCs. Zum Testen über Epic braucht es
 deshalb zwei PCs. Auf einem einzelnen PC geht der LAN-Weg mit `127.0.0.1`.
 
+### Mitspieler auf dem Mac
+
+Der Mac-Spieler braucht kein Epic-Konto, aber Godot 4.4.1, denselben Projektstand wie der Gastgeber
+und eine Kopie von `eos_credentials.cfg` neben `project.godot`.
+
+Wurde das Projekt als ZIP im Browser geladen, sperrt macOS die Epic-Bibliotheken. Einmal im Terminal
+freigeben (Projektordner hinter den Befehl ziehen), danach Godot neu starten:
+
+```
+xattr -dr com.apple.quarantine 
+```
+
+Mit `git clone` geladene Projekte sind davon nicht betroffen.
+
 ## Regeln im Koop
 
 - Die Gruppe bleibt zusammen: Reist einer in ein anderes Gebiet, kommen alle mit.
@@ -62,4 +76,4 @@ Eigene Modelle und Materialien können während einer Sitzung nicht importiert o
 `scripts/net/` enthält Verbindung (`net.gd`), Abgleich (`world_sync.gd`), Mitspielerfigur
 (`remote_player.gd`), Menüs (`coop_menu.gd`) und Editor (`editor_sync.gd`).
 Die Epic-Anbindung ist das Plugin [EOSG](https://github.com/3ddelano/epic-online-services-godot);
-im Repository liegen nur die Windows-Bibliotheken.
+im Repository liegen die Bibliotheken für Windows und macOS (Intel und Apple Silicon).

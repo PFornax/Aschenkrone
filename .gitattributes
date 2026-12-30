@@ -8,3 +8,5 @@
 *.mp3 binary
 *.wav binary
 *.ttf binary
+# Signierte Mac-Bibliotheken unverändert lassen
+addons/epic-online-services-godot/bin/** -text
