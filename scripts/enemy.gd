@@ -963,6 +963,10 @@ func _hit_react(from, dmg: float, poise_dmg: float, info: = {}, killed: bool = f
 			Fx.blood_stain(G.main.fx_root, hit_pos, bdir)
 		else:
 			Fx.blood_burst(G.main.fx_root, hit_pos, bdir, 26 if heavy else 18, 1.15 if heavy else 0.9)
+		# Blut klebt an der Figur und an der Waffe des Angreifers
+		BloodBody.apply_hit(self, hit_pos, bdir, 1.2 if heavy else 0.8)
+		if from != null and is_instance_valid(from):
+			BloodBody.apply_weapon(from, 1.0 if heavy else 0.6)
 	if killed:
 		return
 	if not boss and rig is Rig and state in ["chase", "strafe", "idle", "return"]:
