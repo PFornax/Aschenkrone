@@ -1,8 +1,10 @@
-"""Gras des Felsens in Weltgröße -> felsen_gras_farbe.jpg, felsen_gras_normal.png, felsen_gras_maske.png
+"""Gras und Stein des Felsens in Weltgröße -> felsen_gras_farbe.jpg, _gras_normal.png, _gras_maske.png, _grob.jpg
 
 Die Wiese auf dem Felsen ist mit gebacken und würde beim Skalieren mitwachsen. Deshalb gibt es eine
 kachelbare Wiese (3 x 3 m) und eine Maske, wo auf dem Felsen Gras liegt. felsen.gdshader legt die
-Kachel in Weltkoordinaten auf.  Aufruf nach felsen.py:  python3 tools/blender/felsen_gras.py
+Kachel in Weltkoordinaten auf. Beim Stein genauso: Körnung aus rock_alb/rock_nrm in Weltgröße,
+felsen_grob.jpg behält nur die groben Flecken und Schatten der gebackenen Farbe.
+Aufruf nach felsen.py:  python3 tools/blender/felsen_gras.py
 """
 import os
 import sys
@@ -81,11 +83,24 @@ f["_bild"]("felsen_gras_maske", np.repeat(m[..., None], 3, 2), "Non-Color", ".pn
 print("GRAS Anteil: %.0f %%" % (m.mean() * 100), "Farbe:", (a[::2, ::2][m > 0.9] ** 2.2).mean(0).round(4))
 
 
+# Grobe Steinfarbe: weichgezeichnet, die Körnung kommt von der Kachel. Gras mit Stein auffüllen.
+lin = np.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4)
+halb = lambda x: (x[::2, ::2] + x[1::2, ::2] + x[::2, 1::2] + x[1::2, 1::2]) / 4
+lin, stein = halb(lin), (1 - m)[..., None]
+MITTEL = lin[m < 0.05].mean(0)
+zahl = halb(lin * stein + MITTEL * 0.02) / halb(stein + 0.02)
+for _ in range(1):
+    zahl = (zahl + sum(np.roll(zahl, s, x) for s in (1, -1) for x in (0, 1))) / 5
+f["GROESSE"] = zahl.shape[0]
+f["_bild"]("felsen_grob", f["_srgb"](zahl), "sRGB", ".jpg")
+print("GROB Mittelwert (linear):", ", ".join("%.4f" % q for q in MITTEL))
+
+
 # In Blender dasselbe Verhalten: Kachel in Weltkoordinaten über den Stein mischen
 def blendermaterial(mat):
     nt = mat.node_tree
     b = nt.nodes["Principled BSDF"]
-    if "Grasmaske" in nt.nodes:
+    if "Stein_Welt" in nt.nodes:
         return
 
     def knoten(typ, ort, **a):
@@ -102,6 +117,58 @@ def blendermaterial(mat):
         k.image.pack()
         return k
     L = nt.links.new
+
+    def rechne(op, ort, x, y):
+        k = knoten("ShaderNodeMath", ort, operation=op)
+        for i, q in enumerate((x, y)):
+            if isinstance(q, (int, float)):
+                k.inputs[i].default_value = q
+            else:
+                L(q, k.inputs[i])
+        return k.outputs[0]
+
+    def farbmisch(ort, x, y, t, art="MIX"):
+        k = knoten("ShaderNodeMix", ort, data_type="RGBA", blend_type=art)
+        for i, q in ((0, t), (6, x), (7, y)):
+            if hasattr(q, "is_output"):
+                L(q, k.inputs[i])
+            else:
+                k.inputs[i].default_value = q
+        return k.outputs[2]
+    # Stein: Körnung in Weltgröße mal grobe Flecken
+    ort = knoten("ShaderNodeNewGeometry", (-2300, 1700))
+    korn = []
+    for i, meter in enumerate((3.3, 1.22)):
+        k = knoten("ShaderNodeVectorMath", (-2050, 1700 - i * 300), operation="SCALE", label="1 / %.1f m" % meter)
+        k.inputs["Scale"].default_value = 1 / meter
+        t = knoten("ShaderNodeTexImage", (-1850, 1700 - i * 300), projection="BOX", projection_blend=0.3)
+        t.image = bpy.data.images.load(f["bildpfad"]("rock_alb.jpg"), check_existing=True)
+        if not t.image.packed_file:
+            t.image.pack()
+        L(ort.outputs["Position"], k.inputs[0])
+        L(k.outputs[0], t.inputs[0])
+        g = knoten("ShaderNodeRGBToBW", (-1550, 1700 - i * 300))
+        L(t.outputs[0], g.inputs[0])
+        korn.append(g.outputs[0])
+    summe = rechne("ADD", (-1200, 1600), rechne("MULTIPLY", (-1370, 1700), korn[0], 0.55), rechne("MULTIPLY", (-1370, 1450), korn[1], 0.45))
+    rampe = knoten("ShaderNodeMapRange", (-1000, 1600), interpolation_type="SMOOTHSTEP")
+    L(rechne("MULTIPLY_ADD", (-1100, 1400), summe, 0.75), rampe.inputs[0])
+    rampe.inputs[0].links[0].from_node.inputs[2].default_value = 0.125
+    rampe.inputs[1].default_value, rampe.inputs[2].default_value = 0.16, 0.46
+    stein = farbmisch((-750, 1600), (0.026, 0.028, 0.032, 1), (0.158, 0.162, 0.167, 1), rampe.outputs[0])
+    grob = bild("felsen_grob.jpg", (-1100, 2000), "sRGB")
+    teil = farbmisch((-750, 2000), grob.outputs[0], (*[float(q) for q in MITTEL], 1), 1.0, "DIVIDE")
+    neu = farbmisch((-500, 1700), stein, teil, 1.0, "MULTIPLY")
+    neu.node.name = "Stein_Welt"
+    bump = knoten("ShaderNodeBump", (-150, -200))
+    bump.inputs["Strength"].default_value, bump.inputs["Distance"].default_value = 0.8, 0.07
+    L(summe, bump.inputs["Height"])
+    alt_n = b.inputs["Normal"].links[0].from_socket
+    L(alt_n, bump.inputs["Normal"])
+    L(bump.outputs[0], b.inputs["Normal"])
+    if "Grasmaske" in nt.nodes:
+        L(neu, next(l.to_node for l in nt.nodes["Grasmaske"].outputs[0].links).inputs[6])
+        return
     maske = bild("felsen_gras_maske.png", (-700, 750), "Non-Color")
     maske.name = maske.label = "Grasmaske"
     geo = knoten("ShaderNodeNewGeometry", (-1300, 1050))
@@ -110,11 +177,10 @@ def blendermaterial(mat):
     gras = bild("felsen_gras_farbe.jpg", (-700, 1050), "sRGB")
     gras.projection, gras.projection_blend = "BOX", 0.3
     misch = knoten("ShaderNodeMix", (-250, 700), data_type="RGBA")
-    alt = b.inputs["Base Color"].links[0].from_socket
     L(geo.outputs["Position"], mal.inputs[0])
     L(mal.outputs[0], gras.inputs[0])
     L(maske.outputs[0], misch.inputs[0])
-    L(alt, misch.inputs[6])
+    L(neu, misch.inputs[6])
     L(gras.outputs[0], misch.inputs[7])
     L(misch.outputs[2], b.inputs["Base Color"])
 
