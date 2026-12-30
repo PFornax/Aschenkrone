@@ -309,7 +309,7 @@ func refresh():
 		w.sun.shadow_enabled = sh > 0
 		w.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if sh < 2 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 		w.sun.directional_shadow_blend_splits = sh >= 3
-		w.sun.directional_shadow_max_distance = [70.0, 55.0, 70.0, 100.0][sh]
+		w.sun.directional_shadow_max_distance = [70.0, 55.0, 70.0, 100.0][sh] * w.shadow_reach
 		w.sun.light_angular_distance = 0.6 if sh >= 3 else 0.0
 		w.sun.light_volumetric_fog_energy = a.shaft if v("g_fog") >= 1 else 1.0
 	var m: ShaderMaterial = w.env.sky.sky_material

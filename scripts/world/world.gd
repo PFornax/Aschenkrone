@@ -24,6 +24,9 @@ var fog_exit: = Vector3.ZERO
 var arena_entry: = Vector3.ZERO
 var env: Environment
 var sun: DirectionalLight3D
+var nav_climb: = 0.5       # höchste Stufe im Navigationsnetz
+var nav_slope: = 45.0      # steilster Hang im Navigationsnetz (Grad)
+var shadow_reach: = 1.0    # weite, offene Gebiete zeigen Sonnenschatten weiter weg
 var bonfire_nodes: = {}
 var seed_rng: = RandomNumberGenerator.new()
 var arenas: = {}
@@ -1263,8 +1266,8 @@ func finish():
 	nm.cell_height = 0.25
 	nm.agent_radius = 0.5
 	nm.agent_height = 2.0
-	nm.agent_max_climb = 0.5
-	nm.agent_max_slope = 45
+	nm.agent_max_climb = nav_climb
+	nm.agent_max_slope = nav_slope
 	nav.navigation_mesh = nm
 	nav.bake_navigation_mesh(false)
 

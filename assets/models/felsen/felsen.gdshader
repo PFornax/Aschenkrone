@@ -15,13 +15,16 @@ uniform sampler2D stein_normale : hint_normal, filter_linear_mipmap_anisotropic,
 // Kantenlänge einer Kachel in Metern
 uniform float stein_meter = 3.3;
 uniform float gras_meter = 3.0;
+uniform vec3 gras_ton = vec3(1.0);
 // Durchschnittsfarbe des Steins in "grob" (linear), gibt felsen_gras.py aus
 uniform vec3 grob_mittel = vec3(0.1);
 
 varying vec3 welt;
+varying flat float riesig; // 0 = Fels in üblicher Größe, 1 = zu Gelände gestreckt
 varying vec3 welt_n;
 
 void vertex() {
+	riesig = smoothstep(2.5, 8.0, length(MODEL_MATRIX[0].xyz));
 	welt = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	welt_n = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 }
@@ -56,11 +59,16 @@ void fragment() {
 	vec3 p2 = welt.zyx / (stein_meter * 0.37) + 0.31;
 	const vec3 HELL = vec3(0.2126, 0.7152, 0.0722);
 	float korn = dot(kachel(stein_farbe, p1, b), HELL) * 0.55 + dot(kachel(stein_farbe, p2, b.zyx), HELL) * 0.45;
+	// am Gelände zusätzlich grobe Bänke und Risse, dafür die weit gedehnte Backtextur zurücknehmen
+	vec3 p3 = welt / (stein_meter * 4.7) + 0.17;
+	korn = mix(korn, korn * 0.6 + dot(kachel(stein_farbe, p3, b), HELL) * 0.4, riesig);
+	// Grasrand entlang der Körnung ausfransen, damit er auch riesig gezogen nicht verschwimmt
+	m = clamp((m - 0.5) * 4.0 + 0.5 + (0.3 - korn) * 2.0, 0.0, 1.0) * smoothstep(0.02, 0.2, m);
 	vec3 stein = mix(vec3(0.026, 0.028, 0.032), vec3(0.158, 0.162, 0.167), smoothstep(0.16, 0.46, korn * 0.75 + 0.125));
-	stein *= clamp(texture(grob, UV).rgb / grob_mittel, 0.3, 2.4);
-	vec3 stein_n = entpackt(texture(normale, UV, 1.0).xy);
+	stein *= mix(clamp(texture(grob, UV).rgb / grob_mittel, 0.3, 2.4), vec3(1.0), riesig * 0.65);
+	vec3 stein_n = entpackt(mix(texture(normale, UV, 1.0).xy, vec2(0.5), riesig * 0.7));
 	stein_n = mat3(TANGENT, BINORMAL, NORMAL) * stein_n;
-	vec3 fein = neigung(stein_normale, p1, b) + 0.6 * neigung(stein_normale, p2, b.zyx).zyx;
+	vec3 fein = neigung(stein_normale, p1, b) + 0.6 * neigung(stein_normale, p2, b.zyx).zyx + 1.3 * riesig * neigung(stein_normale, p3, b);
 	stein_n = normalize(stein_n + (VIEW_MATRIX * vec4(fein * 0.8, 0.0)).xyz);
 
 	vec3 p = welt / gras_meter;
@@ -68,7 +76,7 @@ void fragment() {
 	vec3 gn = normalize((VIEW_MATRIX * vec4(n + neigung(gras_normale, p, b), 0.0)).xyz);
 	// große Flecken in der Welt, damit sich die Kachel nicht abzeichnet
 	float fleck = texture(gras_farbe, welt.xz / 41.0).g + texture(gras_farbe, welt.zx / 17.0 + 0.37).g;
-	g *= mix(0.8, 1.2, smoothstep(0.12, 0.34, fleck)) * mix(0.6, 1.0, o.r);
+	g *= mix(0.8, 1.2, smoothstep(0.12, 0.34, fleck)) * mix(0.6, 1.0, o.r) * gras_ton;
 
 	ALBEDO = mix(stein, g, m);
 	NORMAL = normalize(mix(stein_n, gn, m));

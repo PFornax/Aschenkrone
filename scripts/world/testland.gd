@@ -1,329 +1,300 @@
 class_name Testland
-# Testgegend „Grünland“ (nur zum Ausprobieren, nicht Teil der Geschichte): Wiesen, Hochebenen und
-# Klippen nach dem Vorbild offener Souls-Landschaften, als Felsen ausschließlich assets/models/felsen.
+# Testgegend „Grünland“ (nur zum Ausprobieren, nicht Teil der Geschichte). Das ganze Gelände besteht
+# aus einem einzigen Modell, assets/models/felsen: riesig gezogen ist seine Graskuppe die Wiese,
+# gekippt ist es ein Aufgang, schmal gezogen eine Brücke. Es gibt keine eigene Bodenfläche.
 # Erreichbar über das Entwicklermenü oder den Level-Editor.
 
 const FELS: = "res://assets/models/felsen/felsen.gltf"
 const KIRCHE: = "res://assets/kirche/Duesterkirche_26663.glb"
-const X0: = -130.0
-const X1: = 130.0
-const Z0: = -55.0
-const Z1: = 235.0
-const SCHRITT: = 1.5
-const KIRCHE_MITTE: = Vector2(0, 112)
-const KIRCHE_HOEHE: = 4.0
+const MITTE: = Vector3(0.5, 1.3, 1.1)      # Mitte der Graskuppe im Felsmodell
+const TIEFE: = -26.0        # darunter ist man abgestürzt
 
-# Hochebenen: [Höhe, Umriss]
-const EBENEN: = [
-	[9.0, [Vector2(-140, 52), Vector2(-70, 56), Vector2(-46, 70), Vector2(-42, 98), Vector2(-52, 128), Vector2(-44, 156), Vector2(-60, 178), Vector2(-140, 184)]],
-	[15.0, [Vector2(140, 122), Vector2(68, 126), Vector2(42, 142), Vector2(36, 172), Vector2(14, 190), Vector2(10, 245), Vector2(140, 245)]],
+# [Ort der Wiesenmitte, Drehung, Streckung, Kippung, Richtung die ansteigt (0 = +x, 90 = +z)], Winkel in Grad.
+# Die offene, flache Seite des Felsens zeigt gedreht nach +x; dort kommen die Aufgänge an.
+const LAGEN: = [
+	[Vector3(0.0, 46.0, -150.0), -90.0, Vector3(7.0, 7.0, 7.0), 0.0, 0.0],	# Anhöhe am Start
+	[Vector3(10.0, 12.0, 0.0), -175.0, Vector3(21.0, 8.0, 21.0), 0.0, 0.0],	# große Wiese
+	[Vector3(-150.0, 0.0, 8.0), 60.0, Vector3(17.0, 9.0, 17.0), 0.0, 0.0],	# Senke im Westen
+	[Vector3(98.0, 32.0, 140.0), 150.0, Vector3(20.0, 6.0, 20.0), 0.7, -60.0],	# Kirchterrasse
+	[Vector3(-100.0, 44.0, 182.0), 100.0, Vector3(17.0, 10.0, 16.0), 0.0, 0.0],	# Hochwiese
+	[Vector3(0.0, 74.0, 268.0), 150.0, Vector3(12.0, 11.0, 12.0), 0.0, 0.0],	# Gipfel
+	[Vector3(6.3, 25.7, -61.8), 90.0, Vector3(18.1, 8.0, 10.0), 17.6, -92.0],	# Abstieg vom Start zur Wiese
+	[Vector3(-109.0, 4.8, 11.7), -7.0, Vector3(12.7, 8.0, 9.0), 8.8, 4.3],	# Weg hinab in die Senke
+	[Vector3(37.3, 20.0, 49.2), -96.8, Vector3(17.0, 8.0, 10.0), 10.9, 94.7],	# Aufgang zur Kirche
+	[Vector3(-132.9, 17.7, 38.2), -81.6, Vector3(24.8, 9.0, 11.0), 16.7, 80.0],	# langer Aufgang zur Hochwiese
+	[Vector3(-74.6, 56.1, 215.6), -48.6, Vector3(14.4, 9.0, 10.0), 19.6, 46.0],	# Aufgang zum Gipfel
+	[Vector3(-0.3, 36.7, 143.1), -170.8, Vector3(21.5, 7.0, 6.5), 5.2, 169.7],	# Felsbrücke zwischen Kirche und Hochwiese
+	[Vector3(0.0, 34.0, -150.0), 110.0, Vector3(7.0, 9.0, 8.0), 0.0, 0.0],	# Sockel
+	[Vector3(98.0, 24.0, 140.0), -30.0, Vector3(17.0, 9.0, 17.0), 0.0, 0.0],	# Sockel
+	[Vector3(-100.0, 28.0, 182.0), -80.0, Vector3(14.0, 10.0, 16.0), 0.0, 0.0],	# Sockel
+	[Vector3(0.0, 58.0, 268.0), -30.0, Vector3(11.0, 12.0, 11.0), 0.0, 0.0],	# Sockel
+	[Vector3(0.0, 24.0, 268.0), -170.0, Vector3(12.0, 12.0, 13.0), 0.0, 0.0],	# Sockel
+	[Vector3(37.3, 4.0, 49.2), 83.2, Vector3(10.0, 9.0, 12.0), 0.0, 0.0],	# Sockel
+	[Vector3(-132.9, 3.7, 38.2), 98.4, Vector3(11.0, 9.0, 12.0), 0.0, 0.0],	# Sockel
+	[Vector3(-74.6, 40.1, 215.6), 131.4, Vector3(9.0, 10.0, 12.0), 0.0, 0.0],	# Sockel
+	[Vector3(-74.6, 12.1, 215.6), 11.4, Vector3(10.0, 9.0, 12.0), 0.0, 0.0],	# Sockel
 ]
-# Aufgänge: [Fuß (x, Höhe, z), Kopf (x, Höhe, z), Breite]
-const RAMPEN: = [
-	[Vector3(-68, 0, 24), Vector3(-72, 9, 64), 13.0],
-	[Vector3(18, 2.2, 142), Vector3(58, 15, 150), 13.0],
-]
-# Einzelne Felsgruppen: [x, z, Größe, Anzahl]. Dazwischen bleiben die Wiesen frei.
-const GRUPPEN: = [[46, 38, 1.3, 4], [-30, -6, 1.0, 3], [72, 92, 1.8, 5], [-18, 168, 1.5, 4], [-86, 118, 1.2, 3], [88, 176, 1.6, 4], [-80, 8, 1.6, 4]]
+const WIESE: = 1
+const SENKE: = 2
+const TERRASSE: = 3
+const HOCH: = 4
+const GIPFEL: = 5
+const KIRCHPLATZ: = Vector3(-1.9, 1.3, 0.7)   # ebenste Stelle der Kuppe
 
-static var _rauschen: FastNoiseLite = null
+# Einzelne Brocken als Deckung: [Fels, x, z auf dessen Kuppe, Größe]. Die Wiesen bleiben sonst frei.
+const BROCKEN: = [[1, 2.6, 0.7, 1.5], [1, 2.75, 0.95, 0.8], [1, -2.2, 2.0, 1.9], [2, -0.6, 0.9, 1.6], [2, -0.45, 1.15, 0.8], [3, 2.0, 2.2, 1.7], [3, 2.15, 2.4, 0.9],
+	[4, -1.4, 1.6, 1.8], [4, -1.2, 1.85, 0.9], [4, 1.9, 0.9, 1.3], [5, -1.5, 1.5, 1.2]]
+
+# [Art, Fels, x, z auf dessen Kuppe]
+const GEGNER: = [
+	["hollow", 6, 0.6, 1.0],
+	["dog", 1, 1.6, 1.3], ["dog", 1, 1.75, 1.0], ["hollow", 1, -1.6, 1.7], ["hollow", 1, -1.75, 2.0], ["spear", 1, -1.3, 2.1], ["knight", 1, -0.4, 0.9],
+	["archer", 8, 2.6, 1.0], ["spear", 8, 1.4, 0.9],
+	["penitent", 3, 1.6, 1.1], ["penitent", 3, 1.75, 1.4], ["hollow", 3, 0.6, 2.1], ["knight", 3, -0.55, 0.9],
+	["dog", 2, 1.4, 2.0], ["dog", 2, 1.2, 1.75], ["dog", 2, 1.65, 1.75], ["brute", 2, -0.9, 1.4],
+	["archer", 9, 1.6, 1.1], ["assassin", 9, 0.3, 1.0],
+	["spear", 11, 0.2, 1.1], ["archer", 11, -1.6, 1.1],
+	["cultist", 4, -0.7, 1.3], ["cultist", 4, -0.8, 1.7], ["knight", 4, 1.1, 1.7],
+	["spear", 10, 1.0, 1.0],
+	["gargoyle", 5, 0.0, 1.3], ["brute", 5, -0.9, 1.9]]
+
+const ZELLE: = 0.7           # Raster der Oberfläche in Metern
+const X0: = -250.0
+const Z0: = -190.0
+const NX: = 645
+const NZ: = 755
+
+static var _h: = PackedFloat32Array()   # höchste Oberfläche je Zelle
+static var _wer: = PackedInt32Array()   # Fels * 4096 + Dreieck
+
+
+static func lage(i: int) -> Transform3D:
+	var e: Array = LAGEN[i]
+	var r: = deg_to_rad(e[4])
+	var b: = Basis(Vector3(-sin(r), 0, cos(r)), deg_to_rad(e[3])) * Basis(Vector3.UP, deg_to_rad(e[1])) * Basis.from_scale(e[2])
+	return Transform3D(b, e[0] - b * MITTE)
+
+
+# Weltort über einer Stelle der Graskuppe, auf der Oberfläche
+static func ort(i: int, x: float, z: float) -> Vector3:
+	var p: = lage(i) * Vector3(x, 1.3, z)
+	p.y = hoehe(p.x, p.z)
+	return p
 
 
 static func build(w: World):
-	w.environment({"top": Color(0.2, 0.3, 0.5), "hor": Color(0.82, 0.74, 0.55), "amb": Color(0.66, 0.68, 0.66), "amb_e": 0.9, "sat": 1.12,
-		"sun": Color(1.0, 0.88, 0.66), "sun_e": 1.45, "sun_rot": Vector3(-0.66, 2.35, 0), "fog": Color(0.56, 0.56, 0.48), "fog_d": 0.0022, "fog_sky": 0.15, "vol_d": 0.004})
-	w.kill_y = -30
+	w.environment({"top": Color(0.2, 0.3, 0.5), "hor": Color(0.82, 0.74, 0.55), "bottom": Color(0.62, 0.61, 0.54), "amb": Color(0.62, 0.65, 0.68), "amb_e": 0.8, "sat": 0.98,
+		"sun": Color(1.0, 0.86, 0.62), "sun_e": 1.6, "sun_rot": Vector3(-0.52, -2.25, 0), "fog": Color(0.58, 0.58, 0.52), "fog_d": 0.0026, "fog_sky": 0.15, "vol_d": 0.004})
+	w.kill_y = TIEFE
 	w.step_sound = "footstep_grass"
-	_gelaende(w)
-	var felsen: = _felsen(w)
+	w.shadow_reach = 2.2
+	w.nav_slope = 36.0
+	w.nav_climb = 0.25   # Felskanten sind keine Treppenstufen
+	var netz: = _netz()
+	var lagen: Array[Transform3D] = []
+	for i in LAGEN.size():
+		lagen.append(lage(i))
+	_raster(netz, lagen)
+	var r: = RandomNumberGenerator.new()
+	r.seed = 26663
+	for b in BROCKEN:
+		var s: float = b[3]
+		var dreh: = Basis(Vector3.UP, r.randf_range(0, TAU)) * Basis(Vector3.RIGHT, r.randf_range(-0.3, 0.3))
+		lagen.append(Transform3D(dreh.scaled(Vector3(s, s * r.randf_range(0.9, 1.4), s)), ort(b[0], b[1], b[2]) + Vector3(0, 0.6 * s, 0)))
+	_felsen(w, netz, lagen, true)
+	_felsen(w, netz, _ferne(r), false)
 	_kirche(w)
-	_gras(w, felsen)
-	_rand(w)
+	_gras(w, netz)
+	# Dunst in der Tiefe: die Felsen versinken darin, ein Boden darunter ist nicht nötig
+	w.env.fog_height = -4.0
+	w.env.fog_height_density = 0.07
 
-	w.spawn("x_beginn", Vector3(0, hoehe(0, 0) + 0.2, 0), 0.0)
-	w.bonfire("x_start", Vector3(5, hoehe(5, 4), 4), "Testwiese")
-	w.bonfire("x_kirche", Vector3(12, hoehe(12, 80), 80), "Vor der Wiesenkirche")
-	for e in [["dog", -22, 40], ["dog", -17, 45], ["hollow", 18, 34], ["hollow", 23, 39], ["knight", 0, 82], ["spear", -9, 76], ["archer", 14, 90],
-			["hollow", 52, 70], ["hollow", 58, 76], ["brute", 40, 112], ["penitent", -78, 96], ["penitent", -70, 104], ["archer", -58, 140],
-			["gargoyle", 66, 164], ["knight", 56, 196], ["dog", -30, 140], ["dog", -24, 146]]:
-		w.enemy(e[0], Vector3(e[1], hoehe(e[1], e[2]) + 0.3, e[2]), PI)
-
-
-# ---------------------------------------------------------------- Gelände
-
-static func _abstand(p: Vector2, umriss: Array) -> float:   # innen positiv
-	var d: = 1e9
-	for i in umriss.size():
-		var q: = Geometry2D.get_closest_point_to_segment(p, umriss[i], umriss[(i + 1) % umriss.size()])
-		d = minf(d, p.distance_to(q))
-	return d if Geometry2D.is_point_in_polygon(p, PackedVector2Array(umriss)) else -d
-
-
-static func _rampe(p: Vector2, r: Array) -> Array:   # [seitlicher Abstand, Anteil 0..1]
-	var a: = Vector2(r[0].x, r[0].z)
-	var b: = Vector2(r[1].x, r[1].z)
-	var t: = (p - a).dot(b - a) / (b - a).length_squared()
-	return [p.distance_to(a + (b - a) * clampf(t, 0.0, 1.0)), t]
-
-
-static func hoehe(x: float, z: float) -> float:
-	if _rauschen == null:
-		_rauschen = FastNoiseLite.new()
-		_rauschen.seed = 7
-		_rauschen.frequency = 0.018
-	var p: = Vector2(x, z)
-	var h: = _rauschen.get_noise_2d(x, z) * 3.2 + sin(x * 0.055 + 1.0) * sin(z * 0.047) * 0.9
-	# sanfter Kirchhügel
-	h = lerpf(h, KIRCHE_HOEHE, 1.0 - smoothstep(24.0, 58.0, p.distance_to(KIRCHE_MITTE)))
-	# unter der Kirche eben
-	var k: = (p - KIRCHE_MITTE).abs() - Vector2(19, 20)
-	h = lerpf(h, KIRCHE_HOEHE, 1.0 - smoothstep(0.0, 8.0, Vector2(maxf(k.x, 0.0), maxf(k.y, 0.0)).length()))
-	for e in EBENEN:
-		var d: = _abstand(p, e[1])
-		h = lerpf(h, e[0] + _rauschen.get_noise_2d(z, x) * 1.2, smoothstep(-1.5, 1.5, d))
-	for r in RAMPEN:
-		var s: = _rampe(p, r)
-		if s[1] > -0.05 and s[1] < 1.08:
-			var oben: float = lerpf(r[0].y, r[1].y, clampf(s[1], 0.0, 1.0))
-			h = lerpf(h, oben, 1.0 - smoothstep(r[2] * 0.5, r[2] * 0.5 + 3.0, s[0]))
-	return h
-
-
-static func _gelaende(w: World):
-	var nx: = int((X1 - X0) / SCHRITT) + 1
-	var nz: = int((Z1 - Z0) / SCHRITT) + 1
-	var st: = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for j in nz:
-		for i in nx:
-			var x: = X0 + i * SCHRITT
-			var z: = Z0 + j * SCHRITT
-			st.add_vertex(Vector3(x, hoehe(x, z), z))
-	for j in nz - 1:
-		for i in nx - 1:
-			var a: = j * nx + i
-			for v in [a, a + 1, a + nx, a + 1, a + nx + 1, a + nx]:
-				st.add_index(v)
-	st.generate_normals()
-	var mesh: = st.commit()
-	var m: = ShaderMaterial.new()
-	m.shader = load("res://assets/shaders/wiese.gdshader")
-	m.set_shader_parameter("gras_farbe", load("res://assets/models/felsen/felsen_gras_farbe.jpg"))
-	m.set_shader_parameter("gras_normale", load("res://assets/models/felsen/felsen_gras_normal.png"))
-	m.set_shader_parameter("erde_farbe", Lib.tex("ground_alb.jpg"))
-	m.set_shader_parameter("erde_normale", Lib.tex("ground_nrm.jpg"))
-	var mi: = MeshInstance3D.new()
-	mi.name = "gelaende"
-	mi.mesh = mesh
-	mi.material_override = m
-	var sb: = StaticBody3D.new()
-	var cs: = CollisionShape3D.new()
-	cs.shape = mesh.create_trimesh_shape()
-	sb.add_child(cs)
-	sb.add_child(mi)
-	w.nav.add_child(sb)
+	w.spawn("x_beginn", ort(0, 1.6, 0.9) + Vector3(0, 0.2, 0), 0.0)
+	w.bonfire("x_start", ort(0, 1.2, 1.9), "Testwiese")
+	w.bonfire("x_kirche", ort(TERRASSE, 0.6, 0.7), "Vor der Wiesenkirche")
+	w.bonfire("x_hoch", ort(HOCH, 2.4, 1.5), "Über der Klippe")
+	for g in GEGNER:
+		w.enemy(g[0], ort(g[1], g[2], g[3]) + Vector3(0, 0.3, 0), PI)
 
 
 # ---------------------------------------------------------------- Felsen
 
-# Setzt die Felsen und gibt [Netz, Lagen] zurück
-static func _felsen(w: World) -> Array:
+static func _netz() -> Mesh:
 	var quelle: = Lib.model(FELS)
 	var netz: Mesh = quelle.find_children("*", "MeshInstance3D", true, false)[0].mesh
 	quelle.free()
-	var lagen: Array[Transform3D] = []
-	var r: = RandomNumberGenerator.new()
-	r.seed = 26663
-	var lege: = func(x: float, y: float, z: float, yaw: float, s: float, kipp: = 0.12):
-		var b: = Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, r.randf_range(-kipp, kipp)) * Basis(Vector3.BACK, r.randf_range(-kipp, kipp))
-		lagen.append(Transform3D(b.scaled(Vector3(s, s * r.randf_range(0.9, 1.15), s)), Vector3(x, y, z)))
+	return netz
 
-	# Klippen entlang der Kanten der Hochebenen
-	for e in EBENEN:
-		var u: Array = e[1]
-		for i in u.size():
-			var a: Vector2 = u[i]
-			var b: Vector2 = u[(i + 1) % u.size()]
-			var lang: = a.distance_to(b)
-			var t: = (b - a) / lang
-			var aussen: = Vector2(t.y, -t.x)
-			if Geometry2D.is_point_in_polygon((a + b) / 2.0 + aussen, PackedVector2Array(u)):
-				aussen = -aussen
-			var weg: = 0.0
-			while weg < lang:
-				var p: Vector2 = a + t * weg + aussen * r.randf_range(0.2, 1.4)
-				weg += r.randf_range(5.0, 6.5)
-				if p.x < X0 + 20 or p.x > X1 - 20 or p.y > Z1 - 20:
-					continue
-				if RAMPEN.any(func(ra): var s = _rampe(p, ra); return s[1] > 0.0 and s[1] < 1.05 and s[0] < ra[2] * 0.5 + 4.5):
-					continue
-				var unten: = hoehe(p.x + aussen.x * 6.0, p.y + aussen.y * 6.0)
-				var oben: float = e[0]
-				var wand: = oben - unten
-				if wand < 1.5:
-					continue
-				var s: = clampf((wand + 1.5) / 5.4, 1.0, 2.1) * r.randf_range(0.9, 1.15)
-				var yaw: = -atan2(t.y, t.x) + r.randf_range(-0.35, 0.35) + (PI if r.randf() < 0.5 else 0.0)
-				lege.call(p.x, oben + 0.35 - 2.1 * s + r.randf_range(-0.3, 0.5), p.y, yaw, s)
-				if wand > 9.0:
-					var q: = p + aussen * r.randf_range(1.0, 3.0)
-					lege.call(q.x, unten + r.randf_range(0.5, 2.5), q.y, yaw + r.randf_range(-0.8, 0.8), r.randf_range(1.3, 1.8), 0.25)
 
-	# Flanken der Aufgänge
-	for ra in RAMPEN:
-		var a: Vector3 = ra[0]
-		var b: Vector3 = ra[1]
-		var t: = Vector2(b.x - a.x, b.z - a.z).normalized()
-		for seite in [-1.0, 1.0]:
-			for k in [0.45, 0.66, 0.86]:
-				var m: Vector3 = a.lerp(b, k)
-				var p: Vector2 = Vector2(m.x, m.z) + Vector2(-t.y, t.x) * seite * (ra[2] * 0.5 + 3.2)
-				lege.call(p.x, m.y - 2.2, p.y, -atan2(t.y, t.x) + r.randf_range(-0.3, 0.3), r.randf_range(1.05, 1.35))
-
-	# einzelne Gruppen: ein großer Brocken, kleinere darum, teils eingesunken
-	for g in GRUPPEN:
-		for i in int(g[3]):
-			var s: float = g[2] * (1.0 if i == 0 else r.randf_range(0.45, 0.75))
-			var w_: float = r.randf_range(0, TAU)
-			var p: Vector2 = Vector2(g[0], g[1]) + Vector2(cos(w_), sin(w_)) * (0.0 if i == 0 else r.randf_range(3.5, 6.0) * g[2])
-			lege.call(p.x, hoehe(p.x, p.y) + r.randf_range(0.0, 0.9) * s, p.y, r.randf_range(0, TAU), s, 0.3)
-
-	# Gebirgsrand rundherum
-	var ecken: = [Vector2(X0 + 16, Z0 + 26), Vector2(X1 - 16, Z0 + 26), Vector2(X1 - 16, Z1 - 16), Vector2(X0 + 16, Z1 - 16)]
-	for i in 4:
-		var a: Vector2 = ecken[i]
-		var b: Vector2 = ecken[(i + 1) % 4]
-		var weg: = 0.0
-		while weg < a.distance_to(b):
-			var p: Vector2 = a.move_toward(b, weg)
-			var s: = r.randf_range(2.8, 4.4)
-			weg += s * 4.6
-			var yaw: = -atan2(b.y - a.y, b.x - a.x) + r.randf_range(-0.4, 0.4)
-			lege.call(p.x, hoehe(p.x, p.y) + r.randf_range(0.4, 1.2) * s, p.y, yaw, s, 0.2)
-			var aussen: = (b - a).normalized().orthogonal() * -1.0
-			if aussen.dot(p - Vector2(0, 90)) < 0.0:
-				aussen = -aussen
-			var q: = p + aussen * r.randf_range(7.0, 12.0)
-			lege.call(q.x, hoehe(q.x, q.y) + r.randf_range(2.2, 3.4) * s, q.y, yaw + r.randf_range(-1, 1), s * r.randf_range(0.9, 1.3), 0.3)
-
-	var ecken_netz: = netz.get_faces()
+static func _felsen(w: World, netz: Mesh, lagen: Array[Transform3D], fest: bool):
+	var flaechen: = netz.get_faces()
+	# "dynamic": nicht zusammenfassen (so wählt Godot die Detailstufe je Fels) und keine zweite Kamerawand
+	var halter: = Node3D.new()
+	halter.name = "felsen" if fest else "felsen_ferne"
+	halter.set_meta("dynamic", true)
+	w.deco.add_child(halter)
 	var sb: = StaticBody3D.new()
 	w.nav.add_child(sb)
+	# Grasboden im Ton der Halme
+	var stoff: ShaderMaterial = netz.surface_get_material(0).duplicate()
+	stoff.set_shader_parameter("gras_ton", Vector3(0.55, 0.95, 0.42))
 	for tf in lagen:
 		var mi: = MeshInstance3D.new()
 		mi.mesh = netz
+		mi.material_override = stoff
 		mi.transform = tf
-		w.deco.add_child(mi)
-		# Kollision fertig verrechnet: ungleich skalierte Formen mag die Physik nicht
+		mi.lod_bias = 4.0
+		halter.add_child(mi)
+		if not fest:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			continue
+		# Kollision fertig verrechnet: ungleich gestreckte Formen mag die Physik nicht
 		var cs: = CollisionShape3D.new()
 		var sh: = ConcavePolygonShape3D.new()
-		sh.set_faces(tf * ecken_netz)
+		sh.set_faces(tf * flaechen)
 		cs.shape = sh
 		sb.add_child(cs)
-	return [netz, lagen]
 
 
-static func _rand(w: World):
-	var mx: = (X0 + X1) / 2.0
-	var mz: = (Z0 + 26.0 + Z1 - 16.0) / 2.0
-	for x in [X0 + 17.0, X1 - 17.0]:
-		w.blocker(Vector3(x, 25, mz), Vector3(1, 60, Z1 - Z0))
-	for z in [Z0 + 27.0, Z1 - 17.0]:
-		w.blocker(Vector3(mx, 25, z), Vector3(X1 - X0, 60, 1))
+# Unerreichbare Tafelberge am Horizont, aus demselben Fels
+static func _ferne(r: RandomNumberGenerator) -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	for i in 15:
+		var a: = i * TAU / 15.0 + r.randf_range(-0.12, 0.12)
+		var d: = r.randf_range(400.0, 620.0)
+		var s: = r.randf_range(16.0, 38.0)
+		var hoch: = s * r.randf_range(0.7, 1.1)
+		var b: = Basis(Vector3.UP, r.randf_range(0, TAU)).scaled(Vector3(s, hoch, s))
+		# Unterseite immer tief im Dunst
+		out.append(Transform3D(b, Vector3(-20 + sin(a) * d, hoch * 3.0 - 70.0, 70 + cos(a) * d)))
+	return out
+
+
+# Höchste Oberfläche aller großen Felsen in ein Raster schreiben (für Gras und Gegner)
+static func _raster(netz: Mesh, lagen: Array[Transform3D]):
+	_h.resize(NX * NZ)
+	_h.fill(-1000.0)
+	_wer.resize(NX * NZ)
+	_wer.fill(-1)
+	var a: = netz.surface_get_arrays(0)
+	var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	for f in lagen.size():
+		var v: PackedVector3Array = lagen[f] * (a[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+		for t in range(0, idx.size(), 3):
+			var p: = v[idx[t]]
+			var q: = v[idx[t + 1]]
+			var s: = v[idx[t + 2]]
+			var n: = (s - p).cross(q - p)   # Godot: Vorderseite im Uhrzeigersinn
+			if n.y <= 0.0001:
+				continue
+			var gx: = -n.x / n.y
+			var gz: = -n.z / n.y
+			var j0: = maxi(ceili((minf(p.z, minf(q.z, s.z)) - Z0) / ZELLE), 0)
+			var j1: = mini(floori((maxf(p.z, maxf(q.z, s.z)) - Z0) / ZELLE), NZ - 1)
+			for j in range(j0, j1 + 1):
+				var z: = Z0 + j * ZELLE
+				var l: = 1e9
+				var m: = -1e9
+				for k in 3:
+					var c: = p if k == 0 else (q if k == 1 else s)
+					var d: = q if k == 0 else (s if k == 1 else p)
+					if (c.z <= z) != (d.z <= z):
+						var x: = c.x + (z - c.z) / (d.z - c.z) * (d.x - c.x)
+						l = minf(l, x)
+						m = maxf(m, x)
+				var zeile: = j * NX
+				for i in range(maxi(ceili((l - X0) / ZELLE), 0), mini(floori((m - X0) / ZELLE), NX - 1) + 1):
+					var y: = p.y + gx * (X0 + i * ZELLE - p.x) + gz * (z - p.z)
+					if y > _h[zeile + i]:
+						_h[zeile + i] = y
+						_wer[zeile + i] = f * 4096 + t / 3
+
+
+static func hoehe(x: float, z: float) -> float:
+	var i: = clampi(roundi((x - X0) / ZELLE), 0, NX - 1)
+	var j: = clampi(roundi((z - Z0) / ZELLE), 0, NZ - 1)
+	return _h[j * NX + i]
 
 
 # ---------------------------------------------------------------- Kirche
 
+# Portal zur offenen Seite der Terrasse
+static func _kirche_lage() -> Transform3D:
+	var o: = ort(TERRASSE, KIRCHPLATZ.x, KIRCHPLATZ.z)
+	var b: = Basis(Vector3.UP, deg_to_rad(LAGEN[TERRASSE][1] + 90.0))
+	# Boden knapp über die höchste Stelle darunter; das Fundament reicht 7 m tief
+	for x in range(-16, 17, 2):
+		for z in range(-16, 19, 2):
+			var p: = o + b * Vector3(x, 0, z)
+			o.y = maxf(o.y, hoehe(p.x, p.z))
+	return Transform3D(b, o + Vector3(0, 0.05, 0))
+
+
 static func _kirche(w: World):
-	var o: = Vector3(KIRCHE_MITTE.x, KIRCHE_HOEHE, KIRCHE_MITTE.y)
-	w.kulisse(KIRCHE, Transform3D(Basis(Vector3.UP, PI), o + Vector3(0, 0.04, 0)))
-	w.glow(o + Vector3(0, 3.6, 9), Color(1.0, 0.66, 0.34), 2.4, 14.0)
-	for z in [-7.5, 3.0]:
-		w.glow(o + Vector3(0, 10.4, z), Color(1.0, 0.62, 0.32), 4.0, 22.0)
-	for sx in [-1.0, 1.0]:
-		w.torch(o + Vector3(sx * 6.4, 3.0, -16.4))
+	var t: = _kirche_lage()
+	w.kulisse(KIRCHE, t)
+	w.glow(t * Vector3(0, 3.6, -9), Color(1.0, 0.66, 0.34), 2.4, 14.0)
+	for z in [7.5, -3.0]:
+		w.glow(t * Vector3(0, 10.4, z), Color(1.0, 0.62, 0.32), 4.0, 22.0)
 
 
 # ---------------------------------------------------------------- Gras
 
-static func _frei(p: Vector2) -> bool:   # nicht in der Kirche
-	var k: = (p - KIRCHE_MITTE).abs()
-	return k.x > 17.0 or k.y > 17.5
-
-
-static func _gras(w: World, felsen: Array):
-	var sorten: = ["v_wald_gras1", "v_wald_gras2", "v_hub_gras1", "v_hub_blume1", "v_hub_blume2"]
-	var anteil: = [42, 52, 3, 2, 1]
-	var gruppen: = {}
-	var r: = RandomNumberGenerator.new()
-	r.seed = 4711
-	var setze: = func(p: Vector3, s: float):
-		var zahl: = r.randi() % 100
-		var n: = 0
-		while zahl >= anteil[n]:
-			zahl -= anteil[n]
-			n += 1
-		var key: = [n, int(floor(p.x / 24.0)), int(floor(p.z / 24.0))]
-		if not gruppen.has(key):
-			gruppen[key] = []
-		var b: = Basis(Vector3.UP, r.randf_range(0, TAU)).scaled(Vector3(s, s * r.randf_range(0.8, 1.25), s))
-		gruppen[key].append(Transform3D(b, p))
-
-	var dichte: float = [0.55, 1.0, 1.25][Gfx.v("g_plants")]
-	var zelle: = 0.92 / sqrt(dichte)
-	var z: = Z0 + 26.0
-	while z < Z1 - 16.0:
-		var x: = X0 + 16.0
-		while x < X1 - 16.0:
-			var p: = Vector2(x + r.randf_range(0, zelle), z + r.randf_range(0, zelle))
-			x += zelle
-			var y: = hoehe(p.x, p.y)
-			if absf(hoehe(p.x + 0.8, p.y) - y) > 0.6 or absf(hoehe(p.x, p.y + 0.8) - y) > 0.6 or not _frei(p):
-				continue
-			setze.call(Vector3(p.x, y - 0.04, p.y), r.randf_range(0.75, 1.3))
-		z += zelle
-
-	# Gras auf den ebenen Felsdecken, dort wo die Textur Gras zeigt
-	var punkte: = _decke(felsen[0])
-	for tf in felsen[1]:
-		var s: float = tf.basis.x.length()
-		for i in mini(int(14.0 * s * s * dichte), 90):
-			var e: Array = punkte[r.randi() % punkte.size()]
-			var n: Vector3 = (tf.basis * e[1]).normalized()
-			var p: Vector3 = tf * e[0]
-			if n.y > 0.85 and p.y > hoehe(p.x, p.z) and _frei(Vector2(p.x, p.z)):
-				setze.call(p - Vector3(0, 0.05, 0), r.randf_range(0.6, 0.95))
-
-	for key in gruppen:
-		Flora.multi(w, Flora.mesh(sorten[key[0]]), gruppen[key], 55.0)
-
-
-# Punkte auf der Grasfläche des Felsnetzes: [Ort, Normale], nach Fläche gezogen
-static func _decke(netz: Mesh) -> Array:
+static func _gras(w: World, netz: Mesh):
 	var a: = netz.surface_get_arrays(0)
-	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
 	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
 	var maske: Image = load("res://assets/models/felsen/felsen_gras_maske.png").get_image()
 	if maske.is_compressed():
 		maske.decompress()
+	var mb: = maske.get_width() - 1
+	var zurueck: Array[Transform3D] = []
+	for i in LAGEN.size():
+		zurueck.append(lage(i).affine_inverse())
+	var kirche: = _kirche_lage().affine_inverse()
 	var r: = RandomNumberGenerator.new()
-	r.seed = 99
-	var out: = []
-	for t in range(0, idx.size(), 3):
-		var i: = idx[t]
-		var j: = idx[t + 1]
-		var k: = idx[t + 2]
-		var flaeche: = (v[j] - v[i]).cross(v[k] - v[i]).length() * 0.5
-		for q in int(flaeche * 6.0 + r.randf()):
-			var u: = r.randf()
-			var s: = r.randf()
-			if u + s > 1.0:
-				u = 1.0 - u
-				s = 1.0 - s
-			var c: Vector2 = uv[i] * (1.0 - u - s) + uv[j] * u + uv[k] * s
-			var px: = Vector2i(int(fposmod(c.x, 1.0) * (maske.get_width() - 1)), int(fposmod(c.y, 1.0) * (maske.get_height() - 1)))
-			if maske.get_pixelv(px).r > 0.6:
-				out.append([v[i] * (1.0 - u - s) + v[j] * u + v[k] * s, (n[i] + n[j] + n[k]).normalized()])
-	return out
+	r.seed = 4711
+	# Grundbestand bis in die Ferne, dazwischen dichter Bewuchs nur in der Nähe
+	var dicht: int = [1, 3, 5][Gfx.v("g_plants")]
+	var fern: = {}
+	var nah: = {}
+	for j in range(1, NZ - 1):
+		for i in range(1, NX - 1):
+			var c: = j * NX + i
+			if _wer[c] < 0:
+				continue
+			# Gefälle aus den Nachbarn, an Kanten und Wänden kein Gras
+			var gx: = (_h[c + 1] - _h[c - 1]) / (2.0 * ZELLE)
+			var gz: = (_h[c + NX] - _h[c - NX]) / (2.0 * ZELLE)
+			if gx * gx + gz * gz > 0.6:
+				continue
+			var p: = Vector3(X0 + i * ZELLE, _h[c], Z0 + j * ZELLE)
+			var f: = _wer[c] >> 12
+			var t: = (_wer[c] & 4095) * 3
+			var q: = Geometry3D.get_triangle_barycentric_coords(zurueck[f] * p, v[idx[t]], v[idx[t + 1]], v[idx[t + 2]])
+			var u: = uv[idx[t]] * q.x + uv[idx[t + 1]] * q.y + uv[idx[t + 2]] * q.z
+			if maske.get_pixel(int(fposmod(u.x, 1.0) * mb), int(fposmod(u.y, 1.0) * mb)).r < 0.45:
+				continue
+			var k: = (kirche * p).abs()
+			if k.x < 16.6 and k.z < 17.6:
+				continue
+			for g in 2 + dicht:
+				var dx: = r.randf_range(-0.5, 0.5) * ZELLE
+				var dz: = r.randf_range(-0.5, 0.5) * ZELLE
+				var zahl: = r.randi() % 100
+				var sorte: = 0 if zahl < 45 else 1
+				if g == 0 and zahl > 95:
+					sorte = 2 + zahl % 3
+				var ziel: = fern if g < 2 else nah
+				var key: = Vector3i(sorte, int(floor(p.x / 20.0)), int(floor(p.z / 20.0)))
+				if not ziel.has(key):
+					ziel[key] = []
+				var s: = r.randf_range(0.8, 1.25)
+				var b: = Basis(Vector3.UP, r.randf_range(0, TAU)).scaled(Vector3(s * 1.4, s * r.randf_range(0.75, 1.2), s * 1.4))
+				ziel[key].append(Transform3D(b, p + Vector3(dx, gx * dx + gz * dz - 0.05, dz)))
+	const SORTEN: = ["v_wald_gras1", "v_wald_gras2", "v_hub_gras1", "v_hub_blume1", "v_hub_blume2"]
+	for key in fern:
+		Flora.multi(w, Flora.mesh(SORTEN[key.x]), fern[key], 85.0)
+	for key in nah:
+		Flora.multi(w, Flora.mesh(SORTEN[key.x]), nah[key], 24.0)
