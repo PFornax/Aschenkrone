@@ -191,6 +191,12 @@ func _label(parent: Node, text: String, sz: = 18, col: = Color(0.86, 0.83, 0.75)
 	parent.add_child(l)
 	return l
 
+# Kleines Wertzeichen links neben Text (gleiche Bilder wie im HUD).
+func _value_icon(parent: Node, kind: String, px: = 20.0, col: = Color(0, 0, 0, 0)) -> Control:
+	var ic: = UIIcon.new(kind, px, col)
+	parent.add_child(ic)
+	return ic
+
 func _panel(anchor_x: float, w: float) -> VBoxContainer:
 	var s = get_viewport().get_visible_rect().size
 	var pc = preload("res://scripts/center_panel.gd").new()
@@ -666,7 +672,19 @@ func level_up(id: String):
 	for i in n:
 		cost += G.level_cost(G.S.level + i)
 	var next_cost = G.level_cost(G.S.level + n)
-	_label(v, G.t("Stufe %d → %d      Runen: %d      Kosten: %d      Nächste Stufe: %d") % [G.S.level, G.S.level + n, G.S.runes, cost, next_cost], 18, Color(0.9, 0.87, 0.75), true)
+	var sum = HBoxContainer.new()
+	sum.alignment = BoxContainer.ALIGNMENT_CENTER
+	sum.add_theme_constant_override("separation", 7)
+	v.add_child(sum)
+	var sum_parts = [["level", G.t("Stufe %d → %d") % [G.S.level, G.S.level + n]], ["runes", G.t("Runen: %d") % G.S.runes],
+		["runes", G.t("Kosten: %d") % cost], ["level", G.t("Nächste Stufe: %d") % next_cost]]
+	for i in sum_parts.size():
+		if i > 0:
+			var gap = Control.new()
+			gap.custom_minimum_size = Vector2(14, 0)
+			sum.add_child(gap)
+		_value_icon(sum, sum_parts[i][0], 20.0)
+		_label(sum, sum_parts[i][1], 18, Color(0.9, 0.87, 0.75)).autowrap_mode = TextServer.AUTOWRAP_OFF
 	v.add_child(HSeparator.new())
 	var h = HBoxContainer.new()
 	h.add_theme_constant_override("separation", 28)
@@ -687,9 +705,11 @@ func level_up(id: String):
 	var first: Button = null
 	for k in G.STAT_NAMES:
 		var row = HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
 		left.add_child(row)
+		_value_icon(row, k, 22.0)
 		var name_l = _label(row, G.STAT_NAMES[k], 19)
-		name_l.custom_minimum_size = Vector2(130, 0)
+		name_l.custom_minimum_size = Vector2(108, 0)
 		name_l.tooltip_text = G.STAT_DESC[k]
 		var minus = Button.new()
 		minus.text = "–"
@@ -717,11 +737,16 @@ func level_up(id: String):
 		row.add_child(plus)
 		if first == null and not plus.disabled:
 			first = plus
-	var rows = [["Leben", G.max_hp(), G.max_hp(newst)], ["Mana", G.max_mp(), G.max_mp(newst)], ["Ausdauer", G.max_stam(), G.max_stam(newst)], 
-		["Traglast", int(G.max_load()), int(G.max_load(newst))], ["Angriffskraft", int(G.attack_power()), int(G.attack_power("", -1, newst))], 
-		["Zauberkraft %", int(G.spell_power() * 100), int(G.spell_power() * 100 * (1.0 + max(0, newst["int"] - 8) * 0.055) / (1.0 + max(0, G.stat("int") - 8) * 0.055))]]
+	var rows = [["Leben", G.max_hp(), G.max_hp(newst), "hp"], ["Mana", G.max_mp(), G.max_mp(newst), "mp"], ["Ausdauer", G.max_stam(), G.max_stam(newst), "stamina"], 
+		["Traglast", int(G.max_load()), int(G.max_load(newst)), "weight"], ["Angriffskraft", int(G.attack_power()), int(G.attack_power("", -1, newst)), "attack"], 
+		["Zauberkraft %", int(G.spell_power() * 100), int(G.spell_power() * 100 * (1.0 + max(0, newst["int"] - 8) * 0.055) / (1.0 + max(0, G.stat("int") - 8) * 0.055)), "magic"]]
 	for r in rows:
-		for cell in [_label(right, r[0], 18), _label(right, str(r[1]), 18, Color(0.7, 0.7, 0.7)), 
+		var head = HBoxContainer.new()
+		head.add_theme_constant_override("separation", 6)
+		right.add_child(head)
+		_value_icon(head, r[3], 18.0)
+		_label(head, r[0], 18).autowrap_mode = TextServer.AUTOWRAP_OFF
+		for cell in [_label(right, str(r[1]), 18, Color(0.7, 0.7, 0.7)), 
 				_label(right, "→ " + str(r[2]), 18, Color(0.55, 0.8, 1.0) if r[2] != r[1] else Color(0.8, 0.8, 0.8))]:
 
 			cell.autowrap_mode = TextServer.AUTOWRAP_OFF
@@ -1057,9 +1082,19 @@ func inventory(back: Callable, pause: = false):
 	var foot = HBoxContainer.new()
 	foot.add_theme_constant_override("separation", 20)
 	v.add_child(foot)
-	var st = _label(foot, G.t("Traglast %.0f / %.0f  →  %s      Runen %d      Glutsteine %d") % [G.equip_weight(), G.max_load(), G.t(G.weight_name()), S.runes, S.glut], 17, Color(0.75, 0.72, 0.65))
-	st.autowrap_mode = TextServer.AUTOWRAP_OFF
-	st.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var info = HBoxContainer.new()
+	info.add_theme_constant_override("separation", 6)
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	foot.add_child(info)
+	var foot_parts = [["weight", G.t("Traglast %.0f / %.0f  →  %s") % [G.equip_weight(), G.max_load(), G.t(G.weight_name())]],
+		["runes", G.t("Runen %d") % S.runes], ["ember", G.t("Glutsteine %d") % S.glut]]
+	for i in foot_parts.size():
+		if i > 0:
+			var gap = Control.new()
+			gap.custom_minimum_size = Vector2(14, 0)
+			info.add_child(gap)
+		_value_icon(info, foot_parts[i][0], 20.0)
+		_label(info, foot_parts[i][1], 17, Color(0.75, 0.72, 0.65)).autowrap_mode = TextServer.AUTOWRAP_OFF
 	var bb = Button.new()
 	bb.text = "Zurück"
 	bb.custom_minimum_size = Vector2(220, 40)
@@ -1082,14 +1117,23 @@ func _status(parent: Node):
 	g.add_theme_constant_override("h_separation", 16)
 	g.add_theme_constant_override("v_separation", 0)
 	v.add_child(g)
-	var rows: = [["Stufe", S.level], ["Runen", S.runes], ["", ""]]
+	var rows: = [["Stufe", S.level, "level"], ["Runen", S.runes, "runes"], ["", "", ""]]
 	for k in G.STAT_NAMES:
-		rows.append([G.STAT_NAMES[k], G.stat(k)])
-	rows.append_array([["", ""], ["Leben", G.max_hp()], ["Mana", G.max_mp()], ["Ausdauer", G.max_stam()],
-		["Angriffskraft", int(G.attack_power())], ["Schutz %", int(G.defense() * 100)],
-		["Gewicht", "%.0f / %.0f" % [G.equip_weight(), G.max_load()]]])
+		rows.append([G.STAT_NAMES[k], G.stat(k), k])
+	rows.append_array([["", "", ""], ["Leben", G.max_hp(), "hp"], ["Mana", G.max_mp(), "mp"], ["Ausdauer", G.max_stam(), "stamina"],
+		["Angriffskraft", int(G.attack_power()), "attack"], ["Schutz %", int(G.defense() * 100), "defense"],
+		["Gewicht", "%.0f / %.0f" % [G.equip_weight(), G.max_load()], "weight"]])
 	for r in rows:
-		var name_l: = _label(g, r[0], 18)
+		if r[0] == "":
+			_label(g, "", 18)
+			_label(g, "", 18)
+			continue
+		var head = HBoxContainer.new()
+		head.add_theme_constant_override("separation", 6)
+		head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		g.add_child(head)
+		_value_icon(head, r[2], 18.0)
+		var name_l: = _label(head, r[0], 18)
 		name_l.autowrap_mode = TextServer.AUTOWRAP_OFF
 		name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var val: = _label(g, str(r[1]), 18, Color(0.95, 0.92, 0.85))
@@ -1648,6 +1692,8 @@ func settings(back: Callable, p: = false):
 		cfg.cam_turn = not cfg.cam_turn, back, p)
 	var dist_names = ["Nah", "Mittel", "Weit"]
 	_slider(list, "cam_dist", "Kameraabstand", 0, dist_names.size() - 1, 1, func(x): return G.t(dist_names[clampi(roundi(x), 0, dist_names.size() - 1)]))
+	var blood_names = ["Wenig", "Mittel", "Viel"]
+	_slider(list, "blood", "Blutmenge", 0, blood_names.size() - 1, 1, func(x): return G.t(blood_names[clampi(roundi(x), 0, blood_names.size() - 1)]))
 
 	_section(list, "Anzeige")
 	_selector(list, "window", "Anzeigemodus", "Vollbild" if cfg.fullscreen else "Fenster", func(_d):

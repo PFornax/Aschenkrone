@@ -28,6 +28,8 @@ static func pmat(col: Color, add: = true, tex: = "soft.png") -> StandardMaterial
 	m.vertex_color_use_as_albedo = true
 	if not add:
 		m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	if tex == "blood_mist.png":
+		m.disable_fog = true
 	mats[k] = m
 	return m
 
@@ -170,124 +172,282 @@ static func burst(parent: Node, pos: Vector3, col: Color, n: int, speed: float, 
 	_spawn(parent, e, pos, life * 1.8 + 0.35)
 
 static func blood(parent: Node, pos: Vector3, dir: Vector3):
-	blood_burst(parent, pos, dir, 34, 1.0)
-	_blood_stain(parent, pos, dir)
+	blood_burst(parent, pos, dir, 46, 1.15)
+	blood_stain(parent, pos, dir)
 
-# Kraeftige Blutfontaine ohne Bodenfleck (fuer zusaetzliche Treffer-Effekte).
+# Blut-Textur laden. Fehlt sie noch (nicht importiert), auf alte Textur + Rottoenung zurueckfallen,
+# damit niemals weisse Flaechen erscheinen.
+static func _btex(tex: String) -> Dictionary:
+	var ck = "btex|" + tex
+	if mats.has(ck):
+		return mats[ck]
+	var path = "res://assets/tex/" + tex
+	var out = {}
+	if ResourceLoader.exists(path):
+		var t = load(path)
+		if t != null:
+			out = {"tex": t, "tint": Color(1, 1, 1, 1)}
+	if out.is_empty() and FileAccess.file_exists(path):
+		# Noch nicht importiert: PNG direkt von der Platte laden, geht ohne Import.
+		var img = Image.load_from_file(ProjectSettings.globalize_path(path))
+		if img != null:
+			out = {"tex": ImageTexture.create_from_image(img), "tint": Color(1, 1, 1, 1)}
+	if out.is_empty():
+		if tex == "blood_orm.png":
+			out = {"tex": null, "tint": Color(1, 1, 1, 1)}
+		else:
+			var old = "droplet.png" if tex == "blood_drop.png" else "gore.png"
+			var r = 0.42 if tex == "blood_pool.png" else 0.55
+			out = {"tex": Lib.tex(old), "tint": Color(r, 0.03, 0.035, 1.0)}
+	mats[ck] = out
+	return out
+
+# Harte, deckende Blut-Struktur (Alpha-Scissor): keine weichen, halbtransparenten Raender.
+static func bmat(tex: String) -> StandardMaterial3D:
+	var k = "bmat|" + tex
+	if mats.has(k):
+		return mats[k]
+	var bt = _btex(tex)
+	var m = StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	m.alpha_scissor_threshold = 0.45
+	m.albedo_texture = bt.tex
+	m.albedo_color = bt.tint * Color(1.0, 1.0, 1.0, 1.0)
+	m.disable_fog = true
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.billboard_keep_scale = true
+	m.particles_anim_h_frames = 1
+	m.particles_anim_v_frames = 1
+	m.vertex_color_use_as_albedo = true
+	mats[k] = m
+	return m
+
+static func _blood_ramp() -> Gradient:
+	if ramps.has("blood_opaque"):
+		return ramps["blood_opaque"]
+	var g = Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.04, 0.86, 1.0])
+	g.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0)])
+	ramps["blood_opaque"] = g
+	return g
+
+static func bparticles(n: int, size: float, life: float, tex: String, align: bool = false, aspect: = 1.0) -> CPUParticles3D:
+	var p = CPUParticles3D.new()
+	var q = QuadMesh.new()
+	q.size = Vector2(size * 2.0, size * 2.0 * aspect)
+	q.material = bmat(tex)
+	p.mesh = q
+	p.amount = n
+	p.lifetime = life
+	p.color_ramp = _blood_ramp()
+	p.scale_amount_curve = _curve("blood_fly", [[0.0, 0.9], [0.15, 1.0], [1.0, 1.0]])
+	p.scale_amount_min = 0.78
+	p.scale_amount_max = 1.25
+	if align:
+		# Tropfen entlang der Flugbahn ausrichten (laengerer Schweif in Bewegungsrichtung)
+		p.particle_flag_align_y = true
+		p.angle_min = 0.0
+		p.angle_max = 0.0
+	else:
+		p.angle_min = -180.0
+		p.angle_max = 180.0
+	return p
+
+# Elden-Ring-Stil: harter, dunkelroter Schwall mit gerichtetem Strahl.
+# Blutmenge aus den Einstellungen: 0 = wenig, 1 = mittel, 2 = viel
+static func blood_level() -> int:
+	return clampi(int(G.cfg.get("blood", 1)), 0, 2)
+
 static func blood_burst(parent: Node, pos: Vector3, dir: Vector3, n: = 40, power: = 1.0):
-	var d = (dir + Vector3(0, 0.35, 0)).normalized()
+	var d = (dir + Vector3(0, 0.5, 0)).normalized()
+	var lv: int = blood_level()
+	var nm: float = [0.5, 1.0, 1.65][lv]
+	var sm: float = [0.85, 1.0, 1.18][lv]
 	var pwr = power * randf_range(0.85, 1.25)
+	n = int(n * 1.35 * nm)
 	# Einsatzpunkt und -hoehe leicht streuen, damit nicht jeder Treffer gleich aussieht
 	pos += Vector3(randf_range(-0.18, 0.18), randf_range(-0.15, 0.15), randf_range(-0.18, 0.18))
-	# Zentraler Blutspritzer: zufaellige Textur, Groesse, Drehung
-	var use_gore = randf() < 0.45
-	var s = particles(Color(0.3, 0.007, 0.005, 0.96) if use_gore else Color(0.62, 0.46, 0.46, 0.95), 1 + int(randf() < 0.4), randf_range(0.26, 0.42) * pwr, randf_range(0.26, 0.36), false, "gore.png" if use_gore else "bloodsplat.png")
+	# Startpunkt leicht in Schlagrichtung, damit der Schwall aus der Wunde kommt
+	pos += d * 0.12
+	# 1. Kurzer, dunkler Spritzer-Kern direkt am Einschlag (kein grosses Schild)
+	var s = bparticles(1 + int(randf() < 0.6), randf_range(0.16, 0.26) * pwr * sm, 0.09, "blood_splat_2.png")
 	s.one_shot = true
-	s.explosiveness = 0.85
+	s.explosiveness = 1.0
 	s.direction = d
-	s.spread = randf_range(18, 38)
-	s.initial_velocity_min = 0.4
-	s.initial_velocity_max = randf_range(1.3, 2.2) * pwr
-	s.gravity = Vector3(0, -2.5, 0)
-	s.damping_min = 1.0
-	s.damping_max = 2.5
-	s.angular_velocity_min = -70.0
-	s.angular_velocity_max = 70.0
-	s.scale_amount_min = 0.65
-	s.scale_amount_max = 1.35
-	_spawn(parent, s, pos, 0.75)
-	# Schnelle Tropfen
-	var p = particles(Color(0.32, 0.006, 0.005, 1.0), n, randf_range(0.048, 0.07) * pwr, 0.8, false, "droplet.png")
+	s.spread = randf_range(10, 20)
+	s.initial_velocity_min = 1.0
+	s.initial_velocity_max = randf_range(2.2, 3.4) * pwr
+	s.gravity = Vector3(0, -4.0, 0)
+	s.damping_min = 2.0
+	s.damping_max = 4.0
+	_spawn(parent, s, pos, 0.22)
+	# 1b. Kurzer Spritzschleier direkt am Einschlag
+	var sw = bparticles([2, 3, 4][lv], randf_range(0.32, 0.46) * pwr * sm, 0.16, "blood_spray.png", true, 1.6)
+	sw.one_shot = true
+	sw.explosiveness = 1.0
+	sw.direction = d
+	sw.spread = randf_range(8, 16)
+	sw.initial_velocity_min = 1.5 * pwr
+	sw.initial_velocity_max = randf_range(3.0, 4.5) * pwr
+	sw.gravity = Vector3(0, -4.0, 0)
+	sw.damping_min = 1.5
+	sw.damping_max = 3.0
+	_spawn(parent, sw, pos, 0.26)
+	# 1c. Radialer Spritzer rund um die Wunde: bleibt sichtbar, auch wenn der Schlag vom Betrachter weg geht
+	var rr = bparticles(max(8, int(n * 0.6)), randf_range(0.016, 0.032) * pwr * sm, 0.7, "blood_drop.png", true, 1.7)
+	rr.one_shot = true
+	rr.explosiveness = 0.97
+	rr.direction = d
+	rr.spread = 180
+	rr.initial_velocity_min = 1.5 * pwr
+	rr.initial_velocity_max = randf_range(4.5, 5.8) * pwr
+	rr.gravity = Vector3(0, -8, 0)
+	rr.damping_min = 1.2
+	rr.damping_max = 2.8
+	rr.scale_amount_min = 0.55
+	rr.scale_amount_max = 1.4
+	_spawn(parent, rr, pos, 1.0)
+	# 2. Feiner, gerichteter Strahl: lange Tropfenschweife, eng in Schlagrichtung
+	var j = bparticles(max(8, int(n * 0.8)), randf_range(0.028, 0.052) * pwr * sm, 1.05, "blood_streak.png", true, 3.0)
+	j.one_shot = true
+	j.explosiveness = 0.98
+	j.direction = d
+	j.spread = randf_range(7, 13)
+	j.initial_velocity_min = 5.5 * pwr
+	j.initial_velocity_max = randf_range(11.0, 14.0) * pwr
+	j.gravity = Vector3(0, -14, 0)
+	j.damping_min = 0.05
+	j.damping_max = 0.35
+	j.scale_amount_min = 0.6
+	j.scale_amount_max = 1.35
+	_spawn(parent, j, pos, 1.7)
+	# 3. Hauptwolke aus kleinen Tropfen, faechert sich weiter auf
+	var p = bparticles(max(12, int(n * 1.8)), randf_range(0.024, 0.05) * pwr * sm, 1.1, "blood_streak.png", true, 2.2)
 	p.one_shot = true
 	p.explosiveness = 0.96
 	p.direction = d
-	p.spread = randf_range(26, 44)
-	p.initial_velocity_min = 2.2 * pwr
-	p.initial_velocity_max = randf_range(7.8, 9.6) * pwr
-	p.gravity = Vector3(0, -16, 0)
-	p.damping_min = 0.5
-	p.damping_max = 1.8
-	p.scale_amount_min = 0.4
-	p.scale_amount_max = 1.4
-	_spawn(parent, p, pos, 1.5)
-	# Schwere, langsamere Batzen (CC0-Spritzerform, dunkel eingefaerbt)
-	var g = particles(Color(0.3, 0.007, 0.005, 0.95), max(2, int(n * randf_range(0.1, 0.2))), randf_range(0.09, 0.15) * pwr, 0.75, false, "gore.png")
+	p.spread = randf_range(14, 26)
+	p.initial_velocity_min = 2.8 * pwr
+	p.initial_velocity_max = randf_range(7.5, 10.0) * pwr
+	p.gravity = Vector3(0, -13, 0)
+	p.damping_min = 0.2
+	p.damping_max = 0.9
+	p.scale_amount_min = 0.5
+	p.scale_amount_max = 1.5
+	_spawn(parent, p, pos, 1.6)
+	# 4. Feiner Spruehnebel: kleine Tropfen, langsamer, breiter Kegel
+	var sp = bparticles(max(10, int(n * 1.3)), randf_range(0.014, 0.026) * pwr * sm, 0.8, "blood_drop.png", true, 1.7)
+	sp.one_shot = true
+	sp.explosiveness = 0.95
+	sp.direction = d
+	sp.spread = randf_range(18, 34)
+	sp.initial_velocity_min = 1.4 * pwr
+	sp.initial_velocity_max = randf_range(4.2, 6.2) * pwr
+	sp.gravity = Vector3(0, -7, 0)
+	sp.damping_min = 1.0
+	sp.damping_max = 2.5
+	sp.scale_amount_min = 0.5
+	sp.scale_amount_max = 1.3
+	_spawn(parent, sp, pos, 1.1)
+	# 5. Einzelne schwere Tropfen und Fetzen, drehen sich im Flug
+	var g = bparticles(max(2, int(n * randf_range(0.08, 0.14))), randf_range(0.04, 0.08) * pwr * sm, 0.75, "blood_drop.png", false, 1.25)
 	g.one_shot = true
-	g.explosiveness = 0.9
+	g.explosiveness = 0.92
 	g.direction = d
-	g.spread = randf_range(38, 58)
-	g.initial_velocity_min = 0.8 * pwr
-	g.initial_velocity_max = randf_range(3.0, 4.2) * pwr
-	g.gravity = Vector3(0, -14, 0)
-	g.damping_min = 1.0
-	g.damping_max = 2.5
+	g.spread = randf_range(22, 40)
+	g.initial_velocity_min = 1.8 * pwr
+	g.initial_velocity_max = randf_range(5.0, 7.0) * pwr
+	g.gravity = Vector3(0, -15, 0)
+	g.damping_min = 0.6
+	g.damping_max = 1.6
+	g.angular_velocity_min = -220.0
+	g.angular_velocity_max = 220.0
 	g.scale_amount_min = 0.5
-	g.scale_amount_max = 1.5
-	_spawn(parent, g, pos, 1.3)
-	# Dunkelroter Nebel
-	var m = particles(Color(0.18, 0.009, 0.007, 0.34), max(3, int(n * 0.22)), randf_range(0.16, 0.24) * pwr, randf_range(0.45, 0.65), false, "smoke.png")
-	m.one_shot = true
-	m.explosiveness = 0.9
-	m.direction = d
-	m.spread = randf_range(38, 56)
-	m.initial_velocity_min = 0.5 * pwr
-	m.initial_velocity_max = randf_range(2.4, 3.4) * pwr
-	m.gravity = Vector3(0, -3, 0)
-	m.damping_min = 2.0
-	m.damping_max = 4.5
-	m.scale_amount_min = 0.55
-	m.scale_amount_max = 1.2
-	_spawn(parent, m, pos, 1.25)
+	g.scale_amount_max = 1.4
+	_spawn(parent, g, pos, 1.2)
+	var gf = bparticles([1, 2, 3][lv], randf_range(0.06, 0.1) * pwr * sm, 0.7, ["blood_splat_1.png", "blood_splat_2.png", "blood_splat_3.png"][randi() % 3])
+	gf.one_shot = true
+	gf.explosiveness = 0.92
+	gf.direction = d
+	gf.spread = randf_range(20, 38)
+	gf.initial_velocity_min = 1.6 * pwr
+	gf.initial_velocity_max = randf_range(4.5, 6.0) * pwr
+	gf.gravity = Vector3(0, -15, 0)
+	gf.damping_min = 0.6
+	gf.damping_max = 1.6
+	gf.angular_velocity_min = -200.0
+	gf.angular_velocity_max = 200.0
+	_spawn(parent, gf, pos, 1.1)
+	# 6. Rote Blutwolke: macht den Schwall auch in der Luft gut sichtbar
+	var mm = particles(Color(0.55, 0.04, 0.035, 0.42), max(3, int(n * 0.22)), randf_range(0.28, 0.42) * pwr * sm, randf_range(0.45, 0.65), false, "blood_mist.png")
+	mm.one_shot = true
+	mm.explosiveness = 0.95
+	mm.direction = d
+	mm.spread = 180
+	mm.initial_velocity_min = 0.4 * pwr
+	mm.initial_velocity_max = randf_range(1.4, 2.2) * pwr
+	mm.gravity = Vector3(0, -1.2, 0)
+	mm.damping_min = 1.5
+	mm.damping_max = 3.0
+	mm.scale_amount_min = 0.65
+	mm.scale_amount_max = 1.3
+	_spawn(parent, mm, pos, 1.25)
 
-# Blutfleck am Boden: unregulaeres Spritzbild, verschwindet nach einiger Zeit.
-static func _blood_stain(parent: Node, pos: Vector3, dir: Vector3):
+# Blutfleck am Boden als Decal: projiziert sauber auf den Untergrund, glänzt nass, bleibt lange.
+static func blood_stain(parent: Node, pos: Vector3, dir: Vector3, scale_mult: = 1.0):
 	if not parent is Node3D or not parent.is_inside_tree():
 		return
 	var at = pos + Vector3(dir.x, 0, dir.z) * 0.6
-	var q = PhysicsRayQueryParameters3D.create(at, at + Vector3(0, -3.0, 0), 1)
+	var q = PhysicsRayQueryParameters3D.create(at + Vector3(0, 0.4, 0), at + Vector3(0, -3.0, 0), 1)
 	var hit = parent.get_world_3d().direct_space_state.intersect_ray(q)
-	if hit.is_empty() or hit.normal.y < 0.8:
+	if hit.is_empty() or hit.normal.y < 0.7:
 		return
-	# Hauptfleck: dunkel eingefaerbtes Spritzbild
-	var mat = StandardMaterial3D.new()
-	mat.albedo_color = Color(0.16, 0.011, 0.009, 0.92)
-	mat.roughness = 0.3
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_texture = Lib.tex("splat.png")
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	# Kleine Nebenflecken aus der CC0-Spritzerform
-	var mat2 = StandardMaterial3D.new()
-	mat2.albedo_color = Color(0.16, 0.011, 0.009, 0.86)
-	mat2.roughness = 0.3
-	mat2.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat2.albedo_texture = Lib.tex("gore.png")
-	mat2.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat2.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	var root = Node3D.new()
 	parent.add_child(root)
-	root.global_position = hit.position + Vector3(0, 0.015 + randf() * 0.008, 0)
-	var yaw = atan2(dir.x, dir.z) + randf_range(-0.7, 0.7)
-	root.rotation.y = yaw
-	for i in 3:
-		var mi = MeshInstance3D.new()
-		var plane = PlaneMesh.new()
-		var s = randf_range(1.0, 1.9) if i == 0 else randf_range(0.35, 0.85)
-		plane.size = Vector2(s, s)
-		mi.mesh = plane
-		mi.material_override = mat if i == 0 else mat2
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(mi)
-		if i > 0:
-			var off = Vector2(randf_range(-0.85, 0.85), randf_range(0.25, 1.3)) * (0.9 + i * 0.15)
-			off = off.rotated(yaw)
-			mi.position = Vector3(off.x, -0.001 * i, off.y)
-			mi.rotation.y = randf_range(-PI, PI)
-		mi.rotation.y = randf_range(-PI, PI)
+	root.global_position = hit.position + Vector3(0, 0.05, 0)
+	var yaw = atan2(dir.x, dir.z)
+	# Blutmenge aus den Einstellungen: 0 = wenig, 1 = mittel, 2 = viel
+	var lv: int = blood_level()
+	var dm: float = [0.85, 1.0, 1.15][lv]
+	# Hauptpfuetze plus Satelliten, die in Wurfrichtung verstreut sind
+	var defs = [[0.0, 0.0, randf_range(0.7, 1.05) * dm, "blood_pool.png", randf_range(-PI, PI)]]
+	for i in [2, 4, 7][lv]:
+		var off = Vector2(randf_range(-0.55, 0.55), randf_range(0.25, 1.6 + i * 0.15))
+		defs.append([off.x, off.y, randf_range(0.3, 0.75) * dm, ["blood_splat_1.png", "blood_splat_2.png", "blood_splat_3.png", "blood_spray.png"][i % 4], randf_range(-PI, PI)])
+	var decals: Array = []
+	var tint := Color(1, 1, 1, 1)
+	for df in defs:
+		var dec = Decal.new()
+		var sz: float = df[2] * scale_mult * 2.0
+		dec.size = Vector3(sz, 1.2, sz)
+		var bt = _btex(df[3])
+		tint = bt.tint
+		dec.texture_albedo = bt.tex
+		var orm = _btex("blood_orm.png")
+		if orm.tex != null:
+			dec.texture_orm = orm.tex
+		dec.albedo_mix = 1.0
+		dec.upper_fade = 0.4
+		dec.lower_fade = 0.4
+		dec.normal_fade = 0.3
+		root.add_child(dec)
+		if "modulate" in dec:
+			dec.modulate = Color(tint.r, tint.g, tint.b, 1.0)
+		var off = Vector2(df[0], df[1]).rotated(yaw) * scale_mult
+		dec.position = Vector3(off.x, 0, off.y)
+		dec.rotation.y = yaw + df[4]
+		decals.append(dec)
+	var has_mod: bool = "modulate" in decals[0]
+	var fade := func(v: float):
+		for dec in decals:
+			if has_mod:
+				dec.modulate = Color(tint.r, tint.g, tint.b, v)
+			else:
+				dec.albedo_mix = v
 	var tw = root.create_tween()
-	tw.tween_interval(14.0)
-	tw.tween_property(mat, "albedo_color:a", 0.0, 4.0)
-	tw.parallel().tween_property(mat2, "albedo_color:a", 0.0, 4.0)
+	tw.tween_interval(75.0)
+	tw.tween_method(fade, 1.0, 0.0, 12.0)
 	tw.tween_callback(root.queue_free)
 
 static func _free_later(n: Node, t: float):

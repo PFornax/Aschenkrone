@@ -9,7 +9,7 @@ const CFG_PATH: = "user://aschenkrone_cfg.json"
 
 var S: = {}
 var main = null
-var cfg: = {"sens": 1.0, "music": 0.7, "sfx": 0.85, "quality": 2, "invert_y": false, "cam_turn": true, "cam_dist": 1, "fullscreen": true, "dev": false, "god": false, "res": "native", "brightness": 1.0, "dev_show": false, "preset": "hoch", "lang": "de"}
+var cfg: = {"sens": 1.0, "music": 0.7, "sfx": 0.85, "quality": 2, "invert_y": false, "cam_turn": true, "cam_dist": 1, "blood": 1, "fullscreen": true, "dev": false, "god": false, "res": "native", "brightness": 1.0, "dev_show": false, "preset": "hoch", "lang": "de"}
 var autotest: = false
 var editor_test: = {}	# Probelauf aus dem Level-Editor: {area, pos, yaw, god}; speichert nicht
 # Zeitweilige Stärkungen durch Gegenstände (Sekunden).

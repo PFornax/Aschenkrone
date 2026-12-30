@@ -330,7 +330,7 @@ func _physics_process(delta):
 	if dead:
 		if st < 2.5:
 			physics_move(delta)
-		elif st > 7.0 and not is_in_group("boss"): # Bosse blendet erst die Todesszene aus
+		elif st > 90.0 and not is_in_group("boss"): # Leichen bleiben lange liegen; Bosse blendet die Todesszene aus
 			visible = false
 			set_physics_process(false)
 		return
@@ -897,7 +897,8 @@ func _hit_react(from, dmg: float, poise_dmg: float, info: = {}, killed: bool = f
 	if not d.get("ghost", false) and d.get("body", "") != "stone_dark":
 		var bdir = dir if dir != Vector3.ZERO else forward()
 		if killed:
-			Fx.blood_burst(G.main.fx_root, hit_pos, bdir, 38, 1.4)
+			Fx.blood_burst(G.main.fx_root, hit_pos, bdir, 50, 1.5)
+			Fx.blood_stain(G.main.fx_root, hit_pos, bdir)
 		else:
 			Fx.blood_burst(G.main.fx_root, hit_pos, bdir, 26 if heavy else 18, 1.15 if heavy else 0.9)
 	if killed:
@@ -1048,5 +1049,8 @@ func die():
 	if not is_in_group("boss"):
 		G.add_runes(d.runes)
 		Fx.burst(G.main.fx_root, global_position + Vector3(0, 1.0, 0), Color(1.0, 0.8, 0.35), 24, 1.5, 0.05, 1.4, true, 1.5)
+		if not d.get("ghost", false) and d.get("body", "") != "stone_dark":
+			Fx.blood_burst(G.main.fx_root, global_position + Vector3(0, height * 0.55, 0), forward() * 0.3, 46, 1.3)
+			Fx.blood_stain(G.main.fx_root, global_position, forward(), 1.6)
 		A.at(d.get("death_snd", "dog-3" if d.get("dog", false) else A.rnd1("foe_die", 3)), global_position, 0, 0.9)
 		A.at("impactSoft_heavy_001", global_position, -3, 0.8)

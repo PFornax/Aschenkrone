@@ -90,7 +90,7 @@ static func _type(t: String) -> Dictionary:
 			var a1 = slash_a.duplicate();a1.next = slash_b;a1.nextp = 0.55
 			return {"name": "Hohler Soldat", "hp": 210.0, "poise": 30.0, "runes": 140, "walk": 1.7, "run": 3.8, "sight": 13.0, "aggr": 1.0, 
 				"outfit": ["helm_hollow", "chest_leather", "belt_leather", "skirt_cloth", "vambrace_leather", "boot_leather", "greave_leather"], 
-				"override": {"leather": "rust", "cloth": "cloth"}, "body": "bone", "weapon": "w_hollowsword", "shield": "s_wood", "block": 0.0, 
+				"override": {"leather": "rust", "cloth": "cloth"}, "body": "skin", "weapon": "w_hollowsword", "shield": "s_wood", "block": 0.0, 
 				"idle": "Zombie_Idle", "walk_an": "Zombie_Walk_Fwd", "run_an": "Jog_Fwd", 
 				"attacks": [a1, 
 					H("Sword_Heavy_A", [0.38, 0.54], {"rec": "Sword_Heavy_A_Rec", "wind": 0.45, "hold": 0.45, "hold_at": 0.25, "dmg": 150.0, "poise": 40.0, "w": 0.6, "lunge": 0.6}), 
@@ -178,7 +178,7 @@ static func _type(t: String) -> Dictionary:
 					H("Sword_Heavy_A", [0.38, 0.54], {"rec": "Sword_Heavy_A_Rec", "wind": 0.5, "hold": 0.45, "hold_at": 0.26, "dmg": 170.0, "lunge": 3.4, "range": [2.2, 5.0], "poise": 40.0, "snd": "roar-2"})]}
 		"wraith":
 			return {"name": "Klagender Schemen", "hp": 220.0, "poise": 20.0, "runes": 420, "walk": 2.0, "run": 3.6, "sight": 15.0, "aggr": 0.9, "ghost": true, "female": true, "float": 0.18, 
-				"outfit": ["helm_veil", "skirt_tatter", "cape_tatter"], "body": "cloth_white", "weapon": "w_needle", 
+				"outfit": ["helm_veil", "skirt_tatter", "cape_tatter"], "body": "skin", "weapon": "w_needle", 
 				"idle": "Spell_Simple_Idle", "walk_an": "Walk_Formal", "run_an": "Walk_Formal", "death_snd": "magic-5", 
 				"attacks": [
 					H("Sword_Regular_A", [0.17, 0.33], {"rec": "Sword_Regular_A_Rec", "wind": 0.4, "hold": 0.3, "hold_at": 0.09, "dmg": 110.0, "reach": 2.3, "lunge": 1.2, "trail_col": Color(0.6, 0.9, 1.0)}), 
@@ -207,7 +207,7 @@ static func _type(t: String) -> Dictionary:
 		"reaper":
 			var r2 = H("Sword_Regular_B", [0.18, 0.33], {"rec": "Sword_Regular_B_Rec", "wind": 0.5, "dmg": 160.0, "reach": 3.6, "arc": 140.0, "lunge": 1.4})
 			return {"name": "Seelenschnitter", "hp": 520.0, "poise": 60.0, "runes": 800, "walk": 1.8, "run": 3.9, "sight": 15.0, "aggr": 0.8, "scale": 1.2, "radius": 0.5, "height": 2.2, 
-				"outfit": ["helm_hood", "chest_ribs", "skirt_long", "cape_tatter", "arm_upper_cloth", "vambrace_dark"], "override": {"cloth": "black"}, "body": "bone", "weapon": "w_scythe", 
+				"outfit": ["helm_hood", "chest_ribs", "skirt_long", "cape_tatter", "arm_upper_cloth", "vambrace_dark"], "override": {"cloth": "black"}, "body": "skin", "weapon": "w_scythe", 
 				"idle": "Sword_Idle", "walk_an": "Walk_Carry", "run_an": "Jog_Fwd", 
 				"attacks": [
 					H("Sword_Heavy_B", [0.33, 0.49], {"rec": "Sword_Heavy_B_Rec", "wind": 0.36, "hold": 0.45, "hold_at": 0.2, "dmg": 180.0, "reach": 3.6, "arc": 150.0, "lunge": 1.0, "range": [1.0, 4.2], "next": r2, "nextp": 0.55, "w": 2.0}), 
@@ -259,7 +259,7 @@ static func _type(t: String) -> Dictionary:
 		"knochenritter":
 			var k0 = _type("knight")
 			k0.merge({"name": "Der Knochenritter", "title": "Der Knochenritter", "miniboss": true, "hp": 2000.0, "poise": 160.0, "runes": 4200, "scale": 1.45, "radius": 0.7, "height": 2.65, "block": 0.85, 
-				"outfit": ["helm_horned", "chest_ribs", "belt_dark", "pauldron_dark", "vambrace_dark", "greave_dark", "cape_tatter"], "override": {"cloth": "black", "iron": "bone", "darksteel": "bone"}, "body": "bone", "weapon": "w_greatsword", "shield": "s_kite"}, true)
+				"outfit": ["helm_horned", "chest_ribs", "belt_dark", "pauldron_dark", "vambrace_dark", "greave_dark", "cape_tatter"], "override": {"cloth": "black", "iron": "bone", "darksteel": "bone"}, "body": "skin", "weapon": "w_greatsword", "shield": "s_kite"}, true)
 			k0.attacks.append(red(H("Sword_GroundPound", [0.28, 0.42], {"wind": 0.25, "dmg": 280.0, "reach": 3.0, "arc": 180.0, "leap": 4.0, "shock": [6.0, 120.0], "range": [3.0, 11.0], "cooldown": 9.0})))
 			return k0
 		"hirsch":
