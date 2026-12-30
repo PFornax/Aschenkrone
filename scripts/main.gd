@@ -1,6 +1,9 @@
 extends Node
 
 
+const CoopMenu = preload("res://scripts/net/coop_menu.gd")
+var _following: = false # Koop: Gebietswechsel kam von einem Mitspieler
+
 const BASE_BONFIRES: = {
 	"r_fuss": ["riss", "Schwelle im Gewitter"], "r_ende": ["riss", "Auge des Sturms"], 
 	"hub_fire": ["hub", "Aschenhort"], 
@@ -249,6 +252,11 @@ func _drop_player():
 
 
 func to_title():
+	Net.leave()
+	var ed = Net.get_node_or_null("editor")
+	if ed:
+		ed.leave()
+	G.slot = G.SAVE_PATH
 	in_game = false
 	busy = false
 	get_tree().paused = false
@@ -278,6 +286,7 @@ func title_menu():
 	if G.has_save():
 		list.append({"text": "Fortsetzen", "cb": func(): continue_game()})
 	list.append({"text": "Neues Spiel", "cb": func(): class_menu()})
+	list.append({"text": "Koop", "cb": func(): CoopMenu.open()})
 	list.append({"text": "Steuerung", "cb": func(): menus.controls( func(): title_menu())})
 	list.append({"text": "Einstellungen", "cb": func(): menus.settings( func(): title_menu())})
 	list.append({"text": "Beenden", "cb": func(): get_tree().quit()})
@@ -388,6 +397,9 @@ func _start_game(area: String, spawn: String):
 
 
 func enter_area(area: String, spawn: String):
+	if Net.active and not _following:
+		Net.go_area(area, spawn)
+	_following = false
 	busy = true
 	set_control(false)
 	player.god = true
@@ -420,6 +432,8 @@ func enter_area(area: String, spawn: String):
 	busy = false
 	player.god = false
 	set_control(true)
+	if Net.active:
+		Net.sync.ask_state()
 	await hud.fade_to(0.0, 0.6)
 
 func travel(area: String, spawn: String, rest: = false):
@@ -473,6 +487,9 @@ func walk_through(link: Dictionary):
 	G.save_game()
 	await get_tree().physics_frame
 	busy = false
+	if Net.active:
+		Net.go_link(to[0], at, player.yaw)
+		Net.sync.ask_state()
 	hud.banner(LevelContent.area_name(to[0]), "", 3.5)
 
 func use_bonfire(id: String):
@@ -502,6 +519,9 @@ func _rest():
 	player.lock = null
 	_clear_fx()
 	world.respawn()
+	if Net.active:
+		Net.rested(G.S.bonfire)
+		Net.sync.ask_state()
 	G.save_game()
 
 
@@ -578,6 +598,9 @@ func give(kind: String, value, label: String):
 
 
 func player_died():
+	if Net.active:
+		_coop_down()
+		return
 	if busy:
 		return
 	busy = true
@@ -686,9 +709,14 @@ func _cam_point(b: Node3D, angle: float, dist: float, h: float) -> Vector3:
 	var flat = world.arena_center + off.limit_length(world.arena_radius - 0.8)
 	return Vector3(flat.x, b.global_position.y + h, flat.z)
 
-func enter_boss(b: Boss):
+func enter_boss(b: Boss, remote: = false):
 	if busy:
 		return
+	if Net.active:
+		if player.dead:
+			coop_stand_up(false)
+		if not remote:
+			Net.sync.boss_enter(b)
 	busy = true
 	set_control(false)
 	player.god = true
@@ -811,6 +839,13 @@ func unstuck():
 		return
 	var id: String = G.S.bonfire
 	var area: String = BONFIRES[id][0] if BONFIRES.has(id) else "hub"
+	if Net.active and area == G.S.area and world.spawns.has(id):
+		# im selben Gebiet nur die eigene Figur versetzen
+		player.global_position = world.spawns[id][0]
+		player.velocity = Vector3.ZERO
+		player.fall_start = player.global_position.y
+		cam_rig.snap()
+		return
 	travel(area, id)
 
 func _separate(b: Boss):
@@ -866,9 +901,11 @@ func boss_phase_cinematic(b: Boss):
 	cam_rig.settle()
 
 # Todesstoss: player.gd ruft das auf, wenn b.can_finish() und angegriffen wird.
-func boss_finisher(b: Boss):
+func boss_finisher(b: Boss, remote: = false):
 	if busy or player == null or player.dead or b == null or not is_instance_valid(b) or b.dead:
 		return
+	if Net.active and not remote:
+		Net.sync.finisher(b)
 	busy = true
 	set_control(false)
 	player.god = true
@@ -916,6 +953,8 @@ func boss_finisher(b: Boss):
 		set_control(true)
 
 func boss_defeated(b: Boss):
+	if Net.active and player.dead:
+		coop_stand_up(false)
 	busy = true
 	_clear_fx()
 	player.god = true
@@ -941,7 +980,8 @@ func boss_defeated(b: Boss):
 		G.set_flag("tutorial_done")
 	Quests.sync()
 	G.save_game()
-	if b.id == "geist":
+	if b.id == "geist" or Net.active:
+		# Koop: keine Zeitlupe, die anderen laufen in Echtzeit weiter
 		Engine.time_scale = 1.0
 		await get_tree().process_frame
 	else:
@@ -996,6 +1036,9 @@ func ending():
 	busy = true
 	set_control(false)
 	menus.back_cb = Callable()
+	if Net.is_client():
+		hud.notify("Der Gastgeber entscheidet über das Ende …", 30.0)
+		return
 	var list = []
 	for e in ending_choices():
 		var id: String = e[0]
@@ -1015,6 +1058,7 @@ func _ending_shots(id: String) -> Array:
 	return Cutscenes.ending_evening()
 
 func _end_story(id: String):
+	Net.ending(id)
 	menus.close()
 	set_control(false)
 	G.set_flag("done")
@@ -1042,3 +1086,171 @@ func _watch_enemies():
 		elif not String(e.type).begins_with("npc_") and randf() < 0.14:
 			var id: String = ["heilkraut", "heilkraut", "heilkraut", "brandkrug", "bitterwurz", "blutharz", "eisensalbe", "mondtau", "frostflakon", "aschebeutel"].pick_random()
 			give("use", id, Items.DATA[id].name)
+
+
+# ---------- Koop ----------
+func _wait_free():
+	while busy or cine.running:
+		await get_tree().process_frame
+
+# Gast: nach der Begrüßung in die Welt des Gastgebers
+func coop_enter(w: Dictionary, area: String):
+	menus.close()
+	var flags: Dictionary = {}
+	for f in G.S.flags:
+		if not Net.shared_flag(f):
+			flags[f] = G.S.flags[f]
+	flags.merge(w.flags, true)
+	G.S.flags = flags
+	G.S.bonfires = w.bonfires.duplicate()
+	G.S.bonfire = w.bonfire
+	G.S.quests = w.quests.duplicate()
+	G.S.drop = {} if G.S.drop.get("area", "") == "" else G.S.drop
+	G.S.area = area
+	_following = true
+	await _start_game(area, String(w.bonfire))
+	G.save_game()
+	# neben den Gastgeber stellen, sobald er zu sehen ist
+	for i in 90:
+		await get_tree().physics_frame
+		if not Net.active or busy:
+			return
+		var host = Net.remotes.get(1)
+		if host != null and is_instance_valid(host) and host.visible:
+			_stand_beside(host)
+			return
+
+func _stand_beside(other: Node3D):
+	player.global_position = other.global_position + Vector3(0.9, 0.2, 0.4)
+	player.velocity = Vector3.ZERO
+	player.fall_start = player.global_position.y
+	safe_pos = player.global_position
+	cam_rig.snap()
+
+# Ein Mitspieler hat das Gebiet gewechselt: die Gruppe bleibt zusammen
+func coop_follow(area: String, spawn: String, at: Vector3, yaw: float):
+	if not in_game:
+		return
+	await _wait_free()
+	if not Net.active or not in_game:
+		return
+	var walked: = at != Vector3.INF
+	if walked and G.S.area == area:
+		return
+	if menus.open:
+		menus.close()
+	if player.dead:
+		coop_stand_up(false)
+	player.lock = null
+	busy = true
+	set_control(false)
+	player.god = true
+	await hud.fade_to(1.0, 0.25 if walked else 0.4)
+	if walked:
+		_build_world(area)
+		G.S.area = area
+		G.set_flag("way_" + area)
+		world.respawn()
+		player.global_position = at + Vector3(0.0, 0.1, 0.0)
+		player.yaw = yaw
+		player.rig.rotation.y = yaw
+		player.velocity = Vector3.ZERO
+		player.fall_start = at.y
+		safe_pos = at
+		_spawn_drop()
+		cam_rig.cam.current = true
+		cam_rig.snap()
+		A.music(Areas.music(area))
+		await get_tree().physics_frame
+		busy = false
+		player.god = false
+		set_control(true)
+		Net.sync.ask_state()
+		G.save_game()
+		hud.banner(LevelContent.area_name(area), "", 3.5)
+		await hud.fade_to(0.0, 0.4)
+	else:
+		_following = true
+		await enter_area(area, spawn)
+		G.save_game()
+
+# Jemand hat gerastet: alle werden geheilt, die Welt wird neu bevölkert
+func coop_rest(id: String):
+	await _wait_free()
+	if not Net.active or not in_game or world == null:
+		return
+	if not G.S.bonfires.has(id):
+		G.S.bonfires.append(id)
+	G.S.bonfire = id
+	world.light_bonfire(id)
+	if player.dead:
+		coop_stand_up(false)
+	player.full_restore()
+	player.lock = null
+	_clear_fx()
+	world.respawn()
+	Net.sync.ask_state()
+	G.save_game()
+
+# Meine Figur fällt: liegen bleiben, bis jemand hilft oder alle fallen
+func _coop_down():
+	G.S.deaths += 1
+	var pos = safe_pos
+	if world.boss and is_instance_valid(world.boss) and world.boss.active:
+		pos = world.arena_drop_spot(player.global_position)
+	if G.S.runes > 0:
+		G.S.drop = {"area": G.S.area, "x": pos.x, "y": pos.y, "z": pos.z, "runes": G.S.runes}
+		G.S.runes = 0
+		_spawn_drop()
+	if menus.open:
+		menus.close()
+	set_control(false)
+	A.play("you_died", 2, 1.0, 0.0)
+	G.save_game()
+	Net.sync.local_down()
+
+func coop_stand_up(beside: bool):
+	if player == null or not player.dead:
+		return
+	player.dead = false
+	if beside:
+		player.full_restore()
+		for p in Net.players():
+			if p != player and not p.dead:
+				_stand_beside(p)
+				break
+	else:
+		player.hp = player.max_hp * 0.4
+		player.set_state("idle")
+		player.rig.restart("Sword_Idle", 0.2)
+	player.iframes = 2.0
+	if not busy:
+		set_control(true)
+
+# Alle liegen: zurück ans Glutmal, der Bosskampf beginnt von vorn
+func coop_wipe():
+	await _wait_free()
+	if not in_game or world == null:
+		return
+	busy = true
+	set_control(false)
+	if world.boss and is_instance_valid(world.boss):
+		world.boss.active = false
+	A.music("", 1.0)
+	hud.banner("ALLE GEFALLEN", "", 3.0, Color(0.75, 0.08, 0.05))
+	await get_tree().create_timer(2.6).timeout
+	await hud.fade_to(1.0, 0.8)
+	var b = G.S.bonfire
+	var area = BONFIRES[b][0] if BONFIRES.has(b) else "hub"
+	player.full_restore()
+	player.dead = false
+	_following = true
+	await enter_area(area, b)
+	G.save_game()
+
+func coop_ending(id: String):
+	await _wait_free()
+	Net.leave()
+	busy = true
+	set_control(false)
+	_end_story(id)

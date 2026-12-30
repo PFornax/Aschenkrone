@@ -162,7 +162,7 @@ func _begin(dim: = 0.35, pause: = false) -> Control:
 	_nav_dir = _pad_dir()
 	_nav_t = 0.4
 	open = true
-	if pause:
+	if pause and not Net.active:
 		pausing = true
 		get_tree().paused = true
 		if screen != "pad" and G.main.in_game:
@@ -1350,7 +1350,13 @@ func pause():
 			G.main.unstuck()})
 	if G.cfg.dev:
 		entries.insert(1, {"text": "Entwicklermenü", "desc": "Werkzeuge zum Testen.", "cb": func(): DevMenu.open(self)})
-	show_list("Pause", entries, func(): close(), G.t("Spielzeit %d:%02d · Tode: %d") % [int(G.S.time) / 60, int(G.S.time) % 60, G.S.deaths], 0.5, true, 0.55, 420)
+	var line: String = G.t("Spielzeit %d:%02d · Tode: %d") % [int(G.S.time) / 60, int(G.S.time) % 60, G.S.deaths]
+	if Net.active:
+		var names: Array = [Net.my_name()]
+		for info in Net.roster.values():
+			names.append(info.name)
+		line += "\n" + (G.main.CoopMenu.invite_text() if Net.hosting else "") + "\n" + ", ".join(names)
+	show_list("Pause", entries, func(): close(), line, 0.5, true, 0.55, 420)
 
 func _refocus(first: String, second: = ""):
 	await get_tree().process_frame

@@ -190,6 +190,14 @@ func _asset(key: String) -> Dictionary:
 	return {}
 
 
+# Importierte Dateien liegen nur auf dem eigenen Rechner, darum nicht während Koop
+func _coop_block() -> bool:
+	if ed.coop == null or not ed.coop.running:
+		return false
+	message("Koop", "Assets und Materialien lassen sich nicht während einer Koop-Sitzung anlegen oder ändern.")
+	return true
+
+
 # Die Texte, die beim Betreten eines Gebiets erscheinen
 func area_names() -> void:
 	var v := _window("Ortsnamen", Vector2i(520, 560))
@@ -207,6 +215,9 @@ func area_names() -> void:
 
 # Neues, leeres Gebiet anlegen
 func new_area() -> void:
+	if ed.coop.is_guest():
+		message("Koop", "Gebiete legt nur der Gastgeber an oder löscht sie.")
+		return
 	var v := _window("Neues Gebiet", Vector2i(460, 420))
 	var d := {"name": "Neues Gebiet", "width": 60.0, "depth": 60.0, "floor": "cobble", "sky": "tag", "walls": true, "music": "area1"}
 	var name_edit := LineEdit.new()
@@ -237,6 +248,9 @@ func new_area() -> void:
 
 
 func delete_area() -> void:
+	if ed.coop.is_guest():
+		message("Koop", "Gebiete legt nur der Gastgeber an oder löscht sie.")
+		return
 	var id: String = ed.doc.area
 	if not Areas.custom_areas().has(id):
 		message("Gebiet löschen", "Nur selbst angelegte Gebiete lassen sich löschen.")
@@ -426,6 +440,8 @@ const MAT_PREVIEW = "__vorschau"
 
 # id "" = neues Material; sonst wird von diesem ausgegangen
 func material_editor(id: String) -> void:
+	if _coop_block():
+		return
 	var custom := id.begins_with("custom:")
 	var all: Dictionary = LevelContent.game_data().get("materials", {})
 	var d: Dictionary = all.get(id.substr(7), {}).duplicate(true) if custom else {"base": id if id != "" else "stone"}
@@ -585,6 +601,8 @@ static func _copy(from: String, to: String) -> bool:
 
 
 func import_asset() -> void:
+	if _coop_block():
+		return
 	close()
 	_file_dialog("3D-Modell importieren (glTF)", PackedStringArray(["*.glb, *.gltf ; glTF-Modelle"]), false, func(path: String):
 		var res := import_model(path)
@@ -638,6 +656,8 @@ static func guess_map(file: String) -> String:
 
 
 func import_material(paths: Dictionary = {}, name_ := "") -> void:
+	if _coop_block():
+		return
 	var v := _window("Material importieren", Vector2i(560, 440))
 	var name_edit := LineEdit.new()
 	name_edit.placeholder_text = Lang.t("Name des Materials")

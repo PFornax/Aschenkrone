@@ -129,10 +129,10 @@ func _make_enemy(spec: Array) -> void:
 	LevelEdits.tune_enemy(e, over)
 	e.position = spec[1]
 	e.yaw = spec[2]
-	add_child(e)
-	enemies.append(e)
 	if spec.size() > 4:
 		e.set_meta("ent", spec[4])
+	add_child(e)
+	enemies.append(e)
 
 func rf(a: float, b: float) -> float:
 	return seed_rng.randf_range(a, b)
@@ -950,6 +950,7 @@ func illusory_wall(id: String, center: Vector3, size: Vector3, mat: = "brick"):
 	nav.remove_child(w)
 	add_child(w)
 	var n = Interactable.new("Die Wand untersuchen", Callable(), 0.4)
+	n.set_meta("shared", true)
 	add_child(n)
 	n.add_to_group("secret")
 	n.position = Vector3(center.x, center.y - size.y / 2.0, center.z)
@@ -998,6 +999,7 @@ func gate_and_lever(id: String, gate_pos: Vector3, gate_yaw: float, lever_pos: V
 	handle.add_child(Lib.prop("hebel_griff"))
 	post.add_child(handle)
 	var n = Interactable.new("Hebel ziehen", Callable(), 0.3)
+	n.set_meta("shared", true)
 	add_child(n)
 	n.position = lever_pos
 	_capture(rl.key, m)
@@ -2282,6 +2284,7 @@ func lever(id: String, pos: Vector3, msg: String, prompt: = "Hebel ziehen", kind
 		cylinder_col(pos, 0.35, 1.0)
 	glow(pos + Vector3(0, 2.0, 0), Color(1.0, 0.75, 0.4), 0.9, 5.0)
 	var n = Interactable.new(prompt, Callable(), 0.6)
+	n.set_meta("shared", true)
 	add_child(n)
 	n.position = pos
 	n.name = "lever_" + id
@@ -2481,6 +2484,7 @@ func keyhole(id: String, key: String, pos: Vector3, locked_text: String, msg: St
 	msg = String(r.props.msg)
 	var m: = _mark()
 	var n = Interactable.new(prompt, Callable(), 0.8)
+	n.set_meta("shared", true)
 	n.name = "lock_" + id
 	add_child(n)
 	n.position = pos
@@ -2509,6 +2513,7 @@ func flame_puzzle(id: String, spots: Array, order: Array, names: Array, msg: Str
 		f.visible = false
 		fires.append(f)
 		var n = Interactable.new(G.t("%s entzünden") % G.t(names[i]), Callable(), 0.7)
+		n.set_meta("shared", true)
 		n.name = "flame_%s_%d" % [id, i]
 		add_child(n)
 		n.position = p
@@ -2558,6 +2563,7 @@ func turn_puzzle(id: String, spots: Array, start: Array, want: Array, msg: Strin
 		h.rotation.y = state[i] * PI / 2.0
 		heads.append(h)
 		var n = Interactable.new(G.t(names[i] if i < names.size() else "Wächter") + G.t(" drehen"), Callable(), 0.9)
+		n.set_meta("shared", true)
 		n.name = "turn_%s_%d" % [id, i]
 		add_child(n)
 		n.position = p
@@ -2593,6 +2599,7 @@ func banner_puzzle(id: String, spots: Array, want: Array, names: Array, msg: Str
 		f.position = p + Vector3(0, 2.2, 0.48)
 		flags_.append(f)
 		var n = Interactable.new(G.t("%s: Winde drehen") % G.t(names[i]), Callable(), 0.7)
+		n.set_meta("shared", true)
 		n.name = "banner_%s_%d" % [id, i]
 		add_child(n)
 		n.position = p

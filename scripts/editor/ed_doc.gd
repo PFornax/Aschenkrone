@@ -23,11 +23,12 @@ var redo_stack: Array = []
 var revision := 0
 var saved_revision := 0
 var _serial := 0
+var id_tag := ""		# Koop: macht neue Kennungen je Person eindeutig
 
 
 func new_id(prefix: String) -> String:
 	_serial += 1
-	return "%s%d_%d" % [prefix, int(Time.get_unix_time_from_system()) % 10000000, _serial]
+	return "%s%d_%d%s" % [prefix, int(Time.get_unix_time_from_system()) % 10000000, _serial, id_tag]
 
 
 static func record(id: String, kind: String, type: String, p := Vector3.ZERO, r := Vector3.ZERO, s := Vector3.ONE) -> Dictionary:
@@ -141,7 +142,8 @@ func group_of(id: String) -> Dictionary:
 # ---------------------------------------------------------------- Laden
 
 # Grundzustand aus der erzeugten Welt, danach die gespeicherten Änderungen darüber
-func load_world(a: String, w: World) -> void:
+# data: Stand eines Koop-Gastgebers statt der eigenen Datei
+func load_world(a: String, w: World, data = null) -> void:
 	area = a
 	recs.clear()
 	base.clear()
@@ -171,7 +173,7 @@ func load_world(a: String, w: World) -> void:
 	for id in recs:
 		base[id] = recs[id].duplicate(true)
 
-	var d := LevelContent.read_json(LevelEdits.edits_path(a))
+	var d: Dictionary = data if data is Dictionary else LevelContent.read_json(LevelEdits.edits_path(a))
 	env = d.get("env", {}).duplicate(true)
 	cutscenes = d.get("cutscenes", {}).duplicate(true)
 	game = LevelContent.game_data().duplicate(true)

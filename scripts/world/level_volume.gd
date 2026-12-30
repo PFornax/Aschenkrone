@@ -20,6 +20,7 @@ func setup(w: World, k: String, t: String, p: Dictionary) -> void:
 
 
 func _ready():
+	add_to_group("level_volume")
 	if bool(props.get("once", false)) and G.flag("used_" + key):
 		set_physics_process(false)
 		return
@@ -48,6 +49,8 @@ func _physics_process(_d):
 
 
 func _fire():
+	if Net.active and kind != "teleport":
+		Net.sync.volume(key)
 	if bool(props.get("once", false)):
 		G.set_flag("used_" + key)
 		set_physics_process(false)

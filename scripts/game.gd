@@ -5,6 +5,10 @@ signal stats_changed
 signal message(text)
 
 const SAVE_PATH: = "user://aschenkrone_save.json"
+# Koop speichert getrennt, der Einzelspieler-Stand bleibt unberührt
+const COOP_HOST_PATH: = "user://coop_welt.json"
+const COOP_GUEST_PATH: = "user://coop_figur.json"
+var slot: String = SAVE_PATH
 const CFG_PATH: = "user://aschenkrone_cfg.json"
 
 var S: = {}
@@ -128,6 +132,8 @@ func flag(f: String) -> bool:
 
 func set_flag(f: String, v: = true):
 	S.flags[f] = v
+	if Net.active:
+		Net.flag_changed(f, v)
 
 func stat(n: String) -> int:
 	return int(S.stats[n])
@@ -230,17 +236,19 @@ func add_runes(n: int):
 func save_game():
 	if S.is_empty() or autotest or not editor_test.is_empty():
 		return
-	var f = FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	var f = FileAccess.open(slot, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(S))
+	if Net.active:
+		Net.push_world()
 
-func has_save() -> bool:
-	return FileAccess.file_exists(SAVE_PATH)
+func has_save(path: String = SAVE_PATH) -> bool:
+	return FileAccess.file_exists(path)
 
-func load_game() -> bool:
-	if not has_save():
+func load_game(path: String = SAVE_PATH) -> bool:
+	if not has_save(path):
 		return false
-	var f = FileAccess.open(SAVE_PATH, FileAccess.READ)
+	var f = FileAccess.open(path, FileAccess.READ)
 	var d = JSON.parse_string(f.get_as_text())
 	if typeof(d) != TYPE_DICTIONARY or not d.has("stats"):
 		return false

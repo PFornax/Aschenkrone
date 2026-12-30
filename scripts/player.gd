@@ -101,7 +101,7 @@ func refresh_equipment():
 
 # Beim Rasten, in Menüs und kurz danach kann niemand angreifen.
 func resting() -> bool:
-	return not dead and (grace > 0.0 or state == "sit" or (G.main.menus != null and G.main.menus.open))
+	return not dead and (grace > 0.0 or state == "sit" or (G.main.menus != null and G.main.menus.open and not Net.active))
 
 # Entwicklermodus "Unverwundbar" (god allein wird von Zwischensequenzen benutzt)
 func cheat() -> bool:
@@ -243,6 +243,14 @@ func switch_lock(dir: int):
 func _physics_process(delta):
 	if G.main == null or cam == null:
 		return
+	if not Net.active:
+		_step(delta)
+		return
+	Net.scope += 1
+	_step(delta)
+	Net.scope -= 1
+
+func _step(delta):
 	st += delta
 	_track_combat(delta)
 	buffer_t -= delta
@@ -557,6 +565,7 @@ func press_deflect():
 	if not rig.cur.begins_with("Held_Block"):
 		rig.play("Held_Block", 0.08)
 	rig.overlay("Held_Parade", 0.03)
+	Net.send_overlay("Held_Parade", 0.03)
 	A.at("cloth1", global_position, -8, 1.3)
 
 func _block(delta):
@@ -597,6 +606,7 @@ func _deflect(from, poise_dmg: float, info: Dictionary, dir: Vector3):
 
 	# Abwechselnd nach außen und nach innen abgelenkt
 	rig.overlay("Held_Abwehr_B" if abwehr_b else "Held_Abwehr_A", 0.0)
+	Net.send_overlay("Held_Abwehr_B" if abwehr_b else "Held_Abwehr_A", 0.0)
 	abwehr_b = not abwehr_b
 	if from is Actor and from.has_method("deflected") and not info.get("projectile", false):
 		from.deflected()
@@ -997,6 +1007,8 @@ func _apply_item():
 					e.aggro = false
 					e.chain = null
 					e.set_state("return")
+					if Net.active and e.netp:
+						Net.sync.action(e, "calm")
 		"heimstein":
 			var b: String = G.S.bonfire
 			if G.main.BONFIRES.has(b):
@@ -1156,6 +1168,7 @@ func receive_hit(from, dmg: float, poise_dmg: float, parryable: bool, info: = {}
 		Fx.burst(G.main.fx_root, global_position + Vector3(0, 1.2, 0) + forward() * 0.6, Color(1.0, 0.8, 0.5), 14, 4.0, 0.04, 0.3)
 		push = - dir * min(6.0, poise_dmg * 0.09)
 		rig.overlay("Held_Blocktreffer", 0.02)
+		Net.send_overlay("Held_Blocktreffer", 0.02)
 		cam.shake(0.15)
 		C.rumble(0.3, clampf(0.3 + poise_dmg / 150.0, 0.3, 0.8), 0.18)
 		if stamina <= 0 and not dead:
