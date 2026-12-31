@@ -449,25 +449,10 @@ func cylinder_col(pos: Vector3, r: float, h: float):
 	sb.position = pos
 
 
-static var aged: = {}
 static func _age(root: Node):
-	for mi in root.find_children("*", "MeshInstance3D", true, false):
-		if mi.mesh == Lib.fass_mesh:
-			continue  # behält seine eigenen Farben
-		for i in mi.mesh.get_surface_count():
-			var src = mi.mesh.surface_get_material(i)
-			if src == null:
-				continue
-			if not aged.has(src):
-				var m = src.duplicate()
-				m.albedo_color = Color(0.46, 0.38, 0.32)
-				m.roughness = 0.9
-				m.normal_enabled = true
-				m.normal_texture = Lib.tex("wood_nrm.jpg")
-				m.uv1_triplanar = false
-				m.detail_enabled = false
-				aged[src] = m
-			mi.set_surface_override_material(i, aged[src])
+	# Die Requisiten aus assets/dungeon tragen seit dem Texture-Remake eigene
+	# Materialien mit Albedo- und Normal-Map. Hier wird nichts mehr ersetzt.
+	pass
 
 func dungeon(n: String, pos: Vector3, yaw: = 0.0, s: = 0.75, collide: = 0.0) -> Node3D:
 	var m = Lib.dungeon(n)
@@ -479,8 +464,6 @@ func dungeon(n: String, pos: Vector3, yaw: = 0.0, s: = 0.75, collide: = 0.0) -> 
 		# Das neue Fass bringt eigene Farben mit und ist schlanker als das alte
 		if n in ["barrel_large", "barrel_small"]:
 			collide = minf(collide, Lib.fass_mesh.get_aabb().size.x * 0.5 * Lib.FASS[n] * s + 0.03)
-	else:
-		_age(m)
 	if collide > 0:
 		cylinder_col(pos, collide, 1.2)
 	return m
@@ -1295,8 +1278,8 @@ func npc(id: String, pos: Vector3, yaw: = 0.0, look: = ""):
 	if person != null:
 		person.set_meta("ent", r.key)
 
-# KayKit Halloween Bits (CC0), entsättigt/abgedunkelt
-# Grabsteine und Totenkopf aus Blender (tools/blender/grabsteine.py) ersetzen die alten Modelle gleichen Namens
+# KayKit Halloween Bits (CC0): Modelle neu texturiert mit Materialien aus assets/tex
+# (tools/prop_remake.py). Grabsteine und Totenkopf aus Blender (tools/blender/grabsteine.py) ersetzen die alten Modelle gleichen Namens
 const HW_NEU: = ["grave_A", "grave_B", "gravestone", "grave_A_destroyed", "gravemarker_A", "gravemarker_B", "skull"]
 
 func hw(n: String, pos: Vector3, yaw: = 0.0, s: = 1.0, collide: = 0.0, tint: = Color(0.42, 0.38, 0.36)) -> Node3D:
@@ -1310,18 +1293,6 @@ func hw(n: String, pos: Vector3, yaw: = 0.0, s: = 1.0, collide: = 0.0, tint: = C
 	m.position = pos
 	m.rotation.y = yaw
 	m.scale = Vector3.ONE * s
-	for mi in ([m] if m is MeshInstance3D else []) + m.find_children("*", "MeshInstance3D", true, false):
-		for i in mi.mesh.get_surface_count():
-			var src = mi.mesh.surface_get_material(i)
-			if src == null:
-				continue
-			var key = [src, tint]
-			if not aged.has(key):
-				var d = src.duplicate()
-				d.albedo_color = tint
-				d.roughness = 0.9
-				aged[key] = d
-			mi.set_surface_override_material(i, aged[key])
 	if collide > 0.0:
 		cylinder_col(pos, collide, 2.0)
 	return m

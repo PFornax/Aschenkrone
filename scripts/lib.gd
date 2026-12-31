@@ -315,6 +315,11 @@ static func _load_props():
 		for c in s.find_children("*", "MeshInstance3D", true, false):
 			props["breaking_wheel" if String(c.name) == "breaking" else String(c.name)] = c.mesh
 		s.free()
+	# Strassenlaterne, tools/blender/laterne.py: ersetzt die duenne Laterne aus props.glb
+	var lt = load("res://assets/models/laterne.glb").instantiate()
+	for c in lt.find_children("*", "MeshInstance3D", true, false):
+		props[String(c.name)] = c.mesh
+	lt.free()
 	# Aschenhund, tools/blender/hund.py: ersetzt die alten Hundeteile aus props.glb
 	var hd = load("res://assets/models/hund.glb").instantiate()
 	for c in hd.find_children("*", "MeshInstance3D", true, false):

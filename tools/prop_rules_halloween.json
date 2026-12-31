@@ -1,0 +1,282 @@
+{
+  "materials": {
+    "stone": {
+      "tex": "rock",
+      "tint": [
+        0.78,
+        0.76,
+        0.72
+      ],
+      "metal": 0.0,
+      "rough": 0.9,
+      "tile": 2.0
+    },
+    "stone_dark": {
+      "tex": "rock",
+      "tint": [
+        0.42,
+        0.43,
+        0.46
+      ],
+      "metal": 0.0,
+      "rough": 0.9,
+      "tile": 2.0
+    },
+    "brick": {
+      "tex": "mauer",
+      "tint": [
+        0.95,
+        0.93,
+        0.9
+      ],
+      "metal": 0.0,
+      "rough": 0.9,
+      "tile": 6.0
+    },
+    "roof": {
+      "tex": "brick",
+      "tint": [
+        0.26,
+        0.29,
+        0.38
+      ],
+      "metal": 0.1,
+      "rough": 0.7,
+      "tile": 1.4
+    },
+    "iron": {
+      "tex": "metal",
+      "tint": [
+        0.32,
+        0.32,
+        0.35
+      ],
+      "metal": 0.75,
+      "rough": 0.55,
+      "tile": 0.8
+    },
+    "wood_old": {
+      "tex": "wood",
+      "tint": [
+        0.44,
+        0.37,
+        0.32
+      ],
+      "metal": 0.0,
+      "rough": 0.88,
+      "tile": 1.1
+    },
+    "wood_dark": {
+      "tex": "wood",
+      "tint": [
+        0.3,
+        0.26,
+        0.23
+      ],
+      "metal": 0.0,
+      "rough": 0.9,
+      "tile": 0.9
+    },
+    "bone": {
+      "tex": "leather",
+      "tint": [
+        0.98,
+        0.92,
+        0.82
+      ],
+      "metal": 0.0,
+      "rough": 0.8,
+      "tile": 0.45
+    },
+    "wax": {
+      "tex": "cloth",
+      "tint": [
+        1.0,
+        0.96,
+        0.88
+      ],
+      "metal": 0.0,
+      "rough": 0.6,
+      "tile": 0.45
+    },
+    "lamp_glass": {
+      "tex": "cloth",
+      "tint": [
+        1.0,
+        0.68,
+        0.32
+      ],
+      "metal": 0.0,
+      "rough": 0.5,
+      "tile": 0.4
+    }
+  },
+  "models": {
+    "arch_gate": {
+      "cells": {
+        "1,0": "iron",
+        "3,0": "stone"
+      }
+    },
+    "bench": {
+      "cells": {
+        "7,1": "wood_old"
+      }
+    },
+    "bench_decorated": {
+      "cells": {
+        "2,0": "iron",
+        "2,1": "bone",
+        "2,3": "lamp_glass",
+        "3,0": "iron",
+        "4,0": "wax",
+        "7,1": "wood_old"
+      }
+    },
+    "bone_A": {
+      "cells": {
+        "2,1": "bone"
+      }
+    },
+    "coffin": {
+      "cells": {
+        "3,0": "iron",
+        "7,1": "wood_dark"
+      }
+    },
+    "coffin_decorated": {
+      "cells": {
+        "2,1": "bone",
+        "7,1": "wood_dark"
+      }
+    },
+    "crypt": {
+      "cells": {
+        "2,0": "stone_dark",
+        "3,0": "brick",
+        "7,0": "roof"
+      }
+    },
+    "fence": {
+      "cells": {
+        "1,0": "iron",
+        "3,0": "stone"
+      }
+    },
+    "fence_broken": {
+      "cells": {
+        "1,0": "iron",
+        "3,0": "stone"
+      }
+    },
+    "fence_pillar": {
+      "cells": {
+        "3,0": "stone"
+      }
+    },
+    "grave_A": {
+      "cells": {
+        "3,0": "stone"
+      }
+    },
+    "grave_A_destroyed": {
+      "cells": {
+        "3,0": "stone"
+      }
+    },
+    "grave_B": {
+      "cells": {
+        "3,0": "stone"
+      }
+    },
+    "gravemarker_A": {
+      "cells": {
+        "7,1": "wood_dark"
+      }
+    },
+    "gravemarker_B": {
+      "cells": {
+        "3,0": "bone",
+        "7,1": "wood_dark"
+      }
+    },
+    "gravestone": {
+      "cells": {
+        "3,0": "stone"
+      }
+    },
+    "lantern_hanging": {
+      "cells": {
+        "2,0": "iron",
+        "2,3": "lamp_glass",
+        "3,0": "iron"
+      }
+    },
+    "lantern_standing": {
+      "cells": {
+        "2,0": "iron",
+        "2,3": "lamp_glass",
+        "3,0": "iron"
+      }
+    },
+    "plaque_candles": {
+      "cells": {
+        "3,0": "stone",
+        "4,0": "wax",
+        "7,1": "wood_dark"
+      }
+    },
+    "post": {
+      "cells": {
+        "7,1": "wood_dark"
+      }
+    },
+    "post_lantern": {
+      "cells": {
+        "2,0": "iron",
+        "2,3": "lamp_glass",
+        "3,0": "iron",
+        "7,1": "wood_dark"
+      }
+    },
+    "ribcage": {
+      "cells": {
+        "2,1": "bone"
+      }
+    },
+    "shrine": {
+      "cells": {
+        "3,0": "stone"
+      }
+    },
+    "shrine_candles": {
+      "cells": {
+        "3,0": "stone",
+        "4,0": "wax",
+        "7,1": "wood_dark"
+      }
+    },
+    "skull": {
+      "cells": {
+        "2,1": "bone"
+      }
+    },
+    "skull_candle": {
+      "cells": {
+        "2,1": "bone",
+        "4,0": "wax",
+        "7,1": "wood_dark"
+      }
+    },
+    "tree_dead_large": {
+      "cells": {
+        "7,1": "wood_dark"
+      }
+    },
+    "tree_dead_medium": {
+      "cells": {
+        "7,1": "wood_dark"
+      }
+    }
+  }
+}
