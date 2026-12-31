@@ -2123,6 +2123,91 @@ func optimize():
 		l.shadow_enabled = false
 	for pt in deco.find_children("*", "CPUParticles3D", true, false):
 		pt.visibility_range_end = 75.0
+	build_occluders()
+
+# ---------------------------------------------------------------- Sichtverdeckung
+# Große, feste Meshes (Mauern, Felsen, Häuser) als Sichtblocker eintragen, damit
+# Godot alles, was dahinter liegt, nicht zeichnet (Occlusion Culling).
+const OCCLUDER_MIN_HEIGHT: = 2.5
+const OCCLUDER_MAX_WIDTH: = 24.0
+const OCCLUDER_MAX_HEIGHT: = 40.0
+const OCCLUDER_MAX_COUNT: = 400
+
+func build_occluders() -> int:
+	if not ProjectSettings.get_setting("rendering/occlusion_culling/use_occlusion_culling", false):
+		return 0
+	var root = Node3D.new()
+	root.name = "Occluders"
+	var boxes = {}
+	var count: = 0
+	for r in [nav, deco]:
+		for mi in r.find_children("*", "MeshInstance3D", true, false):
+			if count >= OCCLUDER_MAX_COUNT:
+				break
+			if not mi.visible or mi.mesh == null or mi.skin != null or mi.get_script() != null:
+				continue
+			if mi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+				continue
+			var xf: Transform3D = mi.transform
+			var p = mi.get_parent()
+			var skip = false
+			while p != self:
+				if p.has_meta("dynamic") or not p.visible:
+					skip = true
+				if p is Node3D:
+					xf = p.transform * xf
+				p = p.get_parent()
+			if skip:
+				continue
+			var aabb: AABB = mi.mesh.get_aabb()
+			# nur kompakte, hohe Blöcke, keine Böden oder riesigen Ebenen
+			if aabb.size.y < OCCLUDER_MIN_HEIGHT or aabb.size.y > OCCLUDER_MAX_HEIGHT:
+				continue
+			if aabb.size.x > OCCLUDER_MAX_WIDTH or aabb.size.z > OCCLUDER_MAX_WIDTH:
+				continue
+			# Keine schrägen oder skalierten Knoten; Drehung um die Hochachse ist ok
+			if absf(xf.basis.y.normalized().y) < 0.98:
+				continue
+			if absf(xf.basis.x.length() - 1.0) > 0.05 or absf(xf.basis.z.length() - 1.0) > 0.05:
+				continue
+			if _make_occluder(root, boxes, aabb.size, Transform3D(Basis(Vector3.UP, xf.basis.get_euler().y), xf * aabb.get_center())):
+				count += 1
+	for mm in deco.find_children("*", "MultiMeshInstance3D", true, false):
+		if count >= OCCLUDER_MAX_COUNT:
+			break
+		if not mm.visible or mm.multimesh == null or mm.multimesh.mesh == null:
+			continue
+		var ma: AABB = mm.get_aabb()
+		if ma.size.y < OCCLUDER_MIN_HEIGHT or ma.size.y > OCCLUDER_MAX_HEIGHT:
+			continue
+		if ma.size.x > OCCLUDER_MAX_WIDTH or ma.size.z > OCCLUDER_MAX_WIDTH:
+			continue
+		if _make_occluder(root, boxes, ma.size, Transform3D(Basis(Vector3.UP, mm.rotation.y), mm.position + basis_yaw(mm.rotation.y) * ma.get_center())):
+			count += 1
+	if count > 0:
+		add_child(root)
+	else:
+		root.free()
+	return count
+
+func basis_yaw(yaw: float) -> Basis:
+	return Basis(Vector3.UP, yaw)
+
+func _make_occluder(root: Node3D, boxes: Dictionary, size: Vector3, xf: Transform3D) -> bool:
+	# Größe auf 0,1 m runden, damit gleiche Blöcke eine gemeinsame Form teilen
+	var s: = Vector3(snappedf(size.x, 0.1), snappedf(size.y, 0.1), snappedf(size.z, 0.1))
+	if s.x < 0.2 or s.z < 0.2:
+		return false
+	var key: = "%.1f,%.1f,%.1f" % [s.x, s.y, s.z]
+	if not boxes.has(key):
+		var b = BoxOccluder3D.new()
+		b.size = s
+		boxes[key] = b
+	var oi = OccluderInstance3D.new()
+	oi.occluder = boxes[key]
+	oi.transform = xf
+	root.add_child(oi)
+	return true
 
 # ================================================================ Hindernisse & Rätsel
 # Ein Hindernis (id) ist offen, wenn sein Flag gesetzt ist, der Gebietsboss schon besiegt
