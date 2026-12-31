@@ -564,6 +564,15 @@ func _world_markers(k: float, s: Vector2):
 		if e.state == "parried":
 			_deathblow(sp + Vector2(0, -22))
 		_posture(sp + Vector2(0, 11), 84.0, 5.0, e)
+	# Mitspieler im Koop: dieselbe Lebensleiste wie beim eigenen Spieler, über dem Kopf
+	for r in get_tree().get_nodes_in_group("player"):
+		if not r.has_method("is_on_floor_remote") or not r.visible:
+			continue
+		var wp: Vector3 = r.global_position + Vector3(0, 2.12, 0)
+		if cam.is_position_behind(wp) or wp.distance_to(cam.global_position) > 45:
+			continue
+		var sp: Vector2 = cam.unproject_position(wp) / k
+		_bar(sp + Vector2(-55, 0), 110, 10, clamp(r.hp / maxf(r.max_hp, 1.0), 0.0, 1.0), Color(0.56, 0.08, 0.06))
 	var row: = {}
 	for fx in effects:
 		var t: Node3D = fx.target
