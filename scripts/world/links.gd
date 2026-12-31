@@ -13,12 +13,12 @@ const RECTS: = [Rect2(-3, 0, 6, 16), Rect2(3, 10, 14, 6), Rect2(11, 16, 6, 10)]
 # Ende: [Gebiet, Mündung, Richtung hinaus, Flagge zum Öffnen]
 const PAIRS: = [
 	[["hub", Vector3(0, 0, -33.5), PI, ""], ["vorstadt", Vector3(0, 0, -7.0), PI, ""]],
-	[["vorstadt", Vector3(0, 0, 164.6), 0.0, "boss_glocke"], ["gruft", Vector3(0, 0, -7.6), PI, ""]],
+	[["vorstadt", Vector3(0, 6, 248.6), 0.0, "boss_glocke"], ["gruft", Vector3(0, 0, -7.6), PI, ""]],
 	[["gruft", Vector3(0, 0, 201.6), 0.0, "boss_mutter"], ["mond", Vector3(0, 0, -7.0), PI, ""]],
 	[["mond", Vector3(0, 0, 174.6), 0.0, "boss_frost"], ["hub", Vector3(-44.5, 0, -22), -PI / 2, ""]],
 	[["hub", Vector3(45.5, 0, 9), PI / 2, "boss_frost"], ["felder", Vector3(0, 0, -7.0), PI, ""]],
 	[["felder", Vector3(0, 0, 186.6), 0.0, "boss_prinz"], ["sturm", Vector3(0, 0, -7.0), PI, ""]],
-	[["vorstadt", Vector3(-51.6, 0, 90), -PI / 2, "boss_glocke"], ["wald", Vector3(0, 0, -6.5), PI, ""]],
+	[["vorstadt", Vector3(-100, 8, 186), -PI / 2, "boss_glocke"], ["wald", Vector3(0, 0, -6.5), PI, ""]],
 	[["mond", Vector3(53, 5, 146.8), 0.0, "boss_frost"], ["gipfel", Vector3(0, 0, -7.0), PI, ""]],
 	[["hub", Vector3(36, -4, -35.2), PI, "boss_prinz"], ["kluft", Vector3(0, 0, -7.0), PI, ""]],
 	[["wald", Vector3(0, 0, 176.6), 0.0, "rift_open"], ["riss", Vector3(0, 0, -7.0), PI, ""]],

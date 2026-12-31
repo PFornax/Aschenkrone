@@ -48,6 +48,7 @@ Neue Modelle (props3.glb: Katana und Kulissenteile): für dieses Spiel prozedura
 Bodenziegel (assets/tex/cobble_*): für dieses Spiel prozedural in Blender erstellt (tools/blender/bodenziegel.py).
 Verwitterte Mauerziegel (assets/tex/mauer_*): aus den Texturen brick_* umgeformt (tools/mauerziegel.py).
 Glutmal (assets/models/glutmal): für dieses Spiel prozedural in Blender erstellt (tools/blender/glutmal.py).
+Felsen (assets/models/felsen): für dieses Spiel prozedural in Blender erstellt (tools/blender/felsen.py, felsen_gras.py), Steinkörnung und Moos aus den Texturen rock_alb und ground_alb (CC0, ambientCG).
 Fackelhalter (Feuerschale) und Wandfackel (assets/models/fackelhalter.glb): für dieses Spiel prozedural in Blender erstellt (tools/blender/fackelhalter.py).
 
 Kampf- und Gebietsmusik (CC0, opengameart.org, über github.com/zuujis-cc0; in Lautstärke angeglichen)

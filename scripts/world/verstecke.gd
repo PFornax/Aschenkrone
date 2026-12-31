@@ -6,7 +6,6 @@ class_name Verstecke
 
 static func add(w: World):
 	match w.area:
-		"vorstadt": _vorstadt(w)
 		"mond": _mond(w)
 		"gruft": _gruft(w)
 		"felder": _felder(w)
@@ -94,33 +93,6 @@ static func _fels(w: World, p: Vector3, s: Vector3, yaw: = 0.0, mat: = "rock_dar
 
 
 # ---------------------------------------------------------------- Vorstadt
-
-static func _vorstadt(w: World):
-	# Henkersbeil: die Kammer des Henkers, westlich hinter der Ruine im Marktviertel
-	_oeffnung(w, AABB(Vector3(-60.8, 0.02, 79), Vector3(1.6, 4.6, 4)))
-	Geheim._kammer(w, "v_waffe_henker", -70, 76, -60, 85, 0.0, "e", [79.0, 83.0], "brick_dark", "cobble")
-	w.deco_box(Vector3(-65, 0.35, 78.2), Vector3(0.9, 0.7, 0.9), "wood", Vector3(0, 0.4, 0))
-	w.deco_box(Vector3(-65, 0.015, 78.6), Vector3(1.6, 0.02, 1.4), "cobble").get_child(0).material_override = Lib.named("cloth_red")
-	w.prop("w_axe", Vector3(-65, 0.75, 78.2), 0.3)
-	_tote(w, Vector3(-64, 0, 83.4), 1.4)
-	Areas2._candles(w, Vector3(-69, 0, 77.2), 1.1)
-	# Spur davor: Kerzen und Knochen an der Wand
-	w.dungeon("candle_triple", Vector3(-59.1, 0, 78.4), 0.3, 0.6)
-	w.hw("skull", Vector3(-59.0, 0.05, 83.3), 1.2, 0.45, 0.0, Color(0.6, 0.55, 0.45))
-	w.glow(Vector3(-59.2, 1.0, 80.5), Color(1.0, 0.45, 0.2), 0.7, 4.0)
-
-	# Klagenadel: ein Steg führt vom Dachweg hinter das hohe Haus
-	_holz(w, 31.8, 72.0, 37.2, 75.0, 6.0)
-	_holz(w, 37.0, 71.0, 43.0, 80.0, 6.0)
-	w.box(Vector3(40, 2.8, 75.5), Vector3(5.6, 5.6, 8.6), "brick_dark", Vector3.ZERO, false)
-	for k in [[Vector3(32, 6, 72), Vector3(37, 6, 72)], [Vector3(32, 6, 75), Vector3(37, 6, 75)], [Vector3(37, 6, 75), Vector3(37, 6, 80)],
-			[Vector3(37, 6, 80), Vector3(43, 6, 80)], [Vector3(43, 6, 71), Vector3(43, 6, 80)], [Vector3(37, 6, 71), Vector3(43, 6, 71)]]:
-		w.balustrade(k[0], k[1])
-	_tote(w, Vector3(39, 6, 78.4), 2.0)
-	w.dungeon("candle_triple", Vector3(42.2, 6, 78.9), 0.0, 0.7)
-	w.dungeon("candle_triple", Vector3(32.6, 6, 74.4), 1.0, 0.45)
-	w.glow(Vector3(41, 7.4, 77.5), Color(1.0, 0.6, 0.3), 1.2, 6.0)
-
 
 # ---------------------------------------------------------------- Mondscheingarten
 
