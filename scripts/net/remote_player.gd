@@ -76,8 +76,8 @@ func apply(d: Array) -> void:
 		rig.haltung(G.WEAPONS[d[17]].mesh, G.SHIELDS[d[18]].mesh)
 		rig.cur = ""
 	shown_name = String(d[21])
-	var bar := int(ceil(10.0 * clampf(hp / maxf(max_hp, 1.0), 0.0, 1.0)))
-	label.text = "%s\n%s" % [shown_name, G.t("gefallen") if dead else "|".repeat(bar)]
+	# Lebensleiste zeichnet die HUD über dem Kopf, wie beim eigenen Spieler
+	label.text = "%s\n%s" % [shown_name, G.t("gefallen")] if dead else shown_name
 	# d[22] fehlt bei aelteren Staenden: dann gilt die Bewegung als laufend
 	var done: bool = d.size() > 22 and not d[22]
 	if cur != "":

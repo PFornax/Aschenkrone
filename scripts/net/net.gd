@@ -381,8 +381,9 @@ func _physics_process(delta: float) -> void:
 	_send_t = 1.0 / 30.0
 	var p = G.main.player
 	var r = p.rig
+	# Auch nach dem Ende eines einmaligen Clips gilt seine Endstellung (Tod, Landung ...)
 	var clip_t := 0.0
-	if r.ap.is_playing():
+	if r.cur != "" and r.ap.has_animation(r.clip(r.cur)):
 		clip_t = r.ap.current_animation_position
 	_state.rpc([G.S.get("area", ""), p.global_position, p.yaw, r.rotation.y, r.position, r.cur, clip_t, r.ap.speed_scale,
 		p.state, p.hp, p.max_hp, p.dead, p.iframes > 0.0 or p.god or p.resting(), p.velocity, p.sprinting, r.trail_on,
