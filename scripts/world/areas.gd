@@ -32,7 +32,7 @@ static func _generate(w: World, area: String):
 	match area:
 		"friedhof": Areas0.friedhof(w)
 		"hub": _hub(w)
-		"vorstadt": _vorstadt(w)
+		"vorstadt": Vorstadt.build(w)
 		"mond": _mond(w)
 		"sturm": _sturm(w)
 		"gruft": Areas2.gruft(w)
@@ -41,6 +41,7 @@ static func _generate(w: World, area: String):
 		"wald": Areas3.wald(w)
 		"gipfel": Areas3.gipfel(w)
 		"riss": Areas4.riss(w)
+		"testland": Testland.build(w)
 		_: _custom(w, custom_areas().get(area, {}))
 	_notes(w, area)
 	_weapon_chests(w, area)
@@ -85,8 +86,8 @@ static func _custom(w: World, d: Dictionary):
 		w.wall(Vector2(wx, -dz), Vector2(wx, dz), 0.0, h)
 	w.spawn("start_" + w.area, Vector3(0, 0.1, -dz + 4.0), 0.0)
 
-const NAMES: = {"friedhof": "Das Gräberfeld der Wache", "hub": "Der Aschenhort", "vorstadt": "Die Gefallene Vorstadt", "mond": "Der Mondscheingarten", "sturm": "Die Sturmfeste", "gruft": "Die Weinende Gruft", "felder": "Die Hundert-Tage-Felder", "wald": "Der Flüsterwald", "gipfel": "Der Sonnensteig", "kluft": "Die Schattenkluft", "riss": "Das Land hinter dem Gewitter"}
-const MUSIC: = {"friedhof": "area1", "hub": "hub", "vorstadt": "area1", "mond": "area2", "sturm": "area3", "gruft": "area4", "felder": "area5", "kluft": "area3", "wald": "area6", "gipfel": "area7", "riss": "area3"}
+const NAMES: = {"friedhof": "Das Gräberfeld der Wache", "hub": "Der Aschenhort", "vorstadt": "Die Gefallene Vorstadt", "mond": "Der Mondscheingarten", "sturm": "Die Sturmfeste", "gruft": "Die Weinende Gruft", "felder": "Die Hundert-Tage-Felder", "wald": "Der Flüsterwald", "gipfel": "Der Sonnensteig", "kluft": "Die Schattenkluft", "riss": "Das Land hinter dem Gewitter", "testland": "Das Grünland (Test)"}
+const MUSIC: = {"friedhof": "area1", "hub": "hub", "vorstadt": "area1", "mond": "area2", "sturm": "area3", "gruft": "area4", "felder": "area5", "kluft": "area3", "wald": "area6", "gipfel": "area7", "riss": "area3", "testland": "area6"}
 
 # Lesbare Fundstücke in den alten Gebieten, jeweils neben einem Glutmal
 const NOTE_SPOTS: = {
@@ -97,7 +98,7 @@ const NOTE_SPOTS: = {
 
 # Waffentruhen: je Gebiet eine Waffe fuer jede Klasse, abseits der Wege versteckt (siehe verstecke.gd)
 const WEAPON_CHESTS: = {
-	"vorstadt": [["cleaver", Vector3(-67.5, 0.00, 80.5), 1.57], ["needle", Vector3(41.2, 6.00, 76.0), -1.57]],
+	"vorstadt": [["cleaver", Vector3(-80, 0, 204.5), PI], ["needle", Vector3(83.0, 0, 121.0), -1.57]],
 	"mond": [["moonsickle", Vector3(27.2, 0.00, 6.4), 1.57], ["starstaff", Vector3(78.6, 5.00, 122.5), -1.57], ["scythe", Vector3(-58.3, 0.00, 108.4), 1.57]],
 	"gruft": [["gravesword", Vector3(-59.8, 0.00, 116.0), 1.57], ["bonemaul", Vector3(41.0, 0.00, 38.2), 0.0]],
 	"felder": [["sunblade", Vector3(-95.2, 0.00, -4.6), 1.57], ["lanternstaff", Vector3(46.0, 0.00, 121.0), -2.2]],
@@ -109,7 +110,8 @@ const WEAPON_CHESTS: = {
 static func _weapon_chests(w: World, area: String):
 	Verstecke.add(w)
 	for e in WEAPON_CHESTS.get(area, []):
-		w.chest("waffe_" + e[0], e[1], e[2], "weapon", e[0], G.WEAPONS[e[0]].name)
+		var p: Vector3 = e[1] if area != "vorstadt" else Vorstadt.auf_boden(e[1])
+		w.chest("waffe_" + e[0], p, e[2], "weapon", e[0], G.WEAPONS[e[0]].name)
 
 static func _notes(w: World, area: String):
 	for e in NOTE_SPOTS.get(area, []):
@@ -474,335 +476,7 @@ static func _lost(w: World, id: String, pos: Vector3, yaw: float, outfit: Array,
 			r.visible = false)
 
 
-static func _vorstadt(w: World):
-	w.environment({"top": Color(0.09, 0.08, 0.1), "hor": Color(0.46, 0.34, 0.26), "amb": Color(0.48, 0.43, 0.41), "amb_e": 0.9, "sat": 0.85, 
-		"sun": Color(1.0, 0.62, 0.36), "sun_e": 1.25, "sun_rot": Vector3(-0.42, 0.9, 0), "fog": Color(0.29, 0.23, 0.19), "fog_d": 0.011})
-	w.kill_y = -18
-
-	w.floor_(-7, -8, 7, 8, 0, "cobble", 1.5)
-	w.cliff(-7, -8, 7, 8, 0)
-	w.wall(Vector2(-7, -8), Vector2(7, -8), 0, 6, "brick")
-	w.wall(Vector2(-7, -8), Vector2(-7, 8), 0, 4)
-	w.wall(Vector2(7, -8), Vector2(7, 8), 0, 4)
-	w.spawn("v_start", Vector3(0, 0.1, -2.5), 0.0)
-	w.bonfire("v_tor", Vector3(-4, 0, 1), "Zerfallenes Tor")
-	w.brazier(Vector3(5, 0, 5))
-
-	w.floor_(-6, 8, 6, 40, 0, "cobble", 1.5)
-	w.floor_(-14, 8, -6, 40, -0.02, "gravel", 1.0)
-	w.floor_(6, 8, 14, 40, -0.02, "gravel", 1.0)
-	w.haus(-14, 8, -6, 18, 8, "e", [["haus"]])
-	w.haus(-14, 23, -7, 34, 6.5, "e", [["gut"]])
-	w.haus(-12, 34.5, -6, 40, 9, "e", [["huette"]])
-	w.haus(6, 8, 14, 16, 7, "w", [["turm"]])
-	w.haus(7.5, 16, 14, 27, 10, "w", [["gut"]])
-	w.haus(6, 31, 14, 40, 7.5, "w", [["haus"]])
-	w.wall(Vector2(-14, 18), Vector2(-14, 23), 0, 5)
-	w.wall(Vector2(14, 27), Vector2(14, 31), 0, 5)
-	for d in [["barrel_large", -5.2, 12], ["barrel_small_stack", -5.0, 13.6], ["crates_stacked", 4.9, 21], ["box_large", -5.4, 27], ["barrel_large", 5.1, 33], ["table_medium_broken", 2.8, 24.5], ["keg", -11.5, 20.5], ["box_stacked", 11, 29], ["barrel_small", 4.6, 22.4]]:
-		w.dungeon(d[0], Vector3(d[1], 0, d[2]), w.rf(0, TAU), 0.7, 0.55)
-	for i in 18:
-		w.prop("rubble", Vector3(w.rf(-5.5, 5.5), 0, w.rf(9, 39)), w.rf(0, TAU), Vector3.ONE * w.rf(0.3, 0.7))
-	w.lantern(Vector3(-5.4, 0, 20), Color(1.0, 0.6, 0.25))
-	w.lantern(Vector3(5.4, 0, 37), Color(1.0, 0.6, 0.25))
-	w.item("v_knives", Vector3(-12, 0, 21), "knives", 8, "Wurfmesser x8")
-	w.item("v_glut1", Vector3(11.5, 0, 29.5), "glut", 1, "Glutstein")
-	w.enemy("hollow", Vector3(1.5, 0.1, 17))
-	w.enemy("hollow", Vector3(-11, 0.1, 20.5), PI / 2)
-	w.enemy("hollow", Vector3(-2, 0.1, 31))
-	w.enemy("dog", Vector3(10, 0.1, 29), - PI / 2)
-
-	w.floor_(-14, 40, 14, 60, 0, "cobble", 1.5)
-	w.cliff(-14, 8, 14, 60, -0.5)
-	w.prop("fountain", Vector3(0, 0, 50), 0.0, Vector3.ONE, true)
-	w.prop("statue_knight", Vector3(0, 1.2, 50), PI, Vector3.ONE * 0.9)
-	w.wall(Vector2(-14, 40), Vector2(-12, 40), 0, 4)
-	w.enemy("hollow", Vector3(-6, 0.1, 47))
-	w.enemy("hollow", Vector3(7, 0.1, 53))
-	w.enemy("archer", Vector3(0, 0.1, 58))
-
-	w.floor_(-46, 38, -14, 68, 0, "ground", 1.5)
-	w.cliff(-46, 38, -14, 68, 0)
-	w.wall(Vector2(-14, 38), Vector2(-14, 45), 0, 3.5, "brick_dark")
-	w.wall(Vector2(-14, 55), Vector2(-14, 68), 0, 3.5, "brick_dark")
-	w.side(true, 38, -46, -14, [[-34.0, -28.0]], 3.5, "brick_dark")
-	w.side(true, 68, -46, -14, [[-30.0, -24.0]], 3.5, "brick_dark")
-	w.wall(Vector2(-46, 38), Vector2(-46, 56), 0, 4.5, "brick_dark")
-	w.wall(Vector2(-46, 60), Vector2(-46, 68), 0, 4.5, "brick_dark")
-	for i in 40:
-		var p = Vector3(w.rf(-42, -18), 0, w.rf(41, 65))
-		if p.distance_to(Vector3(-40, 0, 44)) > 6 and abs(p.z - 53) > 2.0 and not (p.x > -36 and p.x < -22 and (p.z < 43 or p.z > 63)):
-			w.prop("grave%d" % (i % 3), p, w.rf(-0.2, 0.2) + PI / 2, Vector3.ONE * w.rf(0.8, 1.15), true)
-	for p in [Vector3(-20, 0, 64), Vector3(-31, 0, 42), Vector3(-43, 0, 65), Vector3(-19, 0, 41), Vector3(-35, 0, 60)]:
-		w.nature("DeadTree_%d" % (1 + int(abs(p.x)) % 4), p, w.rf(0.8, 1.1), -100.0, 0.4)
-	w.scatter(["Grass_Wispy_Tall", "Grass_Common_Tall", "Pebble_Round_1"], -45, 39, -16, 67, 0, 60, 0.5, 0.9)
-
-	w.box(Vector3(-42, 1.9, 42), Vector3(6, 3.8, 6), "brick")
-	w.floor_(-45, 39, -39, 45, 4.0, "stone", 0.3)
-	w.stairs(Vector3(-32, 0, 42), Vector3(-39, 4.0, 42), 3.0)
-	w.balustrade(Vector3(-45, 4, 45), Vector3(-39, 4, 45))
-	w.torch(Vector3(-39.6, 5.4, 44.4))
-	w.enemy("archer", Vector3(-42, 4.1, 42), PI / 2)
-	w.chest("v_scherbe", Vector3(-44, 4, 40.5), 0.5, "scherbe", 1, "Aschenscherbe (+1 Flaschenladung)")
-	w.enemy("dog", Vector3(-24, 0.1, 46), PI / 2)
-	w.enemy("dog", Vector3(-27, 0.1, 61), PI / 2)
-	w.enemy("hollow", Vector3(-35, 0.1, 52), PI / 2)
-	w.item("v_runes1", Vector3(-20, 0, 66), "runes", 600, "Verlorene Seele (600 Runen)")
-	w.item("v_glut2", Vector3(-43, 0, 66), "glut", 1, "Glutstein")
-	w.lantern(Vector3(-16, 0, 54), Color(0.6, 0.75, 1.0), 1.6)
-
-	w.floor_(-58, 52, -46, 64, 0, "cobble", 1.5)
-	w.cliff(-58, 52, -46, 64, 0)
-	w.wall(Vector2(-58, 52), Vector2(-46, 52), 0, 4.5, "brick_dark")
-	w.wall(Vector2(-58, 64), Vector2(-46, 64), 0, 4.5, "brick_dark")
-	w.wall(Vector2(-58, 52), Vector2(-58, 64), 0, 4.5, "brick_dark")
-	w.illusory_wall("v_secret", Vector3(-46, 2.25, 58), Vector3(0.8, 4.5, 4.0), "brick_dark")
-	_lost(w, "mira", Vector3(-54, 0, 58), PI / 2, ["helm_hood", "chest_leather", "belt_leather", "skirt_blue", "arm_upper_cloth", "vambrace_leather", "boot_leather", "cape_short"], "Sitting_Idle", true)
-	w.dungeon("candle_triple", Vector3(-55, 0, 55), 0, 0.7)
-	w.dungeon("shelf_large", Vector3(-57, 1.2, 61), PI / 2, 0.6)
-	w.chest("v_ring", Vector3(-56, 0, 54), PI / 2, "ring", "windring", "Windfeder (Talisman)")
-	w.torch(Vector3(-52, 2.2, 52.7), Color(0.4, 0.7, 1.0))
-
-	w.stairs(Vector3(14, 0, 50), Vector3(25, 6, 50), 4.0)
-	w.wall(Vector2(14, 40), Vector2(14, 47.5), 0, 4)
-	w.wall(Vector2(14, 52.5), Vector2(14, 60), 0, 4)
-	w.floor_(25, 46, 33, 55, 6, "wood", 0.5)
-	w.house(25, 46, 33, 55, 5.5, 0, "brick_dark") if false else w.box(Vector3(29, 2.75, 50.5), Vector3(7.6, 5.5, 8.6), "brick_dark")
-
-	w.floor_(26, 20, 31, 46, 6, "wood", 0.4)
-	w.box(Vector3(28.5, 2.8, 33), Vector3(4.6, 5.6, 25.6), "brick")
-	# Steg endet bei z=20, damit er nicht mit dem Holzweg (ab z=20) überlappt
-	w.floor_(23, 16, 34, 20, 6, "stone", 0.5)
-	w.box(Vector3(28.5, 2.75, 18), Vector3(10.6, 5.5, 4.0), "brick")
-	w.chest("v_shield", Vector3(28, 6, 18), 0.0, "shield", "wood", "Eichenschild")
-	w.enemy("assassin", Vector3(32, 6.1, 22), 0.0)
-	w.enemy("archer", Vector3(28.5, 6.1, 30), 0.0)
-	w.haus(34, 26, 42, 40, 11, "w", [["gut"]])
-	w.haus(17, 14, 23, 34, 9, "e", [["turm", "huette", "haus"]])
-
-	w.floor_(26, 55, 32, 76, 6, "wood", 0.4)
-	w.box(Vector3(29, 2.8, 65.5), Vector3(5.6, 5.6, 21), "brick")
-	w.haus(34, 52, 42, 70, 10, "w", [["turm", "gut"]])
-	w.haus(17, 60, 24, 74, 8, "e", [["haus", "huette"]])
-	for z in [27.0, 40.0, 62.0, 71.0]:
-		w.dungeon("box_small", Vector3(26.7, 6, z), w.rf(0, TAU), 0.8, 0.35)
-	w.enemy("spear", Vector3(29, 6.1, 64))
-	w.enemy("assassin", Vector3(30, 6.1, 74))
-	w.item("v_glut3", Vector3(31, 6, 72), "glut", 1, "Glutstein")
-	w.floor_(25, 76, 33, 82, 6, "stone", 0.5)
-	w.box(Vector3(29, 2.75, 79), Vector3(7.6, 5.5, 5.6), "brick")
-	w.stairs(Vector3(29, 6, 82), Vector3(29, 0, 93), 4.0)
-	w.floor_(14, 90, 34, 106, 0, "gravel", 1.0)
-	w.cliff(14, 90, 34, 106, -0.5)
-	w.wall(Vector2(14, 106), Vector2(34, 106), 0, 5)
-	w.side(false, 34, 90, 106, [[95.0, 101.0]], 4.0, "brick")
-	w.wall(Vector2(14, 90), Vector2(27, 90), 0, 4)
-	w.wall(Vector2(31, 90), Vector2(34, 90), 0, 4)
-
-	w.wall(Vector2(14, 90), Vector2(14, 96), 0, 5)
-	w.wall(Vector2(14, 100), Vector2(14, 108), 0, 5)
-	w.gate_and_lever("v_short", Vector3(14, 0, 98), PI / 2, Vector3(18, 0, 101.5))
-
-	w.floor_(-4, 60, 4, 68, 0, "cobble", 1.2)
-	w.floor_(-4, 84, 4, 90, 0, "cobble", 1.2)
-	for z in [64.0, 72.0, 80.0, 87.0]:
-		w.box(Vector3(0, -12, z), Vector3(5, 22, 2.2), "brick_dark", Vector3.ZERO, false)
-	for x in [-4.0, 4.0]:
-		w.balustrade(Vector3(x, 0, 60), Vector3(x, 0, 68))
-		w.balustrade(Vector3(x, 0, 84), Vector3(x, 0, 90))
-		w.box(Vector3(x * 1.2, 4.0, 84.6), Vector3(1.2, 11.0, 1.2), "brick_dark", Vector3.ZERO, false)
-	w.wall(Vector2(-14, 60), Vector2(-4.5, 60), 0, 3.5)
-	w.wall(Vector2(4.5, 60), Vector2(14, 60), 0, 3.5)
-	w.enemy("knight", Vector3(0, 0.1, 87))
-	w.item("v_runes2", Vector3(-3, 0, 88), "runes", 900, "Verlorene Seele (900 Runen)")
-
-	w.floor_(-14, 90, 14, 108, 0, "cobble", 1.5)
-	w.cliff(-14, 90, 14, 108, 0)
-	w.side(false, -14, 90, 108, [[95.9, 100.1]], 5.0, "brick")
-	w.gate_and_lever("v_short2", Vector3(-14, 0, 98), PI / 2, Vector3(-11.5, 0, 94))
-	w.wall(Vector2(-14, 90), Vector2(-4.5, 90), 0, 4)
-	w.wall(Vector2(4.5, 90), Vector2(14, 90), 0, 4)
-	w.wall(Vector2(-14, 108), Vector2(-3, 108), 0, 6)
-	w.wall(Vector2(3, 108), Vector2(14, 108), 0, 6)
-	w.bonfire("v_brucke", Vector3(-9, 0, 98), "Glockenplatz")
-	w.brazier(Vector3(-4, 0, 105))
-	w.brazier(Vector3(4, 0, 105))
-	w.enemy("hollow", Vector3(5, 0.1, 100))
-	w.enemy("spear", Vector3(9, 0.1, 95), - PI / 2)
-
-	var c = Vector3(0, 0, 140)
-	w.cliff(-22, 118, 22, 162, -2.0)
-	w.arena(c, 24.0, 108.0, {"mat": "brick_dark", "floor": "cobble", "h": 13.0, "deco": "pillar"})
-	for a in [0.9, 2.2, -0.9, -2.2]:
-		w.brazier(c + Vector3(sin(a), 0, cos(a)) * 21.5)
-	w.prop("spire_big", Vector3(0, -2, 178), 0.0, Vector3.ONE * 1.5)
-	w.prop("bell", Vector3(0, 13, 172), 0.0, Vector3.ONE * 2.6)
-	w.prop("bell", Vector3(-8, 0, 156), 0.4, Vector3.ONE * 1.1, true)
-	w.prop("bell", Vector3(17, -0.6, 146), 1.4, Vector3.ONE * 0.7, true)
-	for i in 30:
-		var a = w.rf(0, TAU)
-		w.prop("rubble", c + Vector3(sin(a), 0, cos(a)) * w.rf(14, 22), w.rf(0, TAU), Vector3.ONE * w.rf(0.3, 0.8))
-	w.fog(Vector3(0, 0, 113.6), 7.6, "glocke", c + Vector3(0, 0.1, 9), c, 23.6)
-	if G.flag("boss_glocke"):
-		w.bonfire("v_glocke", c + Vector3(0, 0, 9), "Verstummter Glockenhof")
-	_vorstadt_west(w)
-	_vorstadt_east(w)
-	_vorstadt_way(w)
-
-	w.vista(Vector3(10, 0, 75), 150.0, 180.0, -20.0, "rock_dark", "rock_dark", 36, 26.0)
-	w.prop("cathedral", Vector3(70, -28, 165), -1.1, Vector3.ONE * 1.3)
-	w.cloud_sea(Vector3(10, 0, 75), -15.0, Color(0.42, 0.27, 0.2, 0.7), Color(0.2, 0.13, 0.11), 30.0, 420)
-	for i in 14:
-		var s = -1.0 if i % 2 == 0 else 1.0
-		w.prop("spire_big" if i % 3 == 0 else "spire_small", Vector3(s * w.rf(105, 145), w.rf(-32, -22), w.rf(-10, 185)), w.rf(0, TAU), Vector3.ONE * w.rf(1.4, 2.4))
-	w.make_weather("asche")
-
-
 # Hauptweg: Zugbrücke (Winde am Nordufer, erreichbar über die Dächer) und Glockentor (Winde im Marktviertel)
-static func _vorstadt_way(w: World):
-	w.drawbridge("v_zug", Vector3(0, 0, 84), Vector3(0, 0, 68), 7.6, ["v_brucke", "v_glocke"])
-	w.lever("v_zug", Vector3(2.8, 0, 87.5), "Die Zugbrücke kracht herab. Der Weg zum Glutmal ist offen.", "Zugbrücke herablassen", "winde", ["v_brucke", "v_glocke"])
-	w.tablet(Vector3(-2.8, 0, 65.0), PI, "Befehl der Torwache", ["Die Zugbrücke bleibt oben, solange die Sonne steht.", "Die Winde ist am Nordufer. Wer hinüber muss, nimmt den Weg über die Dächer im Osten."])
-	w.hint(Vector3(0, 0, 64), 7.0, "Die Zugbrücke ist hochgezogen. Suche einen anderen Weg: die Treppe im Osten führt auf die Dächer.")
-	w.barrier("v_glocke_tor", Vector3(0, 0, 108), 0.0, 6.4, 6.0, "gitter", ["v_glocke"])
-	w.lever("v_glocke_tor", Vector3(-50, 0, 103.5), "Fern am Glockenhof fährt rasselnd das Glockentor in den Boden.", "Winde des Glockentors drehen", "winde", ["v_glocke"])
-	w.locked_hint("v_glocke_tor", Vector3(0, 0, 107.0), "Glockentor untersuchen", "Das Glockentor ist herabgelassen. Seine Winde steht im Marktviertel, westlich vom Glockenplatz.", ["v_glocke"])
-	# Gitter zwischen Friedhof und Markt: nur von der Marktseite
-	w.barrier("v_gitter", Vector3(-27, 0, 68), 0.0, 6.6, 3.6, "gitter", ["v_brucke", "v_glocke"])
-	w.lever("v_gitter", Vector3(-22.5, 0, 70.0), "Das Friedhofsgitter fährt in den Boden. Ein kurzer Weg zurück.", "Hebel ziehen", "hebel", ["v_brucke", "v_glocke"])
-	w.hint(Vector3(0, 0, 103), 6.0, "Das Glockentor ist zu. Irgendwo im Marktviertel muss seine Winde sein.")
-	# Kanalufer: flache Böschung, damit man wieder herauskommt
-	w.ramp(Vector3(62.1, -0.35, 63), Vector3(61.0, 0.0, 63), 85.0, "gravel")
-	w.ramp(Vector3(65.9, -0.35, 63), Vector3(67.0, 0.0, 63), 85.0, "gravel")
-
-
-static func _vorstadt_west(w: World):
-	w.blocker(Vector3(-4.3, 1.0, 90), Vector3(0.6, 2.0, 0.4))
-	# ---- Handwerkergasse (Südwest)
-	w.district(-56, -4, -14, 38, {"n": [[-46.0, -14.0]]}, 5.0, "brick_dark", "cobble", 0.0, "rock_dark")
-	w.side(true, 38, -56, -46, [], 5.0, "brick_dark")
-	w.haus(-48, 14, -40, 24, 6.5, "e", [["gut"]])
-	w.haus(-35, 16, -27, 26, 8.0, "e", [["haus"]])
-	w.haus(-22, 16, -14.5, 30, 7.0, "w", [["huette", "turm"]])
-	w.haus(-24, -3.5, -14.5, 6, 9.0, "w", [["gut"]])
-	w.ruin(Vector3(-37, 0, 3), 10, 8, [["gut", 0, 0, 1.1, PI]])
-	w.ruin(Vector3(-44, 0, 32), 8, 7, [["haus", 0, 0, 1.25]])
-	for p in [Vector3(-23, 0, 33), Vector3(-30, 0, 9)]:
-		w.stall(p, 0.0, "cloth_red")
-	w.prop("cart_burnt", Vector3(-31, 0, 31), 1.2, Vector3.ONE, true)
-	w.prop("fountain", Vector3(-20, 0, 11), 0.0, Vector3.ONE * 0.6, true)
-	# Totengräberecke
-	for i in 12:
-		w.hw(["grave_A", "grave_B", "gravemarker_A", "gravemarker_B"][i % 4], Vector3(-54.0 + (i % 3) * 2.2, 0, 7.0 + (i / 3) * 2.4), PI / 2 + w.rf(-0.2, 0.2), 1.0, 0.35)
-	w.hw("coffin", Vector3(-48, 0, 8), 0.4, 1.0, 0.8)
-	w.hw("lantern_standing", Vector3(-50, 0, 4), 0.0, 1.2, 0.3)
-	w.glow(Vector3(-50, 1.8, 4), Color(1.0, 0.66, 0.3), 1.4, 8.0)
-	w.hw("tree_dead_large", Vector3(-53, 0, 0), 0.6, 1.1, 0.5)
-	for p in [Vector3(-18, 0, 35), Vector3(-38, 0, 12), Vector3(-50, 0, 27), Vector3(-26, 0, 2)]:
-		w.lantern(p, Color(1.0, 0.6, 0.25), 1.8)
-	w.edge_dress(-56, -4, -14, 38, 0, 4.0, ["barrel_large", "crates_stacked", "box_large", "keg", "rubble_half"], [Rect2(-35, 30, 8, 10), Rect2(-56, -2, 12, 20)])
-	w.litter(-55, -3, -15, 37, 0, 130, "stone")
-	w.litter(-55, -3, -15, 37, 0, 60, "grass")
-	w.litter(-46, 26, -26, 36, 0, 25, "wood")
-	w.enemy("hollow", Vector3(-31, 0.1, 12), 0.0)
-	w.enemy("archer", Vector3(-28, 0.1, -1), 0.0)
-	w.enemy("dog", Vector3(-24, 0.1, 10), 0.0)
-	w.enemy("assassin", Vector3(-32, 0.1, 35), PI)
-	w.item("v_runes3", Vector3(-44, 0, 33), "runes", 800, "Verlorene Seele (800 Runen)")
-	w.item("v_glut4", Vector3(-54, 0, 35), "glut", 1, "Glutstein")
-	w.npc("konrad", Vector3(-49, 0, 6), PI / 2)
-
-	# ---- Marktviertel (Nordwest)
-	w.district(-60, 68, -14, 108, {"s": [[-46.0, -14.0]], "e": [[90.0, 108.0]]}, 5.5, "brick", "cobble", 0.0, "rock_dark")
-	w.side(true, 68, -60, -46, [], 5.5, "brick")
-	w.prop("fountain", Vector3(-36, 0, 88), 0.0, Vector3.ONE, true)
-	w.prop("statue_angel", Vector3(-36, 1.2, 88), PI, Vector3.ONE * 0.7)
-	for k in [[-27.0, 80.0, 0.6], [-47.0, 80.0, -0.6], [-46.0, 97.0, -2.4], [-26.0, 99.0, 2.4]]:
-		w.stall(Vector3(k[0], 0, k[1]), k[2], "cloth_red" if k[2] > 0 else "cloth_blue")
-	w.haus(-60, 84, -52, 96, 7.5, "e", [["gut"]])
-	w.haus(-40, 100, -32, 107.5, 8.5, "n", [["haus"]])
-	w.haus(-22, 72, -14.5, 84, 7.0, "w", [["gut"]])
-	w.ruin(Vector3(-53, 0, 74), 10, 8, [["haus", 0, 0, 1.3, PI]])
-	w.ruin(Vector3(-52, 0, 103), 11, 7, [["huette", 1.5, 0, 1.45]])
-	w.prop("gallows", Vector3(-36, 0, 76), 0.0, Vector3.ONE, true)
-	for p in [Vector3(-42, 0, 92), Vector3(-30, 0, 92), Vector3(-19, 0, 103)]:
-		w.prop("cart_burnt", p, w.rf(0, TAU), Vector3.ONE * 0.8, true)
-	for p in [Vector3(-44, 0, 72), Vector3(-28, 0, 104), Vector3(-17, 0, 88), Vector3(-55, 0, 92)]:
-		w.lantern(p, Color(1.0, 0.6, 0.25), 1.8)
-	w.edge_dress(-60, 68, -14, 108, 0, 4.0, ["barrel_large", "crates_stacked", "box_stacked", "barrel_small_stack", "trunk_medium_A"], [Rect2(-32, 66, 10, 8), Rect2(-22, 90, 10, 14)])
-	w.litter(-59, 69, -15, 107, 0, 150, "stone")
-	w.litter(-59, 69, -15, 107, 0, 30, "wood")
-	w.enemy("henker", Vector3(-38, 0.1, 96), PI)
-	w.enemy("hollow", Vector3(-27, 0.1, 86), PI)
-	w.enemy("spear", Vector3(-48, 0.1, 89), PI / 2)
-	w.enemy("dog", Vector3(-46, 0.1, 74), 0.0)
-	w.item("v_tropfen", Vector3(-57, 0, 106), "tropfen", 1, "Goldene Träne (stärkere Flaschen)")
-	w.item("v_knives2", Vector3(-52, 0, 74), "knives", 6, "Wurfmesser x6")
-	# Laternen und Kleinkram in den alten Gassen
-	w.litter(-5.6, 9, 5.6, 39, 0, 60, "stone")
-	w.litter(-13.5, 41, 13.5, 59, 0, 50, "stone")
-	w.litter(-45, 39, -15, 67, 0, 30, "bone", [Rect2(-46, 37, 9, 9)])
-	w.litter(-13.5, 91, 13.5, 107, 0, 40, "stone")
-	for z in [11.0, 24.0, 36.0]:
-		w.banner(Vector3(-5.85 if z < 20 else 5.85, 4.0, z), PI / 2 if z < 20 else -PI / 2, "banner_patternA_red", 0.9)
-	w.npc("agathe", Vector3(-11, 0, 105), PI / 2)
-
-
-static func _vorstadt_east(w: World):
-	# ---- Kanalviertel (Osten)
-	for s in [-1.0, 1.0]:
-		w.wall(Vector2(34, 98 + s * 3.2), Vector2(44, 98 + s * 3.2), 0, 4.5, "brick")
-	w.floor_(34, 94.8, 44, 101.2, 0.0, "cobble", 1.0)
-	w.floor_(44, 20, 61, 106, 0.0, "cobble", 1.5)
-	w.floor_(67, 20, 84, 106, 0.0, "cobble", 1.5)
-	w.floor_(61, 20, 67, 106, -0.35, "gravel", 1.2)
-	w.water(61, 20.5, 67, 105.5, -0.08)
-	w.side(false, 44, 20, 106, [[95.0, 101.0]], 5.5, "brick_dark")
-	w.side(false, 84, 20, 106, [[58.0, 62.0]], 6.0, "brick_dark")
-	w.side(true, 20, 44, 84, [], 6.0, "brick_dark")
-	w.side(true, 106, 44, 84, [], 6.0, "brick_dark")
-	for z in [44.0, 78.0]:
-		w.floor_(60, z - 2, 68, z + 2, 0.12, "stone", 0.25)
-		w.balustrade(Vector3(61, 0.12, z - 2), Vector3(67, 0.12, z - 2))
-		w.balustrade(Vector3(61, 0.12, z + 2), Vector3(67, 0.12, z + 2))
-	w.haus(44.5, 30, 51, 44, 8.0, "e", [["huette", "turm"]])
-	w.haus(44.5, 62, 52, 74, 6.5, "e", [["haus"]])
-	w.haus(75, 40, 83.5, 54, 9.0, "w", [["haus", "huette"]])
-	w.haus(73, 84, 83.5, 96, 7.0, "w", [["gut"]])
-	w.ruin(Vector3(76, 0, 68), 10, 9, [["gut", 0, 0, 1.15]])
-	w.ruin(Vector3(50, 0, 84), 9, 8, [["haus", 0, 0, 1.35]])
-	w.ruin(Vector3(53, 0, 25.5), 9, 7, [["turm", 0, 0, 1.35]])
-	# Wachturm-Terrasse mit Truhe
-	w.floor_(72, 20.5, 83.5, 32, 3.0, "stone", 0.4)
-	w.box(Vector3(77.8, 1.3, 26.2), Vector3(11.0, 2.6, 11.0), "brick")
-	w.stairs(Vector3(67.3, 0, 29), Vector3(71.95, 3.0, 29), 3.0)
-	w.balustrade(Vector3(72, 3, 20.5), Vector3(72, 3, 27.4))
-	w.balustrade(Vector3(72, 3, 32), Vector3(83.5, 3, 32))
-	w.chest("v_scherbe2", Vector3(81, 3, 23), -PI / 2, "scherbe", 1, "Aschenscherbe (+1 Flaschenladung)")
-	w.torch(Vector3(73, 4.4, 21.2))
-	w.enemy("archer", Vector3(78, 3.1, 30), PI)
-	for p in [Vector3(58, 0, 34), Vector3(70, 0, 52), Vector3(58, 0, 68), Vector3(70, 0, 92), Vector3(58, 0, 101), Vector3(48, 0, 52)]:
-		w.lantern(p, Color(1.0, 0.6, 0.25), 1.8)
-	for p in [Vector3(55, 0, 56), Vector3(72, 0, 36)]:
-		w.stall(p, -PI / 2, "leather")
-	w.prop("cart_burnt", Vector3(54, 0, 93), 2.0, Vector3.ONE, true)
-	w.prop("cart_burnt", Vector3(72, 0, 100), 0.6, Vector3.ONE, true)
-	w.prop("statue_knight", Vector3(56, 0, 46), PI / 2, Vector3.ONE, true)
-	w.edge_dress(44, 20, 61, 106, 0, 4.5, ["barrel_large", "crates_stacked", "box_large", "keg"], [Rect2(43, 92, 10, 12)])
-	w.litter(45, 21, 60, 105, 0, 110, "stone")
-	w.litter(68, 33, 83, 105, 0, 90, "stone")
-	w.litter(61.3, 21, 66.7, 105, -0.35, 40, "wood")
-	w.litter(68, 56, 83, 82, 0, 30, "grass")
-	w.enemy("hollow", Vector3(52, 0.1, 50), PI)
-	w.enemy("spear", Vector3(72, 0.1, 60), PI)
-	w.enemy("assassin", Vector3(56, 0.1, 76), PI)
-	w.enemy("knight", Vector3(72, 0.1, 80), PI)
-	w.enemy("dog", Vector3(52, 0.1, 40), PI)
-	w.enemy("hollow", Vector3(68, 0.1, 34), 0.0)
-	w.item("v_runes4", Vector3(81, 0, 103), "runes", 1400, "Verlorene Seele (1400 Runen)")
-	w.item("v_glut5", Vector3(81, 0, 36), "glut", 2, "Glutsteine x2")
-
-
 static func _mond(w: World):
 	w.environment({"top": Color(0.015, 0.03, 0.09), "hor": Color(0.16, 0.26, 0.48), "amb": Color(0.3, 0.4, 0.66), "amb_e": 0.85, 
 		"sun": Color(0.62, 0.75, 1.0), "sun_e": 1.15, "sun_rot": Vector3(-0.55, 3.0, 0), "fog": Color(0.11, 0.16, 0.28), "fog_d": 0.011, "exposure": 1.1, "sat": 0.72})

@@ -1346,8 +1346,8 @@
  "Zugbrücke herablassen": "Lower the drawbridge",
  "Befehl der Torwache": "Orders of the Gate Watch",
  "Die Zugbrücke bleibt oben, solange die Sonne steht.": "The drawbridge stays raised while the sun stands.",
- "Die Winde ist am Nordufer. Wer hinüber muss, nimmt den Weg über die Dächer im Osten.": "The winch is on the north bank. Whoever must cross takes the way over the eastern rooftops.",
- "Die Zugbrücke ist hochgezogen. Suche einen anderen Weg: die Treppe im Osten führt auf die Dächer.": "The drawbridge is raised. Seek another way: the stair in the east leads onto the rooftops.",
+ "Die Winde ist am Nordufer. Wer hinüber muss, nimmt den Weg durch die Oberstadt im Osten und dort den Holzsteg.": "The winch is on the north bank. Whoever must cross takes the way through the upper town in the east, and the wooden footbridge there.",
+ "Die Zugbrücke ist hochgezogen. Suche einen anderen Weg: Die Treppe im Osten führt in die Oberstadt.": "The drawbridge is raised. Seek another way: the stair in the east leads to the upper town.",
  "Fern am Glockenhof fährt rasselnd das Glockentor in den Boden.": "Far off at the bell yard the bell gate rattles down into the ground.",
  "Winde des Glockentors drehen": "Turn the bell gate winch",
  "Glockentor untersuchen": "Examine the bell gate",
@@ -1848,5 +1848,11 @@
  "Verbinde …": "Connecting …",
  "Welche Figur willst du spielen?": "Which character do you want to play?",
  "gefallen": "fallen",
- "Spielstand": "Save game"
+ "Spielstand": "Save game",
+ "Das Grünland (Test)": "The Greenland (test)",
+ "Testwiese": "Test meadow",
+ "Vor der Wiesenkirche": "Before the meadow church",
+ "Über der Klippe": "Above the Cliff",
+ "Testgegend: Grünland": "Test area: Greenland",
+ "Wiesen und Klippen aus dem neuen Fels, mit Kirche und Gegnern.": "Meadows and cliffs built from the new rock, with a church and enemies."
 }

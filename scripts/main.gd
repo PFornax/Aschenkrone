@@ -5,6 +5,7 @@ const CoopMenu = preload("res://scripts/net/coop_menu.gd")
 var _following: = false # Koop: Gebietswechsel kam von einem Mitspieler
 
 const BASE_BONFIRES: = {
+	"x_start": ["testland", "Testwiese"], "x_kirche": ["testland", "Vor der Wiesenkirche"], "x_hoch": ["testland", "Über der Klippe"], 
 	"r_fuss": ["riss", "Schwelle im Gewitter"], "r_ende": ["riss", "Auge des Sturms"], 
 	"hub_fire": ["hub", "Aschenhort"], 
 	"t_grab": ["friedhof", "Aufgebrochenes Grab"], "t_tor": ["friedhof", "Vor dem Riegeltor"], 
