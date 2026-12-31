@@ -160,6 +160,9 @@ const GROUNDS: = {
 	"felder_bett": ["gravel", Color(0.3, 0.22, 0.17), Color(0.42, 0.32, 0.24), "ground", Color(0.16, 0.12, 0.1), 0.45, 0.8],
 	"vorstadt_erde": ["ground", Color(0.45, 0.38, 0.33), Color(0.36, 0.31, 0.28), "gravel", Color(0.5, 0.46, 0.43), 0.35, 0.95],
 	"vorstadt_pflaster": ["cobble", Color(0.78, 0.72, 0.66), Color(0.64, 0.6, 0.57), "gravel", Color(0.52, 0.47, 0.43), 0.3, 0.9],
+	"friedhof_erde": ["ground", Color(0.32, 0.36, 0.24), Color(0.24, 0.28, 0.19), "gravel", Color(0.4, 0.42, 0.36), 0.4, 0.95],
+	"friedhof_weg": ["gravel", Color(0.64, 0.61, 0.54), Color(0.49, 0.47, 0.42), "ground", Color(0.28, 0.3, 0.23), 0.36, 0.92],
+	"friedhof_pflaster": ["cobble", Color(0.54, 0.59, 0.62), Color(0.4, 0.45, 0.48), "ground", Color(0.18, 0.26, 0.14), 0.42, 0.9],
 	"mond_schnee": ["snow", Color(0.74, 0.8, 0.95), Color(0.6, 0.69, 0.9), "snow", Color(0.88, 0.93, 1.05), 0.45, 0.55],
 	"mond_pflaster": ["cobble", Color(0.62, 0.7, 0.92), Color(0.5, 0.58, 0.8), "snow", Color(0.78, 0.85, 1.0), 0.4, 0.6],
 	"sturm_pflaster": ["cobble", Color(0.44, 0.47, 0.54), Color(0.34, 0.38, 0.44), "ground", Color(0.14, 0.19, 0.12), 0.24, 0.3],
@@ -175,6 +178,7 @@ const GROUNDS: = {
 const AREA_GROUND: = {
 	"felder": {"ground": "felder_erde", "gravel": "felder_weg"},
 	"vorstadt": {"ground": "vorstadt_erde", "cobble": "vorstadt_pflaster"},
+	"friedhof": {"ground": "friedhof_erde", "gravel": "friedhof_weg", "cobble": "friedhof_pflaster"},
 	"mond": {"snow": "mond_schnee", "cobble_snow": "mond_pflaster"},
 	"sturm": {"cobble_wet": "sturm_pflaster", "rock": "sturm_fels"},
 	"wald": {"ground": "wald_erde", "gravel": "wald_weg"},

@@ -28,6 +28,7 @@ var nav_climb: = 0.5       # höchste Stufe im Navigationsnetz
 var nav_slope: = 45.0      # steilster Hang im Navigationsnetz (Grad)
 var shadow_reach: = 1.0    # weite, offene Gebiete zeigen Sonnenschatten weiter weg
 var sparsam: = false # dicht bebaute Gebiete: Kleinkram und Gegner in der Ferne ausblenden
+var auto_occluders: = true # offene Gebiete ohne Häuser: keine Verdecker aus beliebigen Requisiten ableiten
 var bonfire_nodes: = {}
 var seed_rng: = RandomNumberGenerator.new()
 var arenas: = {}
@@ -2129,7 +2130,7 @@ func optimize():
 		pt.visibility_range_end = 75.0
 	if sparsam:
 		_ausduennen()
-	else:
+	elif auto_occluders:
 		build_occluders() # sparsame Gebiete setzen ihre Verdecker selbst
 
 func _ausduennen():

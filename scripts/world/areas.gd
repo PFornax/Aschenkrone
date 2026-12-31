@@ -30,7 +30,7 @@ static func build_for_editor(area: String) -> World:
 
 static func _generate(w: World, area: String):
 	match area:
-		"friedhof": Areas0.friedhof(w)
+		"friedhof": Friedhof.build(w)
 		"hub": _hub(w)
 		"vorstadt": Vorstadt.build(w)
 		"mond": _mond(w)
