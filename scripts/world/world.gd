@@ -27,6 +27,7 @@ var sun: DirectionalLight3D
 var nav_climb: = 0.5       # höchste Stufe im Navigationsnetz
 var nav_slope: = 45.0      # steilster Hang im Navigationsnetz (Grad)
 var shadow_reach: = 1.0    # weite, offene Gebiete zeigen Sonnenschatten weiter weg
+var sparsam: = false # dicht bebaute Gebiete: Kleinkram und Gegner in der Ferne ausblenden
 var bonfire_nodes: = {}
 var seed_rng: = RandomNumberGenerator.new()
 var arenas: = {}
@@ -2126,6 +2127,30 @@ func optimize():
 		l.shadow_enabled = false
 	for pt in deco.find_children("*", "CPUParticles3D", true, false):
 		pt.visibility_range_end = 75.0
+	if sparsam:
+		_ausduennen()
+
+func _ausduennen():
+	for g in find_children("*", "GeometryInstance3D", true, false):
+		if g.visibility_range_end > 0.0 or g is CPUParticles3D or g is Label3D:
+			continue
+		if g.get_parent() is Skeleton3D:
+			g.visibility_range_end = 80.0
+			continue
+		var gross: float
+		var zelle: = 0.0
+		if g is MultiMeshInstance3D and g.multimesh != null and g.multimesh.mesh != null:
+			var t: Transform3D = g.multimesh.get_instance_transform(0)
+			gross = (t.basis * g.multimesh.mesh.get_aabb().size).abs().length()
+			zelle = 18.0
+		elif g is MeshInstance3D and g.mesh != null:
+			gross = (g.global_basis * g.mesh.get_aabb().size).abs().length() if g.is_inside_tree() else (g.basis * g.mesh.get_aabb().size).abs().length()
+		else:
+			continue
+		if gross < 3.2:
+			g.visibility_range_end = (34.0 if gross < 0.9 else (55.0 if gross < 1.8 else 85.0)) + zelle
+			if gross < 1.8:
+				g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 # ================================================================ Hindernisse & Rätsel
 # Ein Hindernis (id) ist offen, wenn sein Flag gesetzt ist, der Gebietsboss schon besiegt

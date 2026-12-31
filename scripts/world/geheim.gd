@@ -5,7 +5,6 @@ class_name Geheim
 
 static func add(w: World):
 	match w.area:
-		"vorstadt": _vorstadt(w)
 		"gruft": _gruft(w)
 		"mond": _mond(w)
 		"sturm": _sturm(w)
@@ -58,39 +57,6 @@ static func _lager(w: World, p: Vector3, zelt: = true):
 
 
 # ---------------------------------------------------------------- Die Gefallene Vorstadt
-
-static func _vorstadt(w: World):
-	# Schmugglerkeller hinter der östlichen Kanalmauer
-	_kammer(w, "v_geheim_schmuggler", 84, 55, 93, 66, 0.0, "w", [58.0, 62.0], "brick_dark", "cobble")
-	for k in [["crates_stacked", 90.8, 56.8], ["barrel_small_stack", 91.0, 64.2], ["box_stacked", 86.0, 64.6], ["keg", 86.0, 56.4]]:
-		w.dungeon(k[0], Vector3(k[1], 0, k[2]), w.rf(0, TAU), 0.7, 0.55)
-	w.chest("v_schmuggel", Vector3(91, 0, 60), -PI / 2, "glut", 3, "Glutsteine x3")
-	_kerzen(w, Vector3(89, 0, 62.5))
-	w.tablet(Vector3(87.5, 0, 56.2), 0.0, "Frachtliste", ["Zwölf Fässer Lampenöl, drei Kisten Glutstein, ein Kind (bezahlt).", "Darunter, durchgestrichen: »Das Kind will zurück. Es sagt, die Glocke ruft.«"])
-
-	# Die offenen Gräber: drei Ghule und, was sie ausgraben wollten
-	var g = Vector3(-29, 0, 57)
-	for i in 3:
-		var p = g + Vector3(-3.2 + i * 3.2, 0, 1.2)
-		w.deco_box(p + Vector3(0, 0.015, 0), Vector3(1.2, 0.03, 2.3), "stone_dark")
-		w.deco_box(p + Vector3(1.05, 0.18, 0), Vector3(0.75, 0.36, 2.0), "ground", Vector3(0, 0, 0.35))
-		w.hw("gravestone", p + Vector3(0, 0, 1.6), PI, 0.9, 0.3)
-		w.enemy("ghoul", p + Vector3(0, 0.1, 0), PI)
-	w.hw("coffin", g + Vector3(0.4, 0, -2.2), 1.3, 1.0, 0.8)
-	w.item("v_grabfund", g + Vector3(-1.4, 0, -2.0), "runes", 1200, "Verlorene Seele (1200 Runen)")
-	w.tablet(g + Vector3(3.8, 0, -2.6), PI, "Schaufel des Totengräbers", ["»Ich habe sie dreimal zugeschüttet. Sie graben von unten.«"])
-	_knochen(w, g, 4.0, 14)
-
-	# Versteck auf den Dächern: ein Steg führt vom Wehrgang zur Mansarde
-	w.floor_(19, 37, 26.2, 45, 6.0, "wood", 0.4)
-	w.box(Vector3(22.4, 2.8, 41), Vector3(6.4, 5.6, 7.4), "brick_dark", Vector3.ZERO, false)
-	for k in [[Vector3(19, 6, 37), Vector3(19, 6, 45)], [Vector3(19, 6, 37), Vector3(26, 6, 37)], [Vector3(19, 6, 45), Vector3(26, 6, 45)]]:
-		w.balustrade(k[0], k[1])
-	w.enemy("assassin", Vector3(21, 6.1, 43), PI / 2)
-	w.item("v_dachfund", Vector3(20, 6, 38.3), "tropfen", 1, "Goldene Träne (stärkere Flaschen)")
-	w.dungeon("bed_floor", Vector3(20.6, 6, 43.2), 1.4, 0.5)
-	_kerzen(w, Vector3(20, 6, 40.5), 1.2)
-
 
 # ---------------------------------------------------------------- Die Weinende Gruft
 

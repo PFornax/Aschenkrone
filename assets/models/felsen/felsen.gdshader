@@ -16,6 +16,10 @@ uniform sampler2D stein_normale : hint_normal, filter_linear_mipmap_anisotropic,
 uniform float stein_meter = 3.3;
 uniform float gras_meter = 3.0;
 uniform vec3 gras_ton = vec3(1.0);
+uniform vec3 stein_ton = vec3(1.0);
+// 1 = fertig verformtes Geländestück (vorstadt.gd): ohne Tangenten, COLOR.r = Trampelerde
+uniform float gelaende = 0.0;
+uniform sampler2D erde_farbe : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 // Durchschnittsfarbe des Steins in "grob" (linear), gibt felsen_gras.py aus
 uniform vec3 grob_mittel = vec3(0.1);
 
@@ -24,7 +28,7 @@ varying flat float riesig; // 0 = Fels in üblicher Größe, 1 = zu Gelände ges
 varying vec3 welt_n;
 
 void vertex() {
-	riesig = smoothstep(2.5, 8.0, length(MODEL_MATRIX[0].xyz));
+	riesig = max(gelaende, smoothstep(2.5, 8.0, length(MODEL_MATRIX[0].xyz)));
 	welt = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	welt_n = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 }
@@ -70,9 +74,9 @@ void fragment() {
 	// an gestreckten Steilwänden wächst nichts
 	m *= mix(1.0, smoothstep(0.35, 0.6, n.y), riesig);
 	vec3 stein = mix(vec3(0.026, 0.028, 0.032), vec3(0.158, 0.162, 0.167), smoothstep(0.16, 0.46, korn * 0.75 + 0.125));
-	stein *= mix(clamp(texture(grob, UV).rgb / grob_mittel, 0.3, 2.4), vec3(1.0), riesig * 0.65);
+	stein *= stein_ton * mix(clamp(texture(grob, UV).rgb / grob_mittel, 0.3, 2.4), vec3(1.0), riesig * 0.65);
 	vec3 stein_n = entpackt(mix(texture(normale, UV, 1.0).xy, vec2(0.5), riesig * 0.7));
-	stein_n = mat3(TANGENT, BINORMAL, NORMAL) * stein_n;
+	stein_n = gelaende > 0.5 ? NORMAL : mat3(TANGENT, BINORMAL, NORMAL) * stein_n;
 	vec3 fein = neigung(stein_normale, p1, b) + 0.6 * neigung(stein_normale, p2, b.zyx).zyx + 1.3 * riesig * neigung(stein_normale, p3, b);
 	stein_n = normalize(stein_n + (VIEW_MATRIX * vec4(fein * 0.8, 0.0)).xyz);
 
@@ -83,6 +87,12 @@ void fragment() {
 	float fleck = texture(gras_farbe, welt.xz / 41.0).g + texture(gras_farbe, welt.zx / 17.0 + 0.37).g;
 	g *= mix(0.8, 1.2, smoothstep(0.12, 0.34, fleck)) * mix(0.6, 1.0, o.r) * gras_ton;
 
+	if (gelaende > 0.5) {
+		float e = smoothstep(0.35, 0.7, COLOR.r + (fleck - 0.25) * 0.8);
+		vec3 erde = kachel(erde_farbe, welt / 4.5, b) * vec3(0.5, 0.45, 0.4) * mix(0.7, 1.1, korn * 2.0);
+		g = mix(g, erde, e);
+		m = max(m, e * smoothstep(0.55, 0.8, n.y));
+	}
 	ALBEDO = mix(stein, g, m);
 	NORMAL = normalize(mix(stein_n, gn, m));
 	ROUGHNESS = mix(o.g, 0.92, m);

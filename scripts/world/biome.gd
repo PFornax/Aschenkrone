@@ -5,7 +5,6 @@ class_name Biome
 static func decorate(w: World):
 	match w.area:
 		"hub": _hub(w)
-		"vorstadt": _vorstadt(w)
 		"gruft": _gruft(w)
 		"mond": _mond(w)
 		"sturm": _sturm(w)
@@ -58,24 +57,6 @@ static func _hub(w: World):
 
 
 # ---------------------------------------------------------------- Vorstadt: Asche, tote Stadtbäume, Dornen
-
-static func _vorstadt(w: World):
-	for r in [[-14, 8, -6, 40], [6, 8, 14, 40]]:
-		edge(w, "stadt", r[0], r[1], r[2], r[3], 0.0, 60, 1.2)
-	w.vegetation("stadt", -45, 39, -15, 67, 0.0, 260, [Rect2(-46, 51, 33, 4)])
-	edge(w, "stadt_dickicht", -46, 38, -14, 68, 0.0, 60, 1.0, [Rect2(-48, 54, 4, 8), Rect2(-36, 36, 16, 34)])
-	for r in [[-56, -4, -14, 38, 150], [-60, 68, -14, 108, 160], [44, 20, 61, 106, 100], [67, 20, 84, 106, 100], [-14, 90, 14, 108, 50], [14, 90, 34, 106, 40], [-14, 40, 14, 60, 40]]:
-		edge(w, "stadt", r[0], r[1], r[2], r[3], 0.0, r[4], 1.3)
-	edge(w, "stadt_dickicht", -56, -4, -14, 38, 0.0, 30, 0.7)
-	edge(w, "stadt_dickicht", -60, 68, -14, 108, 0.0, 30, 0.7, [Rect2(-48, 66, 36, 6)])
-	# verkohlte Stadtbäume in Kübeln und Höfen
-	for p in [Vector3(-10.5, 0, 45), Vector3(11, 0, 56), Vector3(-18, 0, 14), Vector3(-30, 0, 100), Vector3(-56, 0, 80), Vector3(-19, 0, 70), Vector3(47, 0, 46), Vector3(81, 0, 60), Vector3(47, 0, 100), Vector3(70, 0, 104), Vector3(31, 0, 93)]:
-		w.plant("v_stadt_baum%d" % (1 + absi(int(p.x + p.z)) % 3), p, w.rf(0.85, 1.1), -100.0, 0.3)
-		for i in 8:
-			var a = i * TAU / 8
-			w.deco_box(p + Vector3(sin(a) * 0.85, 0.1, cos(a) * 0.85), Vector3(0.66, 0.2, 0.2), "stone_dark", Vector3(0, a, 0))
-		w.vegetation("stadt", p.x - 0.8, p.z - 0.8, p.x + 0.8, p.z + 0.8, 0.0, 7, [], 0.6, 1.0)
-
 
 # ---------------------------------------------------------------- Gruft: Wurzeln, Pilze, bleiches Grün
 
