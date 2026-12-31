@@ -89,10 +89,6 @@ static func build(w: World):
 	w.nav_climb = 0.25
 	w.env.fog_height = -5.0
 	w.env.fog_height_density = 0.09
-	# Häuser verdecken, was hinter ihnen liegt; nur hier, die anderen Gebiete haben keine Verdecker
-	var vp: Viewport = G.get_viewport()
-	vp.use_occlusion_culling = true
-	w.tree_exiting.connect(func(): vp.use_occlusion_culling = false)
 	var t0: = Time.get_ticks_msec()
 	_hoehenfeld()
 	_belegen()
