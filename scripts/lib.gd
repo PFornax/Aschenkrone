@@ -440,7 +440,7 @@ static func _load_armor():
 
 # Spielerklassen (assets/models/<name>, tools/blender/<name>.py): Körper und Rüstung in einem Netz,
 # dazu Umhang und Schöße als Stoff für ClothSim. Geladen wird eine Klasse erst, wenn sie gebraucht wird.
-const MODELLE: = ["assassine", "ritter", "koloss", "hexer"]
+const MODELLE: = ["assassine", "ritter", "koloss", "hexer", "hollow"]
 static var stoffnetze: = {}
 static var stoffmat: = {}
 

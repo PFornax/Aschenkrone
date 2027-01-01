@@ -21,6 +21,10 @@ const ATTACH_BONES: = {"pelvis": 0.19, "spine_01": 0.19, "spine_02": 0.2, "spine
 	"thigh_l": 0.13, "thigh_r": 0.13, "calf_l": 0.095, "calf_r": 0.095}
 
 static var _mats: = {}
+# Render-Ebenen 3..14 (Bitwerte) fuer Koerper-/Ruestungs-Meshes je Figur, damit ein
+# Blut-Decall nur auf die eigene Figur projiziert und nicht auf nahe Objekte.
+const LAYER_POOL: = [4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192]
+static var _layer_owner: = {}    # Bitwert -> WeakRef auf Actor
 
 
 # Decal, das sich selbst fest an einen Knochen setzt und dabei immer den Knochenstand
@@ -31,6 +35,9 @@ class BodyDecal extends Decal:
 	var skel: Skeleton3D = null
 	var bone_idx: int = -1
 	var bone_local: Transform3D = Transform3D.IDENTITY
+
+	func _init() -> void:
+		process_priority = 100
 
 	func _process(_delta: float) -> void:
 		if skel == null or not is_instance_valid(skel) or bone_idx < 0 or bone_idx >= skel.get_bone_count():
@@ -63,7 +70,7 @@ static func _tex(tex: String) -> Dictionary:
 
 
 # Nasses Blut-Decall: projiziert die Textur auf das Modell, glaenzt ueber die ORM-Textur
-static func _new_decal(tex: String, s: float, thick: float) -> BodyDecal:
+static func _new_decal(tex: String, s: float, thick: float, layer_mask: int = 1) -> BodyDecal:
 	var dec = BodyDecal.new()
 	var bt = _tex(tex)
 	dec.texture_albedo = bt.tex
@@ -72,6 +79,9 @@ static func _new_decal(tex: String, s: float, thick: float) -> BodyDecal:
 		dec.texture_orm = orm.tex
 	dec.size = Vector3(s, thick, s)
 	dec.albedo_mix = 1.0
+	# Nur Koerper und Ruestung der eigenen Figur bemalen (eigene Ebene je Actor),
+	# nicht Stoff, Waffe, Schild (Ebene 2) und nicht fremde Figuren oder Weltobjekte.
+	dec.cull_mask = layer_mask
 	dec.upper_fade = 0.25
 	dec.lower_fade = 0.25
 	dec.normal_fade = 0.2
@@ -108,6 +118,57 @@ static func _meshes(actor: Node3D, root: Node3D) -> Array:
 		if not skipped:
 			out.append(m)
 	return out
+
+
+# Eigene Render-Ebene fuer die Koerper-/Ruestungs-Meshes eines Actors waehlen
+# (Schluessel: Actor-Instanz-ID -> [Bitwert, WeakRef]).
+static func _actor_layer(actor: Node3D) -> int:
+	var id: int = actor.get_instance_id()
+	var cat = _layer_owner.get(id)
+	if cat != null:
+		var ref = cat[1] as WeakRef
+		if ref != null and ref.get_ref() == actor:
+			return int(cat[0])
+		_layer_owner.erase(id)
+	var used: = {}
+	for k in _layer_owner.keys():
+		var c = _layer_owner[k]
+		var r = c[1] as WeakRef
+		if r == null or r.get_ref() == null:
+			_layer_owner.erase(k)
+			continue
+		used[int(c[0])] = true
+	var pick: int = LAYER_POOL[0]
+	for v in LAYER_POOL:
+		if not used.has(v):
+			pick = v
+			break
+	_layer_owner[id] = [pick, weakref(actor)]
+	return pick
+
+
+# Koerper-/Ruestungs-Meshes auf die eigene Ebene legen; alte layers fuer clear() merken.
+# Stoff, Waffe, Schild und Flasche (Ebene 2) bleiben unberuehrt.
+static func _ensure_layers(actor: Node3D, root: Node3D) -> int:
+	var mask: int = _actor_layer(actor)
+	if not actor.has_meta("bb_layers"):
+		actor.set_meta("bb_layers", [])
+	var saved: Array = actor.get_meta("bb_layers")
+	for mi in _meshes(actor, root):
+		if mi.layers == 2:
+			continue
+		if mi.layers == mask:
+			continue
+		var known: bool = false
+		for s in saved:
+			if is_instance_valid(s[0]) and s[0] == mi:
+				known = true
+				break
+		if not known:
+			saved.append([mi, mi.layers])
+		mi.layers = mask
+	actor.set_meta("bb_layers", saved)
+	return mask
 
 
 # Materialien einmalig duplizieren und die Originale fuer clear() merken
@@ -242,11 +303,193 @@ static func _pick_tex(amt: float) -> String:
 	return "blood_spray.png"
 
 
-static func _add_decal(actor: Node3D, root: Node3D, hit_world: Vector3, out_normal: Vector3, flow_dir: Vector3, strength: float, amt: float, lv: int) -> void:
+# Material fuer einen Blut-Flicken (Alpha-Mischung, nass und leicht glaenzend)
+static func _patch_mat(tex: String) -> StandardMaterial3D:
+	var key: String = "pmat|" + tex
+	if _mats.has(key):
+		return _mats[key]
+	var bt: Dictionary = _tex(tex)
+	var m: StandardMaterial3D = StandardMaterial3D.new()
+	m.albedo_texture = bt.tex
+	m.albedo_color = Color(bt.tint.r, bt.tint.g, bt.tint.b, 1.0)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.roughness = 0.3
+	m.metallic = 0.0
+	m.metallic_specular = 0.6
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_mats[key] = m
+	return m
+
+
+# Blut als Haut-Flicken: eine Kopie der getroffenen Dreiecke der Ruestung, mit derselben
+# Skin und demselben Skelett wie das Original. Der Flicken wird also von der GPU genau
+# wie die Ruestung verformt und bleibt beim Laufen starr auf derselben Stelle kleben.
+# Gibt null zurueck, wenn keine geskinnte Flaeche in der Naehe liegt.
+static func _skin_patch(actor: Node3D, root: Node3D, hit_world: Vector3, out_normal: Vector3, flow_world: Vector3, roll: float, directional: bool, s: float, tex: String, layer_mask: int) -> MeshInstance3D:
+	var sk = root.get("skel")
+	if sk == null or not is_instance_valid(sk) or not sk is Skeleton3D:
+		return null
+	var skel: Skeleton3D = sk
+	if skel.get_bone_count() == 0:
+		return null
+	var g: Transform3D = skel.global_transform
+	var pose_m: Array = []
+	for i in skel.get_bone_count():
+		pose_m.append(g * skel.get_bone_global_pose(i))
+	# Naechsten geskinnten Vertex zur Trefferstelle suchen (in der jetzigen Pose)
+	var best_d: float = INF
+	var best: Dictionary = {}
+	for m in _meshes(actor, root):
+		if not (m is MeshInstance3D) or m.mesh == null or m.skin == null or m.layers != layer_mask:
+			continue
+		var mi: MeshInstance3D = m
+		var mesh: Mesh = mi.mesh
+		var skin: Skin = mi.skin
+		var nb: int = skin.get_bind_count()
+		var bb: PackedInt32Array = PackedInt32Array()
+		bb.resize(nb)
+		var bp: Array = []
+		for b in nb:
+			var bn: String = String(skin.get_bind_name(b))
+			bb[b] = skel.find_bone(bn) if bn != "" else skin.get_bind_bone(b)
+			bp.append(skin.get_bind_pose(b))
+		for si in mesh.get_surface_count():
+			var arr: Array = mesh.surface_get_arrays(si)
+			if arr[Mesh.ARRAY_VERTEX] == null or arr[Mesh.ARRAY_NORMAL] == null or arr[Mesh.ARRAY_BONES] == null or arr[Mesh.ARRAY_WEIGHTS] == null:
+				continue
+			var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var bones: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+			var wts: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+			var stride: int = 8 if (mesh.surface_get_format(si) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS) != 0 else 4
+			if verts.is_empty() or bones.size() < verts.size() * stride or wts.size() < verts.size() * stride:
+				continue
+			for v in verts.size():
+				var pos: Vector3 = Vector3.ZERO
+				var wsum: float = 0.0
+				var mb: Basis = Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO)
+				for k in stride:
+					var w: float = wts[v * stride + k]
+					if w <= 0.0:
+						continue
+					var b: int = bones[v * stride + k]
+					if b < 0 or b >= nb or bb[b] < 0:
+						continue
+					var wm: Transform3D = pose_m[bb[b]] * (bp[b] as Transform3D)
+					pos += w * (wm * verts[v])
+					mb.x += wm.basis.x * w
+					mb.y += wm.basis.y * w
+					mb.z += wm.basis.z * w
+					wsum += w
+				if wsum <= 0.0:
+					continue
+				pos /= wsum
+				var d: float = pos.distance_squared_to(hit_world)
+				if d < best_d:
+					best_d = d
+					best = {"mi": mi, "surf": si, "vi": v, "basis": mb.orthonormalized()}
+	if best.is_empty():
+		return null
+	# Dreiecke rund um den Treffer in die Flaeche legen (im Ruheraum des Modells)
+	var mi: MeshInstance3D = best.mi
+	var mesh: Mesh = mi.mesh
+	var si: int = best.surf
+	var vi: int = best.vi
+	var arr: Array = mesh.surface_get_arrays(si)
+	var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	var bones: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+	var wts: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+	var indices = arr[Mesh.ARRAY_INDEX]
+	var stride: int = 8 if (mesh.surface_get_format(si) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS) != 0 else 4
+	var rest_c: Vector3 = verts[vi]
+	var rest_n: Vector3 = normals[vi].normalized()
+	if rest_n.length() < 0.5:
+		rest_n = Vector3.UP
+	# Weltrichtungen (Schlagrichtung, Rollwinkel) in den Ruheraum drehen
+	var inv_b: Basis = (best.basis as Basis).inverse()
+	var rb: Basis = _world_basis(rest_n, inv_b * flow_world, roll, directional)
+	var tx: Vector3 = rb.x
+	var tz: Vector3 = rb.z
+	var max_r: float = s * 0.8
+	var pv: PackedVector3Array = PackedVector3Array()
+	var pn: PackedVector3Array = PackedVector3Array()
+	var puv: PackedVector2Array = PackedVector2Array()
+	var pidx: PackedInt32Array = PackedInt32Array()
+	var pb: PackedInt32Array = PackedInt32Array()
+	var pw: PackedFloat32Array = PackedFloat32Array()
+	var vmap: Dictionary = {}
+	var has_idx: bool = indices != null and indices.size() >= 3
+	var tri_count: int = (indices.size() if has_idx else verts.size()) / 3
+	for t in tri_count:
+		var ti0: int = indices[t * 3] if has_idx else t * 3
+		var ti1: int = indices[t * 3 + 1] if has_idx else t * 3 + 1
+		var ti2: int = indices[t * 3 + 2] if has_idx else t * 3 + 2
+		var tri: Array = [ti0, ti1, ti2]
+		var tuv: Array = []
+		var ok: bool = true
+		for ti in tri:
+			var dv: Vector3 = verts[ti] - rest_c
+			if dv.length_squared() > max_r * max_r:
+				ok = false
+				break
+			var u: float = dv.dot(tx) / s + 0.5
+			var v: float = dv.dot(tz) / s + 0.5
+			if u < 0.0 or u > 1.0 or v < 0.0 or v > 1.0:
+				ok = false
+				break
+			tuv.append(Vector2(u, v))
+		if not ok:
+			continue
+		# Rueckseiten (z. B. Innenseite eines Arms) nicht mitnehmen
+		var fn: Vector3 = (verts[ti1] - verts[ti0]).cross(verts[ti2] - verts[ti0])
+		if fn.length_squared() > 0.0000000001 and fn.normalized().dot(rest_n) < 0.0:
+			continue
+		for j in 3:
+			var src_i: int = tri[j]
+			if vmap.has(src_i):
+				pidx.append(int(vmap[src_i]))
+				continue
+			var ni: int = pv.size()
+			vmap[src_i] = ni
+			var nn: Vector3 = normals[src_i].normalized()
+			pv.append(verts[src_i] + nn * 0.004)
+			pn.append(nn)
+			puv.append(tuv[j])
+			for k in stride:
+				pb.append(bones[src_i * stride + k])
+				pw.append(wts[src_i * stride + k])
+			pidx.append(ni)
+	if pidx.is_empty():
+		return null
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = pv
+	arrays[Mesh.ARRAY_NORMAL] = pn
+	arrays[Mesh.ARRAY_TEX_UV] = puv
+	arrays[Mesh.ARRAY_BONES] = pb
+	arrays[Mesh.ARRAY_WEIGHTS] = pw
+	arrays[Mesh.ARRAY_INDEX] = pidx
+	var am: ArrayMesh = ArrayMesh.new()
+	var mflags: int = Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS if stride == 8 else 0
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, mflags)
+	var pmi: MeshInstance3D = MeshInstance3D.new()
+	pmi.mesh = am
+	pmi.skin = mi.skin
+	pmi.material_override = _patch_mat(tex)
+	# Flicken selbst ist kein Ziel fuer Decals
+	pmi.layers = 2
+	pmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pmi.custom_aabb = AABB(rest_c - Vector3(1.2, 1.2, 1.2), Vector3(2.4, 2.4, 2.4))
+	mi.get_parent().add_child(pmi)
+	pmi.transform = mi.transform
+	pmi.skeleton = pmi.get_path_to(skel)
+	return pmi
+
+
+static func _add_decal(actor: Node3D, root: Node3D, hit_world: Vector3, out_normal: Vector3, flow_dir: Vector3, strength: float, amt: float, lv: int, layer_mask: int = 1) -> void:
 	var tex: String = _pick_tex(amt)
 	var dir_tex: bool = tex in DIR_TEX
 	var roll: float = randf_range(-0.5, 0.5) if dir_tex else randf_range(-PI, PI)
-	var info: Dictionary = _bone_attach(root, hit_world, out_normal, flow_dir, roll, dir_tex, _reach(actor, root))
 	var lv_m: float = [0.85, 1.0, 1.18][lv]
 	var amt_m: float = 0.75 + 0.55 * clampf(amt, 0.0, 1.0)
 	var s: float = randf_range(0.42, 0.72) * lv_m * (0.85 + 0.2 * strength) * amt_m
@@ -254,24 +497,25 @@ static func _add_decal(actor: Node3D, root: Node3D, hit_world: Vector3, out_norm
 		s *= 1.2
 	elif tex == "blood_spray.png":
 		s *= 1.1
-	# Flache Projektionsbox, damit das Blut nicht auf weit entfernte Koerperteile faellt
-	var thick: float = clampf(s * 0.55, 0.22, 0.45)
-	var local_xf: Transform3D = Transform3D(info.basis, info.local + info.basis.y * thick * 0.18)
-	var dec: BodyDecal = _new_decal(tex, s, thick)
-	var attach: Node3D
-	if info.has("skel"):
-		# Das Decal haengt an der Figur und setzt sich jeden Bild selbst starr auf den Knochen.
-		var sk: Skeleton3D = info.skel
-		var bi: int = int(info.bone_idx)
-		root.add_child(dec)
-		dec.global_transform = sk.global_transform * sk.get_bone_global_pose(bi) * local_xf
-		dec.bone_local = local_xf
-		dec.bone_idx = bi
-		dec.skel = sk
-		attach = dec
-	else:
-		root.add_child(dec)
-		dec.transform = local_xf
+	var attach: Node3D = _skin_patch(actor, root, hit_world, out_normal, flow_dir, roll, dir_tex, s, tex, layer_mask)
+	if attach == null:
+		# Rueckfall ohne geskinnte Flaeche: projizierendes Decal, das am Knochen haengt
+		var info: Dictionary = _bone_attach(root, hit_world, out_normal, flow_dir, roll, dir_tex, _reach(actor, root))
+		# Flache Projektionsbox, damit das Blut nicht auf weit entfernte Koerperteile faellt
+		var thick: float = clampf(s * 0.55, 0.22, 0.45)
+		var local_xf: Transform3D = Transform3D(info.basis, info.local + info.basis.y * thick * 0.18)
+		var dec: BodyDecal = _new_decal(tex, s, thick, layer_mask)
+		if info.has("skel"):
+			var sk: Skeleton3D = info.skel
+			var bi: int = int(info.bone_idx)
+			root.add_child(dec)
+			dec.skel = sk
+			dec.global_transform = (sk.global_transform * sk.get_bone_global_pose(bi)) * local_xf
+			dec.bone_local = local_xf
+			dec.bone_idx = bi
+		else:
+			root.add_child(dec)
+			dec.transform = local_xf
 		attach = dec
 	var splats: Array = actor.get_meta("bb_splats") if actor.has_meta("bb_splats") else []
 	splats = splats.filter(func(x): return is_instance_valid(x))
@@ -297,6 +541,7 @@ static func apply_hit(actor: Node3D, hit_world_pos: Vector3, dir: Vector3, stren
 		d = hit_world_pos - root.global_position
 	d = d.normalized()
 	_prepare(actor, root)
+	var layer_mask: int = _ensure_layers(actor, root)
 	var add: float = 0.25 * strength * (1.25 if lv == 2 else 1.0)
 	var amt: float = clampf(float(actor.get_meta("blood_amt", 0.0)) + add, 0.0, 1.0)
 	actor.set_meta("blood_amt", amt)
@@ -311,7 +556,7 @@ static func apply_hit(actor: Node3D, hit_world_pos: Vector3, dir: Vector3, stren
 	var spread: float = 0.14 + 0.18 * amt
 	for i in count:
 		var off := Vector3.ZERO if i == 0 else Vector3(randf_range(-spread, spread), randf_range(-spread * 1.2, spread * 1.2), randf_range(-spread * 0.7, spread * 0.7))
-		_add_decal(actor, root, surf + off, out_n, d, strength * (1.0 if i == 0 else 0.85), amt, lv)
+		_add_decal(actor, root, surf + off, out_n, d, strength * (1.0 if i == 0 else 0.85), amt, lv, layer_mask)
 
 
 # ---------------------------------------------------------------- Waffe
@@ -465,6 +710,14 @@ static func clear(actor: Node3D) -> void:
 			else:
 				mi.set_surface_override_material(e.surf, null)
 		actor.remove_meta("bb_entries")
+	if actor.has_meta("bb_layers"):
+		for s in actor.get_meta("bb_layers"):
+			if is_instance_valid(s[0]):
+				s[0].layers = int(s[1])
+		actor.remove_meta("bb_layers")
+	var lid: int = actor.get_instance_id()
+	if _layer_owner.has(lid):
+		_layer_owner.erase(lid)
 	if actor.has_meta("bb_splats"):
 		for s in actor.get_meta("bb_splats"):
 			if is_instance_valid(s):

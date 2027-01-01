@@ -89,8 +89,8 @@ static func _type(t: String) -> Dictionary:
 		"hollow":
 			var a1 = slash_a.duplicate();a1.next = slash_b;a1.nextp = 0.55
 			return {"name": "Hohler Soldat", "hp": 210.0, "poise": 30.0, "runes": 140, "walk": 1.7, "run": 3.8, "sight": 13.0, "aggr": 1.0, 
-				"outfit": ["helm_hollow", "chest_leather", "belt_leather", "skirt_cloth", "vambrace_leather", "boot_leather", "greave_leather"], 
-				"override": {"leather": "rust", "cloth": "cloth"}, "body": "skin", "weapon": "w_hollowsword", "shield": "s_wood", "block": 0.0, 
+				"outfit": ["hollow"], 
+				"override": {}, "body": "skin", "weapon": "w_hollowsword", "shield": "s_wood", "block": 0.0, 
 				"idle": "Zombie_Idle", "walk_an": "Zombie_Walk_Fwd", "run_an": "Jog_Fwd", 
 				"attacks": [a1, 
 					H("Sword_Heavy_A", [0.38, 0.54], {"rec": "Sword_Heavy_A_Rec", "wind": 0.45, "hold": 0.45, "hold_at": 0.25, "dmg": 150.0, "poise": 40.0, "w": 0.6, "lunge": 0.6}), 

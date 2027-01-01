@@ -1420,6 +1420,46 @@ static func _landschaft(w: World, boden: Material = null):
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if key == "Boden":
 			mi.add_to_group("kluft_riss")
+	_vorbau(w)
+
+
+# Die Blender-Landschaft der Arena ist an ihrer Vorderkante (z ≈ 172,5) und an den Seiten
+# gerade abgeschnitten. Der Vorbau stellt organische Felsmassen davor, die die Schnittkanten
+# verdecken und die Klippen nach Süden auslaufen lassen. Ohne Kollision, nur Kulisse.
+static func _vorbau(w: World):
+	var r: = RandomNumberGenerator.new()
+	r.seed = 90210
+	# Höhe der Schnittkante (z ≈ 172,5) je Abstand von der Arenaachse
+	const KANTE: = [[34.0, 0.0], [37.0, 0.0], [41.0, 0.3], [46.0, 1.3], [50.0, 3.2], [55.0, 5.2], [60.0, 6.4], [65.0, 6.8], [70.0, 6.4], [75.0, 5.8], [80.0, 4.7], [84.0, 1.5], [87.0, -2.0], [92.0, -5.0]]
+	for s in [-1.0, 1.0]:
+		var x: = 35.0
+		while x < 94.0:
+			var kante: float = -5.0
+			for k in range(KANTE.size() - 1):
+				if x >= KANTE[k][0] and x <= KANTE[k + 1][0]:
+					kante = lerpf(KANTE[k][1], KANTE[k + 1][1], (x - KANTE[k][0]) / (KANTE[k + 1][0] - KANTE[k][0]))
+					break
+			# Auf der Westseite stehen zusätzlich Rand2 und Grat (bis ~36 m) an der Schnittkante
+			var oben: float = kante
+			if s < 0.0:
+				if x >= 54.0 and x <= 72.0:
+					oben = maxf(oben, lerpf(24.0, 36.0, 1.0 - absf(x - 66.0) / 12.0))
+				elif x > 72.0 and x <= 88.0:
+					oben = maxf(oben, 23.0)
+			var cx: float = s * (x + r.randf_range(-0.8, 0.8))
+			# Untere Reihe: läuft nach Süden in die Tiefe aus und bricht die senkrechte Wand
+			var h1: float = clampf(r.randf_range(6.5, 10.5) + maxf(0.0, oben - 4.0) * 0.3, 6.0, 16.0)
+			w.prop("rock%d" % (r.randi() % 4), Vector3(cx + r.randf_range(-1.2, 1.2), oben - h1 * 0.85, 168.6 + r.randf_range(-0.9, 0.9)), r.randf_range(0, TAU), Vector3(r.randf_range(4.4, 6.6), h1, r.randf_range(3.8, 5.8)), false, {"stone": DARK if r.randf() < 0.6 else PALE})
+			# Obere Reihe: sitzt direkt vor der Schnittkante und überragt sie
+			var h2: float = oben + r.randf_range(4.0, 7.0)
+			w.prop("rock%d" % (r.randi() % 4), Vector3(cx, oben + 2.5 - h2, 171.4 + r.randf_range(-0.8, 0.8)), r.randf_range(0, TAU), Vector3(r.randf_range(4.0, 6.2), h2, r.randf_range(3.6, 5.2)), false, {"stone": DARK if r.randf() < 0.55 else PALE})
+			if r.randf() < 0.65:
+				w.prop("rock%d" % (r.randi() % 4), Vector3(cx + r.randf_range(-2.0, 2.0), oben - 1.5 + r.randf_range(-1.0, 1.0), 173.0 + r.randf_range(-0.5, 0.5)), r.randf_range(0, TAU), Vector3(r.randf_range(3.0, 4.6), r.randf_range(4.5, 8.0), r.randf_range(2.8, 4.2)), false, {"stone": DARK if r.randf() < 0.7 else PALE})
+			x += r.randf_range(4.8, 6.4)
+	# Auch die Seitenkanten (x ≈ ±88) mit Felsbrocken abdecken
+	for s in [-1.0, 1.0]:
+		for z in [178.0, 188.0, 198.0, 208.0, 218.0]:
+			w.prop("rock%d" % (r.randi() % 4), Vector3(s * (89.5 + r.randf_range(-1.0, 1.5)), r.randf_range(2.0, 6.0), z + r.randf_range(-3.0, 3.0)), r.randf_range(0, TAU), Vector3(r.randf_range(5.0, 7.5), r.randf_range(8.0, 13.0), r.randf_range(5.0, 7.5)), false, {"stone": DARK if r.randf() < 0.6 else PALE})
 
 
 # ---------------------------------------------------------------- Bewuchs und Ferne

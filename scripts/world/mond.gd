@@ -89,6 +89,13 @@ const HOEHEN: = [
 	[52, 108, 2.5], [64, 104, 5.0], [70, 104, 6.0], [66, 58, 6.5], [68, 78, 7.0], [64, 46, 6.0], [62, 90, 7.5],
 	[28, 132, 4.0], [30, 148, 3.0], [42, 160, 3.5], [64, 166, 4.5], [42, 184, 5.0], [64, 186, 6.0],
 	[-34, 78, 4.0], [-66, 132, 5.0], [46, 30, 3.5], [56, 32, 5.5], [74, 32, 6.5],
+	# Höhere Rücken und Kuppen rings um die Gärten, damit der Fels nicht flach ausläuft
+	[-94, 4, 9.0], [-92, 34, 8.0], [-94, 52, 10.0], [-92, 82, 9.0], [-94, 108, 10.0], [-92, 128, 9.0], [-90, 154, 11.0],
+	[-80, 174, 10.0], [-64, 178, 11.0], [-44, 190, 13.0], [-10, 214, 11.0], [32, 212, 13.0], [58, 190, 10.0],
+	[88, 172, 9.0], [102, 150, 9.0], [104, 120, 8.0], [106, 92, 10.0], [104, 58, 9.0], [102, 24, 10.0], [98, -6, 9.0],
+	[78, -24, 9.0], [48, -30, 8.0], [0, -48, 9.0], [-36, -30, 9.0], [-64, -26, 8.0], [-92, -18, 8.0],
+	[-76, 44, 6.0], [-78, 96, 6.5], [-84, 140, 7.0], [-58, 168, 7.5], [-28, 204, 8.0], [10, 198, 7.0], [40, 194, 8.0],
+	[86, 156, 7.0], [88, 108, 7.0], [88, 68, 7.5], [88, 34, 7.0], [66, -20, 6.5], [14, -26, 6.0], [-30, -22, 6.5], [-72, -8, 6.0],
 ]
 
 static var _d: = PackedFloat32Array()        # Höhenfeld
@@ -125,6 +132,7 @@ static func build(w: World):
 	_gelaende(w)
 	var t2: = Time.get_ticks_msec()
 	_pflaster(w)
+	_relief(w)
 	_waende(w)
 	_orte(w)
 	_saum(w)
@@ -411,7 +419,7 @@ static func _gelaende(w: World):
 		while mx < X0 + NX - 8.0:
 			var m: = Vector2(mx, mz) + Vector2(r.randf_range(-4, 4), r.randf_range(-4, 4))
 			var yaw: = r.randf_range(0, TAU)
-			var s: = Vector3(r.randf_range(7.0, 9.0), r.randf_range(5.0, 6.5), r.randf_range(8.0, 10.0))
+			var s: = Vector3(r.randf_range(7.0, 9.0), r.randf_range(5.4, 7.8), r.randf_range(8.0, 10.0))
 			_fels(halter, sb, st, v0, uv0, idx0, zu, m, yaw, s)
 			mx += RASTER
 		mz += RASTER
@@ -441,7 +449,7 @@ static func _fels(halter: Node3D, sb: StaticBody3D, st: Material, v0: PackedVect
 		elif l.y > 0.6:
 			rel *= 0.35
 		if l.y > 0.6:
-			rel += (sin(p.x * 0.31) * cos(p.z * 0.27) * 0.35 + sin(p.x * 0.9 + p.z * 0.6) * 0.1) * smoothstep(1.5, 5.0, d)
+			rel += (sin(p.x * 0.31) * cos(p.z * 0.27) * 0.7 + sin(p.x * 0.9 + p.z * 0.6) * 0.28 + sin(p.x * 0.57 - p.z * 0.43) * 0.35) * smoothstep(1.5, 5.0, d)
 		if _art[c] == TIEF:
 			rel = minf(rel, -maxf(2.0, _tief[c]))
 		elif d < 4.0:
@@ -632,6 +640,69 @@ static func _platte(w: World, v: PackedVector3Array, nrm: PackedVector3Array, id
 	var cs: = CollisionShape3D.new()
 	cs.shape = me.create_trimesh_shape()
 	sb.add_child(cs)
+
+
+# ---------------------------------------------------------------- Gewachsene Kuppen und Terrassen
+
+# Kleiner Felshügel mit gestuften Schultern, Schneekuppe und Randbrocken.
+# Gibt den Gärten Höhenprofil, ohne Wege, Tore oder Spielorte zu versperren.
+static func _huegel(w: World, rng: RandomNumberGenerator, x: float, z: float, r: float, h: float, y0: float = 0.0):
+	var yaw: float = rng.randf_range(0.0, TAU)
+	# Hauptkuppe und zwei versetzte Schultern: mehrere Höhenlagen statt einer Platte
+	for i in 3:
+		var k: float = 1.0 if i == 0 else rng.randf_range(0.42, 0.7)
+		var a: float = yaw + i * TAU / 3.0 + rng.randf_range(-0.35, 0.35)
+		var off: float = 0.0 if i == 0 else r * rng.randf_range(0.22, 0.45)
+		var bx: float = r * 1.12 * k
+		var bz: float = r * 1.02 * k
+		w.box(Vector3(x + sin(a) * off, y0 + h * k * 0.5, z + cos(a) * off), Vector3(bx, h * k, bz), "rock_snow", Vector3(0, a, rng.randf_range(-0.025, 0.025)), true, true)
+	# Schneekuppe auf der höchsten Stelle
+	w.disc_floor(Vector3(x, y0 + h + 0.05, z), r * 0.42, "snow", 0.24)
+	# Randbrocken aus dem Fels, die die Kanten verdecken
+	for i in 9:
+		var a: float = i * TAU / 9.0 + rng.randf_range(-0.3, 0.3)
+		var q: float = r * rng.randf_range(0.76, 0.98)
+		var s: float = r * rng.randf_range(0.24, 0.44)
+		w.prop("rock%d" % (i % 4), Vector3(x + sin(a) * q, y0 + rng.randf_range(-0.1, 0.2) * s, z + cos(a) * q), rng.randf_range(0, TAU), Vector3(s * 1.2, s * rng.randf_range(0.75, 1.2), s), false, {"stone": "rock_snow"})
+	# Leben auf der Kuppe: Eiszapfen, Gras und eine kleine Tanne
+	for i in 3:
+		var pa: float = rng.randf_range(0, TAU)
+		var pd: float = r * rng.randf_range(0.05, 0.3)
+		var pp: Vector3 = Vector3(x + sin(pa) * pd, y0 + h + 0.08, z + cos(pa) * pd)
+		if i == 0 and r >= 2.0:
+			w.nature("Pine_%d" % [1, 3, 5][rng.randi() % 3], pp, rng.randf_range(0.62, 0.86), -100.0, 0.0)
+		elif i == 1:
+			w.prop("icespike", pp, rng.randf_range(0, TAU), Vector3.ONE * rng.randf_range(0.4, 0.75))
+		else:
+			w.plant("v_mond_gras%d" % (1 + rng.randi() % 2), pp, rng.randf_range(0.8, 1.25), rng.randf_range(0, TAU))
+
+
+static func _relief(w: World):
+	var rng: = RandomNumberGenerator.new()
+	rng.seed = 31415
+	# [x, z, Radius, Höhe, Grundhöhe] – alle Stellen bleiben zu Wegen, Toren und Spielorten frei
+	var kuppen: = [
+		# Teichgarten und Wintergarten (Höhe 0)
+		[-46.5, 38.5, 2.6, 1.6, 0.0], [-13.0, 17.5, 2.4, 1.4, 0.0],
+		[8.6, 25.0, 1.8, 1.2, 0.0], [7.6, 41.0, 1.6, 1.0, 0.0],
+		# Göttlicher Garten (Höhe 0)
+		[-23.4, 46.6, 1.2, 1.2, 0.0], [23.4, 46.6, 1.2, 1.1, 0.0], [-23.4, 81.4, 1.2, 1.1, 0.0],
+		[21.5, 70.5, 2.0, 1.5, 0.0], [-21.5, 57.5, 1.8, 1.3, 0.0],
+		# Frostlabyrinth (Höhe 0)
+		[-57.5, 105.5, 1.9, 1.3, 0.0], [-29.5, 92.8, 1.6, 1.2, 0.0], [-57.8, 119.6, 1.4, 1.0, 0.0],
+		# Nordgarten (Höhe 2,5)
+		[12.2, -12.5, 1.8, 1.2, 2.5],
+		# Eishang (Höhe 3)
+		[-80.0, 18.0, 1.8, 1.3, 3.0], [-69.5, 33.0, 1.5, 1.1, 3.0],
+		# Eiskamm (Höhe 4)
+		[-63.5, 139.0, 2.6, 1.7, 4.0], [-48.5, 127.5, 2.4, 1.5, 4.0], [-40.5, 137.5, 2.5, 1.4, 4.0],
+		# Ostterrasse (Höhe 5)
+		[74.8, 146.0, 1.4, 1.1, 5.0],
+		# Sternengarten (Höhe 5)
+		[37.8, 137.0, 2.8, 1.9, 5.0], [64.5, 121.0, 2.6, 1.7, 5.0], [45.0, 146.0, 2.4, 1.5, 5.0], [68.0, 137.5, 2.2, 1.4, 5.0],
+	]
+	for k in kuppen:
+		_huegel(w, rng, k[0], k[1], k[2], k[3], k[4])
 
 
 # ---------------------------------------------------------------- Mauern und Türen

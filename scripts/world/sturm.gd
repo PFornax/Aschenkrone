@@ -106,6 +106,8 @@ static func build(w: World):
 		print("Sturm: Plan %d ms, Fels %d ms, Rest %d ms" % [t1 - t0, t2 - t1, Time.get_ticks_msec() - t2])
 	w.make_weather("rain")
 	_gewitter(w)
+	# zuletzt, damit die Zufallsfolge der übrigen Requisiten gleich bleibt
+	_fundament(w)
 
 
 # ---------------------------------------------------------------- Raster und Höhenfeld
@@ -784,6 +786,27 @@ static func _liora(w: World, pos: Vector3):
 
 
 # ---------------------------------------------------------------- Schwebende Inseln
+
+# Geschlossener Felsunterbau unter der oberen Burg (Landung, Hochterrasse, Arena).
+# Ohne Kollision: er schließt nur die Lücken und angeschnittenen Kanten der Felsinsel,
+# die Laufwege und die Sperrpunkte bleiben unverändert.
+static func _fundament(w: World):
+	# Felszylinder unter der runden Arena bis unter das Wolkenmeer. Er reicht 1,8 m über
+	# den Bodenrand hinaus und deckt den unruhigen Felsrand rund um die Arena ab.
+	var drum = MeshInstance3D.new()
+	var zyl = CylinderMesh.new()
+	zyl.top_radius = 34.8
+	zyl.bottom_radius = 26.0
+	zyl.height = 42.0
+	zyl.radial_segments = 64
+	drum.mesh = zyl
+	drum.material_override = Lib.world("rock_dark")
+	w.deco.add_child(drum)
+	drum.position = Vector3(-10.0, 23.7 - 21.0, 178.0)
+	# Felsblöcke unter der Hochterrasse (Höhe 24) und der Landung (Höhe 18)
+	w.box(Vector3(-10.0, 18.1, 145.5), Vector3(9.0, 11.0, 5.0), "rock_dark", Vector3.ZERO, false)
+	w.box(Vector3(-10.0, 12.8, 129.5), Vector3(7.0, 10.0, 8.0), "rock_dark", Vector3.ZERO, false)
+
 
 # Schwebende Kanzel: hohe Warte über dem Thronsaal, Treppe vom Hochterrasse aus
 static func _kanzel(w: World):

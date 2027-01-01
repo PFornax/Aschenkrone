@@ -124,6 +124,9 @@ func _tuch(n: String, d: Dictionary, mesh: Mesh, mat: ShaderMaterial) -> Tuch:
 	t.mi.name = n
 	t.mi.mesh = mesh
 	t.mi.material_override = t.mat
+	# Eigene Ebene: Blutflecken am Koerper (Decals) malen nicht auf den bewegten Stoff,
+	# sonst rutscht das Blut beim Laufen ueber den Umhang.
+	t.mi.layers = 2
 	t.mi.custom_aabb = AABB(Vector3(-1.6, -1.2, -1.6), Vector3(3.2, 3.6, 3.2))
 	t.mi.visible = false
 	add_child(t.mi)

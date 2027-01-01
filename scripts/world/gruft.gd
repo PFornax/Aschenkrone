@@ -980,6 +980,9 @@ static func _natur(w: World):
 		var z1: float = raum[3]
 		var h: float = raum[4]
 		var schmal: bool = minf(x1 - x0, z1 - z0) <= 5.4
+		# Enge Kammern und Felsgänge: keine Felsblöcke auf dem Boden, sonst versperren
+		# sie den Durchgang (z. B. der Gang vom Eingang zum Beinhaus).
+		var gang: bool = minf(x1 - x0, z1 - z0) <= 8.1
 		var flaeche: float = (x1 - x0) * (z1 - z0)
 		var mitte: Vector2 = Vector2((x0 + x1) / 2.0, (z0 + z1) / 2.0)
 		var seiten: Array = [[Vector2(x0, z0), Vector2(x1, z0)], [Vector2(x0, z1), Vector2(x1, z1)], [Vector2(x0, z0), Vector2(x0, z1)], [Vector2(x1, z0), Vector2(x1, z1)]]
@@ -1022,12 +1025,12 @@ static func _natur(w: World):
 				if r.randf() < 0.62 and not _in_tuer(p.x, p.y, 1.4) and _tabu_frei(p.x, p.y, 1.2):
 					var q2: Vector2 = p + nach * r.randf_range(0.35, 0.75)
 					_wandfels(w, q2.x, q2.y, r.randf_range(h * 0.58, h * 0.84), r.randf_range(1.3, 2.5), r.randf_range(0.9, 1.6), r.randf_range(0.55, 1.0))
-				if not schmal and r.randf() < 0.55:
+				if not gang and r.randf() < 0.55:
 					var q3: Vector2 = p + nach * r.randf_range(1.05, 1.5)
 					if _platz_frei(q3.x, q3.y, 1.0):
 						_bodenfels(w, q3.x, q3.y, r.randf_range(0.75, 1.25), r.randf_range(0.65, 1.1), r.randf_range(0.75, 1.25))
 		# 5. Freie Felsspitzen im Saal
-		if not schmal:
+		if not gang:
 			for i in int(flaeche / 170.0):
 				for versuch in 10:
 					var x: float = r.randf_range(x0 + 1.6, x1 - 1.6)

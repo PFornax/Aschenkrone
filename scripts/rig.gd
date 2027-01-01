@@ -92,6 +92,7 @@ func set_weapon(mesh: String, override: = {}, scl: = 1.0):
 	weapon = Node3D.new()
 	hand_r.add_child(weapon)
 	var mi = Lib.prop(mesh, override)
+	mi.layers = 2      # kein Blutfleck-Projektionsziel fuer Decals am Koerper
 	weapon.add_child(mi)
 
 	weapon.transform = grip_transform(scl)
@@ -106,7 +107,9 @@ func set_shield(mesh: String, override: = {}, scl: = 1.0):
 		return
 	shield = Node3D.new()
 	arm_l.add_child(shield)
-	shield.add_child(Lib.prop(mesh, override))
+	var smi = Lib.prop(mesh, override)
+	smi.layers = 2      # kein Blutfleck-Projektionsziel fuer Decals am Koerper
+	shield.add_child(smi)
 	var h = skel.get_bone_global_rest(skel.find_bone("lowerarm_l"))
 	var inv = h.basis.inverse()
 	var normal = (inv * Vector3(0, 1, 0)).normalized()
@@ -119,7 +122,9 @@ func show_flask(v: bool):
 	if v and flask == null:
 		flask = Node3D.new()
 		hand_l.add_child(flask)
-		flask.add_child(Lib.prop("flask"))
+		var fmi = Lib.prop("flask")
+		fmi.layers = 2
+		flask.add_child(fmi)
 		flask.position = Vector3(0.03, 0.09, 0.0)
 		flask.rotation = Vector3(PI / 2, 0, 0)
 	if flask:

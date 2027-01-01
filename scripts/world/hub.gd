@@ -33,7 +33,7 @@ const WEGE: = {
 	"ostweg": [6.0, "cobble", [[10, 0, 0], [20, -2, 0], [30, -2, 0], [40, 4, 0], [45.5, 9, 0]]],
 	"schmied": [4.6, "gravel", [[-12, 4, -0.2], [-22, 8, -0.5], [-32, 8, -0.75], [-39, 5, -0.8]]],
 	"nordweg": [4.4, "cobble", [[-10, 21, 1.4], [-22, 25, 1.2], [-34, 28, 0.9], [-42, 31, 0.6]]],
-	"kluft": [7.0, "", [[36, -26, 0], [36, -33, -4.0]]],
+	"kluft": [8.0, "", [[36, -26, 0], [36, -33, -4.0]]],
 	"uferweg": [4.4, "cobble", [[-12, -6, 0], [-18, -12, 0], [-23, -19, 0], [-25, -22, 0]]],
 	"ostfeld": [5.0, "gravel", [[40, 6, 0], [43, 12, 0]]],
 	"schenkeweg": [4.6, "cobble", [[30, 8, 0.3], [32, 16, 0.9], [34, 22, 1.4], [40, 28, 1.8]]],
@@ -1030,6 +1030,8 @@ static func _saum(w: World):
 	var r: = RandomNumberGenerator.new()
 	r.seed = 5150
 	for n in WEGE:
+		if n == "kluft":
+			continue  # Stiege und Durchgang bleiben frei von Dornen, Fässern und Schutt
 		var pkt: = strecke(WEGE[n][2], 1.0)
 		for s in [-1.0, 1.0]:
 			var i: = r.randi_range(2, 6)
@@ -1065,6 +1067,10 @@ static func _nabe(x: float, z: float) -> bool:
 
 # ---------------------------------------------------------------- Bewuchs auf dem Fels
 
+# Stiege, Vorplatz und Mündung zur Schattenkluft bleiben ganz ohne Bewuchs
+static func _kluft_frei(x: float, z: float) -> bool:
+	return z >= -40.0 and z <= -19.0 and absf(x - 36.0) <= 6.5
+
 static func _gras(w: World):
 	var maske: Image = load("res://assets/models/felsen/felsen_gras_maske.png").get_image()
 	if maske.is_compressed():
@@ -1079,7 +1085,7 @@ static func _gras(w: World):
 	for j in range(1, NZ - 1):
 		for i in range(1, NX - 1):
 			var c: = j * NX + i
-			if _wer[c] < 0 or _art[c] != FREI:
+			if _wer[c] < 0 or _art[c] != FREI or _kluft_frei(X0 + i, Z0 + j):
 				continue
 			var gx: = (_h[c + 1] - _h[c - 1]) / 2.0
 			var gz: = (_h[c + NX] - _h[c - NX]) / 2.0

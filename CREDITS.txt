@@ -83,10 +83,10 @@ Rens Blitzgeist, Phase 1 (assets/music/geist1.ogg): "Die stille Klinge im Sturm"
 Sitzbank (assets/bank/Bank_100.glb): vom Nutzer bereitgestelltes Modell mit eigenen Texturen.
 Fass (assets/fass/Fass_100.glb): vom Nutzer bereitgestelltes Modell mit eigenen Texturen.
 
-Spielerklassen (assets/models/assassine, ritter, koloss, hexer): Grundfigur, Hauttextur und Augen von MakeHuman (makehumancommunity.org), CC0,
+Spielerklassen (assets/models/assassine, ritter, koloss, hexer) und Hohler Soldat (assets/models/hollow): Grundfigur, Hauttextur und Augen von MakeHuman (makehumancommunity.org), CC0,
   bezogen als Ubuntu-Paket makehuman-data 1.1.1 und an das Spielskelett angepasst.
   Kleidung, Rüstung, Texturen und Stoffnetze: für dieses Spiel prozedural in Blender erstellt (tools/blender/figur.py
-  und je Klasse assassine.py, ritter.py, koloss.py, hexer.py).
+  und je Modell assassine.py, ritter.py, koloss.py, hexer.py, hollow.py).
 Düstere Häuser und Ruinen (assets/haus): vom Nutzer bereitgestellte Modelle mit eigenen Texturen.
 Düsterkirche (assets/kirche): vom Nutzer bereitgestelltes Modell mit eigenen Texturen.
 

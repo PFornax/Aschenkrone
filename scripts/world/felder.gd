@@ -1066,13 +1066,70 @@ static func _felsrand(w: World, a: Vector2, b: Vector2, hoehe: float, seed: int,
 		var sy = r.randf_range(0.8, 1.7)
 		w.prop("rock%d" % ((i + 1) % 4), Vector3(p.x, feld(p.x, p.y) - 0.25 + 0.45 * sy, p.y), r.randf_range(0, TAU), Vector3(r.randf_range(0.9, 1.9), sy, r.randf_range(0.9, 1.6)), false, {"stone": "rock_dark"})
 
+# Unregelmäßige Palisade aus einzelnen, verschieden hohen und schief gesetzten Pfählen.
+# Die Kollision bleibt ein gerader Quader wie bei der alten Mauer, damit die Sperre gleich bleibt.
+static func _palisade(w: World, a: Vector2, b: Vector2, y: float, h: float, seed: int):
+	var d = b - a
+	var l = d.length()
+	if l < 1.0:
+		return
+	var dir = d / l
+	var quer = Vector2(-dir.y, dir.x)
+	var ang = -atan2(d.y, d.x)
+	var c = (a + b) * 0.5
+	# unsichtbare Sperre, gleiche Maße wie die alte Wand
+	w.box(Vector3(c.x, y + h * 0.5, c.y), Vector3(l, h, 0.8), "wood", Vector3(0, ang, 0), true, false)
+	var r = RandomNumberGenerator.new()
+	r.seed = seed
+	var mats = [
+		Lib.wmat("palisade_alt", "wood_alb.jpg", "wood_nrm.jpg", 0.55, Color(0.34, 0.27, 0.22), 0.92),
+		Lib.wmat("palisade_grau", "wood_alb.jpg", "wood_nrm.jpg", 0.55, Color(0.25, 0.21, 0.18), 0.94),
+		Lib.wmat("palisade_verkohlt", "wood_alb.jpg", "wood_nrm.jpg", 0.55, Color(0.13, 0.105, 0.095), 0.95),
+	]
+	# Pfähle: leicht versetzt, mal fehlend, mal abgebrochen, oben zugespitzt
+	var step = 0.64
+	var n = int(l / step)
+	for i in n + 1:
+		var t = (i + 0.5) / (n + 1)
+		if i > 0 and i < n and r.randf() < 0.05:
+			continue
+		var p = a + d * t + quer * r.randf_range(-0.14, 0.14)
+		var gy = feld(p.x, p.y)
+		var base = minf(y, gy) - 1.2
+		var kaputt = i > 0 and i < n and r.randf() < 0.09
+		var bh = h * (r.randf_range(0.52, 0.72) if kaputt else r.randf_range(0.74, 1.04))
+		var bx = r.randf_range(0.46, 0.64)
+		var bz = r.randf_range(0.34, 0.48)
+		var oben = y + bh
+		var neigung = Vector3(r.randf_range(-0.04, 0.04), ang + r.randf_range(-0.13, 0.13), r.randf_range(-0.035, 0.035) + (r.randf_range(-0.18, 0.18) if kaputt else 0.0))
+		var mi_mat = mats[r.randi() % (3 if r.randf() < 0.75 else 2)]
+		var pfahl = w.deco_box(Vector3(p.x, (base + oben) * 0.5, p.y), Vector3(bx, oben - base, bz), "wood", neigung)
+		pfahl.get_child(0).material_override = mi_mat
+		if not kaputt and r.randf() < 0.55:
+			var seite = bx * 0.76
+			var spitze = w.deco_box(Vector3(p.x, oben + seite * 0.5, p.y), Vector3(seite, seite, bz * 0.86), "wood", Vector3(0, ang, PI / 4))
+			spitze.get_child(0).material_override = mi_mat
+	# zwei Querriegel auf der Rückseite, wie bei einer gebundenen Palisade
+	for ry in [y + h * 0.26, y + h * 0.64]:
+		var rail = w.deco_box(Vector3(c.x, ry, c.y) - Vector3(quer.x, 0, quer.y) * 0.3, Vector3(l, 0.32, 0.2), "wood", Vector3(0, ang, 0))
+		rail.get_child(0).material_override = mats[1]
+	# ein paar lose Balken und Brocken am Fuß
+	for i in maxi(2, int(l / 9.0)):
+		var t = r.randf_range(0.05, 0.95)
+		var p = a + d * t + quer * r.randf_range(-1.4, 1.4)
+		var yaw = r.randf_range(0, TAU)
+		var len = r.randf_range(1.0, 2.6)
+		var balken = w.deco_box(Vector3(p.x, feld(p.x, p.y) + 0.15, p.y), Vector3(len, 0.18, 0.22), "wood", Vector3(r.randf_range(-0.1, 0.1), yaw, r.randf_range(-0.4, 0.4)))
+		balken.get_child(0).material_override = mats[r.randi() % 2]
+
+
 static func _weg_und_raetsel(w: World):
 	# Palisade vor dem Dorf: der Weg führt außen herum durch den Obstgarten zur Mühle
 	var py: = feld(0, 38.6) - 1.8
-	w.wall(Vector2(-40.0, 38.6), Vector2(27.6, 38.6), py, 8.0, "wood", 0.8)
-	w.wall(Vector2(27.6, 38.6), Vector2(44.0, 38.6), py, 8.0, "wood", 0.8)
-	w.wall(Vector2(-40.0, 38.6), Vector2(-40.0, 67.0), py, 8.0, "wood", 0.8)
-	w.wall(Vector2(-40.0, 83.0), Vector2(-40.0, 101.0), py, 8.0, "wood", 0.8)
+	_palisade(w, Vector2(-40.0, 38.6), Vector2(27.6, 38.6), py, 8.0, 511)
+	_palisade(w, Vector2(27.6, 38.6), Vector2(44.0, 38.6), py, 8.0, 512)
+	_palisade(w, Vector2(-40.0, 38.6), Vector2(-40.0, 67.0), py, 8.0, 513)
+	_palisade(w, Vector2(-40.0, 83.0), Vector2(-40.0, 101.0), py, 8.0, 514)
 	# Felswand vom Palisadenende zum Südende des Osttors: kein Schlupfloch über den Hang.
 	_felsrand(w, Vector2(37.5, 38.6), Vector2(44.0, 51.5), 9.5, 401, Vector3(40.75, 8.0, 45.0), Vector3(2.4, 18.0, 14.6), Vector3(0, -0.47, 0), 4.0)
 	# Felswand vom Nordende des Osttors bis zur Feuerwand.

@@ -92,6 +92,10 @@ const KANTEN: = [
 
 const ARENA: = Vector3(0, 24, 232)
 
+# Gang zum Mondscheingarten (Links, Mündung 0,-7 nach -z, dann zweimal abgeknickt):
+# [x0, z0, x1, z1], etwas über die lichte Weite hinaus, damit der Fels im Gang bleibt.
+const GANG: = [[-3.6, -23.6, 3.6, -6.4], [-17.6, -23.6, -2.4, -16.4], [-17.6, -33.6, -10.4, -22.4]]
+
 static var _d: = PackedFloat32Array()        # Höhenfeld
 static var _art: = PackedByteArray()         # Belegung
 static var _weit: = PackedFloat32Array()     # Abstand zur nächsten Belegung
@@ -253,6 +257,22 @@ static func _hoehenfeld():
 			_d[z] = (_d[z] + y * 0.04) / (gew[z] + 0.04)
 	_steig_eben()
 	_steig_eben_x()
+	_gang_eben()
+
+# Unter dem Gang zum Mondscheingarten bleibt der Fels flach, damit das Bergmodell den Gang nicht
+# verschließt (die Mündung liegt bei (0, 0, -7), der Gang führt nach -z in den Berg).
+static func _gang_eben():
+	for r in GANG:
+		for j in range(maxi(0, floori(float(r[1]) - Z0)), mini(NZ - 1, ceili(float(r[3]) - Z0)) + 1):
+			for i in range(maxi(0, floori(float(r[0]) - X0)), mini(NX - 1, ceili(float(r[2]) - X0)) + 1):
+				var c: = j * NX + i
+				_d[c] = minf(_d[c], 0.0)
+
+static func _im_gang(x: float, z: float, rand: = 0.0) -> bool:
+	for r in GANG:
+		if x >= float(r[0]) - rand and x <= float(r[2]) + rand and z >= float(r[1]) - rand and z <= float(r[3]) + rand:
+			return true
+	return false
 
 # Unter den Treppen (x-Richtung) liegt das Höhenfeld genau auf der Treppenlinie
 static func _steig_eben_x():
@@ -335,6 +355,13 @@ static func _belegen():
 	for s in STAEGE_X:
 		for x in range(int(s[2]), int(s[3]) + 1):
 			_kreis(Vector3(x, 0, s[1]), float(s[0]) / 2.0, WEG)
+	# Gang zum Mondscheingarten: Fels freihalten (die Terrasse am Fuß bleibt PLATZ)
+	for r in GANG:
+		for j in range(maxi(0, floori(float(r[1]) - Z0)), mini(NZ - 1, ceili(float(r[3]) - Z0)) + 1):
+			for i in range(maxi(0, floori(float(r[0]) - X0)), mini(NX - 1, ceili(float(r[2]) - X0)) + 1):
+				var c: = j * NX + i
+				if _art[c] == FREI:
+					_art[c] = ZONE
 
 # Felsgrate zwischen den Absätzen, außerhalb von Treppen und Plätzen
 static func _kanten():
@@ -802,7 +829,7 @@ static func _saum(w: World):
 		var m: = Vector2((float(t[0]) + float(t[2])) / 2.0, (float(t[1]) + float(t[3])) / 2.0)
 		for p in rand:
 			var q: = m + (p - m) * (r.randf_range(0.9, 0.97))
-			if _nahe_steg(q.x, q.y, 6.0) or art(q.x, q.y) != PLATZ:
+			if _nahe_steg(q.x, q.y, 6.0) or _im_gang(q.x, q.y, 2.0) or art(q.x, q.y) != PLATZ:
 				continue
 			var z: = r.randf()
 			if z < 0.4:

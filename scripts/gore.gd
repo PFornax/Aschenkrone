@@ -199,6 +199,7 @@ static func _attach_wound(actor, bone: String, world_pos: Vector3, out_world: Ve
 		dec.texture_orm = orm.tex
 	dec.size = Vector3(0.36, 0.34, 0.36)
 	dec.albedo_mix = 1.0
+	dec.cull_mask = 1      # nicht auf bewegten Stoff, Waffe und Schild projizieren
 	dec.upper_fade = 0.35
 	dec.lower_fade = 0.35
 	dec.normal_fade = 0.25
