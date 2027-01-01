@@ -963,6 +963,12 @@ func _hit_record(id: String, ro: Vector3, rd: Vector3) -> float:
 		if is_instance_valid(n):
 			for mi in MatLib.meshes_of(n):
 				best = _ray_mesh(mi, ro, rd, best)
+	# Der Fels-Halter enthält alle Felsen. Beim Klick gewinnt der einzelne Fels dahinter.
+	for ch in node.get_children():
+		if ch.has_meta("edit_key"):
+			if best < INF:
+				best += 0.25
+			break
 	return best
 
 
@@ -1040,6 +1046,8 @@ func display_name(id: String) -> String:
 	if not doc.recs.has(id):
 		return ""
 	var rec: Dictionary = doc.recs[id]
+	if rec.get("label", "") != "":
+		return String(rec.label)
 	if rec.kind == "add":
 		return String(rec.get("name", "Objekt"))
 	if rec.kind == "ent":
@@ -1075,6 +1083,8 @@ func display_name(id: String) -> String:
 		if mesh_name != "":
 			return mesh_name
 		break
+	if String(n.name) == "felsen":
+		return "Felsen"
 	return String(n.name).trim_prefix("@")
 
 
@@ -1262,8 +1272,19 @@ func refresh_outliner() -> void:
 
 # Ein Ordner je Modellname, damit auch Bäume, Felsen usw. unter Tausenden auffindbar sind
 func _fill_by_name(parent: TreeItem, ids: Array, folder: Callable, add: Callable) -> void:
-	var by_name := {}
+	# Einzelne Felsen hängen im Outliner unter ihrem Halter ("felsen")
+	var kids := {}
+	var top: Array = []
 	for id in ids:
+		var pid := String(doc.recs[id].get("parent", ""))
+		if pid != "" and doc.recs.has(pid):
+			if not kids.has(pid):
+				kids[pid] = []
+			kids[pid].append(id)
+		else:
+			top.append(id)
+	var by_name := {}
+	for id in top:
 		if not name_cache.has(id):
 			name_cache[id] = display_name(id)
 		var n: String = name_cache[id]
@@ -1280,6 +1301,11 @@ func _fill_by_name(parent: TreeItem, ids: Array, folder: Callable, add: Callable
 				break
 			if add.call(sub_f, id):
 				shown += 1
+				if kids.has(id):
+					var item: TreeItem = sub_f.get_child(sub_f.get_child_count() - 1)
+					item.collapsed = outliner_search.text.strip_edges() == ""
+					for kid in kids[id]:
+						add.call(item, kid)
 		if sub_f.get_child_count() == 0:
 			sub_f.free()
 
@@ -1710,9 +1736,28 @@ func _center_of(ids: Array) -> Vector3:
 	var n := 0
 	for i in ids:
 		if doc.alive(i):
-			c += doc.recs[i].p
+			c += _world_pos(i)
 			n += 1
 	return c / maxi(n, 1)
+
+
+# Elternteil eines einzelnen Felsens ("felsen"); sonst die Identität
+func _parent_xf(id: String) -> Transform3D:
+	var pid := String(doc.recs[id].get("parent", ""))
+	if pid != "" and doc.alive(pid):
+		return Doc.xform(doc.recs[pid])
+	return Transform3D.IDENTITY
+
+
+# Lage eines Datensatzes im Raum (einzelne Felsen hängen am Fels-Halter)
+func _world_pos(id: String) -> Vector3:
+	var rec: Dictionary = doc.recs[id]
+	if rec.get("parent", "") == "":
+		return rec.p
+	var e = visuals.entries.get(id)
+	if e != null and not e.roots.is_empty() and is_instance_valid(e.roots[0]):
+		return e.roots[0].global_position
+	return _parent_xf(id) * rec.p
 
 
 func _active_group() -> Dictionary:
@@ -1917,7 +1962,7 @@ func _pivot() -> Vector3:
 	if not g.is_empty():
 		return g.origin
 	if selection.size() == 1:
-		return doc.recs[active].p
+		return _world_pos(active)
 	return _center_of(selection)
 
 
@@ -2055,16 +2100,23 @@ func _apply_transform() -> void:
 	for id in xf.orig:
 		var o: Dictionary = xf.orig[id]
 		var r: Dictionary = doc.recs[id]
+		# Wandert der Halter mit, folgt der einzelne Fels ihm schon; nicht doppelt verschieben
+		if String(r.get("parent", "")) != "" and xf.orig.has(String(r.parent)):
+			continue
+		# Einzelne Felsen liegen im Raum ihres Halters: Weltbewegung in Elternraum umrechnen
+		var P := _parent_xf(id)
+		var inv := P.affine_inverse()
+		var wp: Vector3 = P * o.p
 		match xf.mode:
 			"move":
-				r.p = o.p + delta
+				r.p = inv * (wp + delta)
 			"rotate":
-				r.p = pivot + rot * (o.p - pivot)
-				var nb := rot * Basis.from_euler(o.r)
-				r.r = nb.orthonormalized().get_euler()
+				r.p = inv * (pivot + rot * (wp - pivot))
+				var nb := rot * P.basis * Basis.from_euler(o.r)
+				r.r = (P.basis.inverse() * nb).orthonormalized().get_euler()
 			"scale":
-				var local: Vector3 = B.inverse() * (o.p - pivot)
-				r.p = pivot + B * (local * factor)
+				var local: Vector3 = B.inverse() * (wp - pivot)
+				r.p = inv * (pivot + B * (local * factor))
 				if r.type in FIXED_SCALE:
 					continue
 				var obj := Basis.from_euler(o.r)

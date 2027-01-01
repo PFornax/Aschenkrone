@@ -4,15 +4,21 @@ class_name Friedhof
 # Das Gelände besteht aus dem Felsmodell assets/models/felsen: groß gezogen und so gebogen, dass es dem
 # Höhenfeld der Wege und Plätze folgt. Der Weg steigt in Windungen vom Start bis zum Riegeltor an.
 #
+# Seit dem zweiten Umbau ist das Gräberfeld deutlich weiter: Zwei Schleifen führen über die Hänge.
+# Der Wächterkamm steigt im Nordwesten auf 15 m Höhe mit dem alten Wachturm und fällt in einem
+# langen Bogen über die Westflanke zurück zum Gräberweg. Der Ostaufstieg und der Oststeig umrunden
+# den Osthang mit der Ostkuppe und der Hochwacht und münden am Torplatz. So trifft der Weg drei
+# Höhenlagen (0 m Mulde, 6 bis 10 m Gräberweg und Hof, 12 bis 15 m Kamm und Torplatz).
+#
 # Aufbau wie in vorstadt.gd: WEGE, PLAETZE und HOEHEN beschreiben ein Höhenfeld. Darauf liegen Pflaster
 # und Bauten, dazwischen wächst der Fels heraus. Ein Raster von einem Meter merkt sich, was wo liegt.
 
 const FELS: = "res://assets/models/felsen/felsen.gltf"
 
-const X0: = -62.0
-const Z0: = -22.0
-const NX: = 120
-const NZ: = 200
+const X0: = -92.0
+const Z0: = -36.0
+const NX: = 184
+const NZ: = 218
 
 # Was auf einer Rasterzelle liegt
 enum {FREI, WEG, PLATZ, ZONE, TIEF}
@@ -26,6 +32,14 @@ const WEGE: = {
 	"hof": [5.4, "cobble", [[-27, 54, 6.2], [-20, 59, 6.6], [-10, 62, 7.0], [0, 62, 7.2], [10, 64, 7.6]]],
 	"wache": [5.4, "cobble", [[10, 64, 7.6], [19, 64, 8.2], [25, 68, 8.8], [25, 78, 9.6], [21, 86, 10.0], [15, 93, 10.4], [10, 99, 10.8]]],
 	"torweg": [5.6, "cobble", [[10, 99, 10.8], [4, 106, 11.4], [0, 112, 12.0]]],
+	# ---- Seitenwege: zwei große Schleifen
+	# Ostaufstieg: vom Startpfad über den Osthang zum Hof der Wache
+	"ostaufstieg": [4.6, "gravel", [[2, 10, 0.5], [11, 10.5, 1.0], [20, 12, 2.0], [30, 15, 3.4], [39, 22, 5.0], [44, 29, 6.3], [47, 36, 6.9], [48, 46, 7.0], [46, 54, 7.4], [42, 60, 7.9], [35, 64, 8.4], [25, 68, 8.8]]],
+	# Oststeig: von der Ostkuppe in weitem Bogen um den Osthang herum zum Torplatz
+	"oststeig": [4.4, "gravel", [[48, 46, 7.0], [56, 48, 7.1], [63, 52, 7.5], [67, 58, 8.2], [68, 66, 9.0], [65, 74, 9.6], [58, 82, 10.2], [50, 88, 10.7], [42, 92, 11.1], [32, 98, 11.5], [24, 102, 11.4], [16, 104, 11.0], [10, 101, 10.9]]],
+	# Wächterkamm: vom Aufgebrochenen Grab auf den hohen Nordwestgrat und über die Westflanke zurück zum Gräberweg
+	"kamm": [4.6, "gravel", [[-29, 46, 5.6], [-35, 46, 5.6], [-40, 45, 5.8], [-44, 44, 6.4], [-48, 42, 6.6], [-51, 40, 7.0], [-55, 37, 7.8], [-61, 33, 8.9], [-67, 28, 10.1], [-71, 22, 11.3], [-74, 15, 12.5], [-72, 8, 13.6], [-68, 3, 14.4], [-62, 0, 14.8], [-57, 0.5, 14.9],
+		[-52, -2, 14.8], [-47, -5, 14.5], [-43, -9, 13.8], [-38, -12, 13.0], [-33, -13, 12.2], [-28, -11, 11.4], [-25, -6, 10.7], [-23, 0, 9.9], [-22, 6, 9.1], [-22, 12, 8.3], [-23.5, 15, 7.8], [-23, 18, 7.5], [-23.8, 21, 7.0], [-24, 24, 6.5], [-23, 27, 5.9], [-20.5, 28.8, 5.4], [-16, 30, 4.8], [-13, 32, 4.1], [-12, 35, 3.4]]],
 }
 
 # [x, z, Höhe, Radius, Belag ("" = nur ebnen)]
@@ -36,12 +50,21 @@ const PLAETZE: = {
 	"torplatz": [10, 101, 10.9, 7.5, "cobble"],
 	"torfeld": [0, 114, 12.0, 8.0, "cobble"],
 	"arena": [0, 134, 12.0, 20.0, ""],
+	# ---- Neue Plätze an den Schleifen
+	"ostkuppe": [48, 46, 7.0, 6.0, "gravel"],
+	"kamm": [-57, 0.5, 14.9, 6.0, "cobble"],
 }
 
 # Zusätzliche Höhen abseits der Wege: Hügel und Kuppen, auf denen die Gräber liegen
-const HOEHEN: = [[-16, -8, 4.5], [14, -10, 5.5], [-42, 6, 7.5], [24, 14, 7.0], [-14, 24, 5.0], [16, 26, 5.0], [20, 44, 8.0], [-44, 58, 9.5], [38, 48, 10.0],
+const HOEHEN: = [[-14, 24, 5.0], [16, 26, 5.0], [20, 44, 8.0], [-44, 58, 9.5], [34, 54, 9.6],
 	[-12, 84, 9.0], [36, 92, 12.0], [-24, 110, 13.0], [24, 122, 13.5], [-32, 130, 14.0], [30, 142, 14.5], [42, 74, 11.0], [-48, 88, 12.0], [30, 108, 12.5],
-	[-46, 120, 14.5], [-18, 140, 15.0], [20, 152, 15.0], [40, 132, 15.0], [-40, 150, 15.0], [-16, 44, 2.5], [14, 80, 3.5], [-36, 24, 5.5], [40, 28, 7.5]]
+	[-46, 120, 14.5], [-18, 140, 15.0], [20, 152, 15.0], [40, 132, 15.0], [-40, 150, 15.0], [-16, 44, 2.5], [14, 80, 3.5], [-36, 24, 5.5], [42, 30, 7.0],
+	# ---- Osthang, Südrand und der äußere Kranz um das vergrößerte Feld
+	[56, 24, 12.0], [68, 34, 14.2], [74, 50, 15.0], [70, 68, 13.6], [76, 88, 15.2], [64, 100, 15.0], [52, 112, 15.4], [38, 116, 15.8],
+	[70, 112, 15.6], [60, 128, 15.0], [48, 140, 15.2], [58, 152, 13.6], [76, 130, 15.6], [80, 110, 15.2], [80, 70, 15.4], [80, 40, 15.2],
+	[76, 16, 14.6], [66, 2, 13.8], [54, -8, 13.0], [40, -16, 12.0], [26, -22, 9.6], [12, -24, 7.6], [-8, -25, 7.4], [-24, -22, 9.6],
+	[-40, -18, 11.6], [-56, -10, 13.8], [-68, -6, 14.8], [-80, 2, 15.6], [-80, 20, 16.0], [-78, 42, 15.0], [-74, 64, 15.2], [-80, 86, 15.4],
+	[-78, 106, 15.8], [-82, 128, 16.2], [-72, 148, 16.0]]
 
 # Flächen, die der Fels freihält: [x0, z0, x1, z1, Art]
 const ZONEN: = [[1.8, 25.0, 8.2, 28.0, TIEF], [-13, 152, 13, 168, ZONE]]
@@ -588,6 +611,35 @@ static func _orte(w: World):
 		w.prop("pillar_tall", ort(1.2 + s * 4.6, 110.5, -0.2), 0.0, Vector3(0.85, 0.8, 0.85), true)
 		w.brazier(ort(1.2 + s * 5.6, 109.5), Color(1.0, 0.5, 0.15))
 
+	# ---- Seitenwege: Ostkuppe, Wächterkamm und Hochwacht
+	# Ostkuppe über dem Gräberweg
+	w.prop("candle_cluster", ort(51.0, 43.6, -0.02), 0.0, Vector3.ONE * 0.7)
+	w.glow(ort(51.0, 43.6, 0.6), Color(1.0, 0.6, 0.28), 0.8, 5.0)
+	w.ruine("huette", ort(52.5, 48.5, -0.15), 2.4, 1.25)
+	w.lantern(ort(43.6, 39.5), Color(1.0, 0.66, 0.3), 1.8)
+	w.tablet(ort(46.0, 50.5), -PI / 2, "Wachttafel am Osthang", ["Hier hielten zwei Wächter Ausschau, während unten die Gräber wuchsen.", "Der eine schrieb: »Der Wind trägt heute keine Namen zu uns herüber.«"])
+	w.item("t_ostkuppe", ort(54.0, 44.5), "knives", 6, "Wurfmesser x6")
+	_enemy(w, ort(43.0, 36.5, 0.1), -PI / 2)
+
+	# Kamm der Wächter: der hohe Nordwestgrat mit dem alten Wachturm
+	w.ruine("turm", ort(-61.0, 4.0, -0.2), 0.4, 1.15)
+	w.hw("shrine_candles", ort(-54.5, 3.0, -0.1), -0.6, 1.0, 0.8)
+	w.glow(ort(-54.5, 3.0, 0.7), Color(1.0, 0.6, 0.28), 0.9, 5.5)
+	w.lantern(ort(-49.1, -7.2), Color(1.0, 0.66, 0.3), 1.8)
+	w.prop("rubble", ort(-63.5, -3.0, -0.05), 0.5, Vector3.ONE * 0.9)
+	w.hw("coffin", ort(-65.0, 1.0, -0.1), 0.5, 1.0, 0.7)
+	w.tablet(ort(-55.5, -3.0), PI, "Stein am Wächterkamm", ["Vom Kamm siehst du das ganze Gräberfeld und das Riegeltor in der Ferne.", "»Wer hier oben wacht, sieht zuerst, wenn die Sonne stehen bleibt.«"])
+	w.item("t_kamm", ort(-62.0, -1.5), "glut", 2, "Glutsteine x2")
+	_enemy(w, ort(-49.0, 1.0, 0.1), PI / 2)
+	_enemy(w, ort(-63.0, 6.5, 0.1), PI / 2 + 0.4)
+
+	# Hochwacht am Oststeig: der höchste Punkt der Ostschleife
+	w.lantern(ort(70.6, 62.0), Color(1.0, 0.66, 0.3), 1.8)
+	w.prop("rubble", ort(62.0, 66.0, -0.05), 0.3, Vector3.ONE * 1.0)
+	w.hw("fence_broken", ort(62.0, 70.5, -0.05), 1.1, 1.0)
+	w.tablet(ort(61.5, 68.5), -PI / 2, "Windtafel an der Hochwacht", ["Von hier führt der Steig hinunter zum Torplatz. Der Nebel liegt tiefer als der Weg.", "»Zähl die Stufen nicht. Zähl die Lichter.«"])
+	_enemy(w, ort(63.5, 60.5, 0.1), -PI / 2 + 0.3)
+
 	# ---- Arena: Wendel, der Letzte der Torwache
 	var c: = ARENA
 	w.arena(c, 16.0, 112.0, {"mat": "brick_dark", "floor": "cobble", "h": 9.0, "deco": "pillar"})
@@ -606,6 +658,11 @@ static func _orte(w: World):
 		w.deco_box(g + Vector3(0, yb, -0.7), Vector3(12.0, 0.6, 0.4), "iron")
 	w.deco_box(g + Vector3(0, 6.0, -1.1), Vector3(13.0, 1.1, 0.7), "wood")
 	w.box(g + Vector3(0, -8, 0), Vector3(30, 16, 10), "rock_dark", Vector3.ZERO, false)
+	# Felswände zu beiden Seiten: das Riegeltor ist von den Hängen nicht zu umgehen
+	for s in [-1.0, 1.0]:
+		for k in [[18.5, 4.2, 5.6, 0.0], [26.0, 5.0, 6.4, 0.5], [34.5, 4.6, 5.8, -0.4], [43.0, 5.4, 6.6, 0.2], [52.0, 5.0, 6.2, -0.2], [62.0, 4.0, 5.6, 0.4]]:
+			var rp: Vector3 = ort(s * k[0], 156.0 + k[3], -0.4)
+			w.prop("rock%d" % (int(abs(k[0])) % 4), rp, s * (0.4 + k[3]), Vector3(k[1], k[2], k[1]), true, {"stone": "rock_dark"})
 	# Verdecker nur für die beiden Torwarten: dahinter ist der Weg zu
 	for s in [-1.0, 1.0]:
 		var oi: = OccluderInstance3D.new()
@@ -618,7 +675,7 @@ static func _orte(w: World):
 	# die Abendsonne, die nicht untergeht
 	w.moon(Vector3(-55, 62, 430), 24.0, Color(1.6, 0.85, 0.3))
 	w.cloud_sea(Vector3(0, 8, 80), -16.0, Color(0.75, 0.42, 0.24, 0.65), Color(0.36, 0.2, 0.14), 0.0, 420)
-	w.vista(Vector3(0, 0, 70), 140.0, 175.0, -20.0, "rock_dark", "rock_dark", 30, 24.0)
+	w.vista(Vector3(0, 0, 75), 150.0, 185.0, -20.0, "rock_dark", "rock_dark", 34, 26.0)
 
 
 # ---------------------------------------------------------------- Gräber
@@ -627,7 +684,8 @@ static func _graeber(w: World):
 	var r: = RandomNumberGenerator.new()
 	r.seed = 2971
 	# [Bereich x0, z0, x1, z1, Anzahl, Blickrichtung der Steine]
-	for k in [[-10, -8, 10, 16, 26, 0.1], [-28, 28, 4, 44, 34, 1.4], [-40, 54, -14, 64, 22, 0.7], [-14, 60, 24, 82, 24, 0.0], [-16, 92, 26, 108, 16, 0.2], [-30, -6, 30, 24, 14, 2.2]]:
+	for k in [[-10, -8, 10, 16, 26, 0.1], [-28, 28, 4, 44, 34, 1.4], [-40, 54, -14, 64, 22, 0.7], [-14, 60, 24, 82, 24, 0.0], [-16, 92, 26, 108, 16, 0.2], [-30, -6, 30, 24, 14, 2.2],
+			[10, 20, 44, 40, 26, 0.5], [-76, 8, -54, 32, 24, 0.5], [30, 76, 56, 100, 20, 0.5], [-70, -16, -20, -2, 26, 0.4], [22, 112, 46, 142, 14, 0.2], [-74, 60, -50, 100, 20, 0.6], [52, 58, 72, 100, 14, 0.6]]:
 		var orte: = []
 		for i in int(k[4]) * 8:
 			if orte.size() >= k[4]:
@@ -671,7 +729,7 @@ static func _saum(w: World):
 	var r: = RandomNumberGenerator.new()
 	r.seed = 6203
 	# Alte Friedhofsmauern an den Rändern des Gräberwegs und am Hof
-	mauer(w, [[-11, 29.5], [-15, 27], [-21, 25.5], [-28, 27]], 1.8, "brick_dark", 0.45, 0.6)
+	mauer(w, [[-8.5, 30.0], [-9.6, 27.0], [-8.6, 24.0]], 1.8, "brick_dark", 0.45, 0.6)
 	mauer(w, [[-34, 36], [-36, 42], [-35, 46]], 2.2, "brick_dark", 0.4, 0.6)
 	mauer(w, [[-28, 58], [-29, 62], [-27, 66]], 1.6, "brick_dark", 0.5, 0.55)
 	mauer(w, [[0, 70], [3, 73], [8, 74]], 1.8, "brick_dark", 0.5, 0.55)
@@ -679,10 +737,10 @@ static func _saum(w: World):
 	_zaun(w, [[-5, 28.5], [-2, 27], [1.5, 27.5]], 0.4)
 	_zaun(w, [[9, 57.5], [13, 58.5], [17, 58]], 0.3)
 	# Geschichten am Weg: Kerzen, Särge, Gepäck, Gebeine
-	w.hw("coffin", ort(-17.5, 27.2, -0.1), 0.35, 1.0, 0.7)
-	w.hw("coffin", ort(-16.6, 28.4, -0.1), 1.2, 0.95, 0.7)
-	w.prop("candle_cluster", ort(-16.2, 27.0, -0.02), 0.0, Vector3.ONE * 0.7)
-	w.glow(ort(-16.2, 27.0, 0.6), Color(1.0, 0.6, 0.28), 0.8, 5.0)
+	w.hw("coffin", ort(-18.5, 24.0, -0.1), 0.35, 1.0, 0.7)
+	w.hw("coffin", ort(-17.6, 25.2, -0.1), 1.2, 0.95, 0.7)
+	w.prop("candle_cluster", ort(-17.2, 23.6, -0.02), 0.0, Vector3.ONE * 0.7)
+	w.glow(ort(-17.2, 23.6, 0.6), Color(1.0, 0.6, 0.28), 0.8, 5.0)
 	w.dungeon("trunk_medium_A", ort(12.4, 61.6, -0.05), 0.4, 0.8, 0.5)
 	w.dungeon("crates_stacked", ort(14.2, 61.0, -0.05), 0.9, 0.75, 0.6)
 	w.hw("shrine_candles", ort(-36.5, 47.5, -0.1), -0.6, 1.0, 0.8)
@@ -692,8 +750,11 @@ static func _saum(w: World):
 	w.hw("lantern_standing", ort(-16.0, 65.0, -0.05), 0.0, 1.15, 0.3)
 	w.glow(ort(-16.0, 65.0, 1.5), Color(1.0, 0.65, 0.3), 1.1, 6.0)
 	# Tote Bäume auf den Kuppen
-	for p in [[-13, -10, 1.2], [13, -9, 1.3], [14, 27, 1.1], [-41, 7, 1.25], [24, 15, 1.2], [-43, 59, 1.3], [37, 49, 1.15], [-12, 83, 1.2], [35, 92, 1.3],
-			[-24, 109, 1.15], [26, 121, 1.25], [-33, 129, 1.3], [29, 141, 1.2], [-46, 119, 1.25], [-18, 139, 1.3], [19, 151, 1.2], [41, 75, 1.15], [-47, 87, 1.2], [39, 29, 1.25], [-37, 25, 1.15]]:
+	for p in [[-13, -12, 1.2], [13, -11, 1.3], [14, 27, 1.1], [24, 15, 1.2], [-43, 59, 1.3], [37, 49, 1.15], [-12, 83, 1.2], [35, 92, 1.3],
+			[-24, 109, 1.15], [26, 121, 1.25], [-33, 129, 1.3], [29, 141, 1.2], [-46, 119, 1.25], [-18, 139, 1.3], [19, 151, 1.2], [41, 75, 1.15], [-47, 87, 1.2], [39, 29, 1.25], [-37, 25, 1.15],
+			[62, 30, 1.2], [72, 46, 1.25], [68, 62, 1.2], [74, 82, 1.3], [62, 96, 1.2], [52, 106, 1.25], [36, 110, 1.2], [70, 122, 1.25], [58, 134, 1.2],
+			[-76, 12, 1.25], [-78, 34, 1.2], [-74, 52, 1.25], [-76, 74, 1.2], [-74, 98, 1.3], [-78, 120, 1.2], [-68, 142, 1.25], [-68, -4, 1.25],
+			[-14, -20, 1.2], [24, -20, 1.2], [38, -14, 1.2], [54, -10, 1.2]]:
 		w.hw("tree_dead_large" if p[2] > 1.2 else "tree_dead_medium", ort(p[0], p[1], -0.2), r.randf_range(0, TAU), p[2], 0.5)
 	# Kleinkram am Wegrand (Steine, Knochen, kahles Kraut)
 	const KRAM: = ["bone_A", "skull", "rubble_half", "trunk_medium_A", "rubble_half", "trunk_medium_A"]
@@ -832,7 +893,7 @@ static func _ferne(w: World):
 	r.seed = 19
 	for i in 22:
 		var a: = i * TAU / 22.0 + r.randf_range(-0.08, 0.08)
-		var d: = r.randf_range(215.0, 380.0)
+		var d: = r.randf_range(235.0, 420.0)
 		var s: = r.randf_range(12.0, 24.0)
 		var oben: = r.randf_range(4.0, 62.0)
 		var hoch: = (oben + 170.0) / 5.42
@@ -840,10 +901,10 @@ static func _ferne(w: World):
 		mi.mesh = netz
 		mi.material_override = st
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.transform = Transform3D(Basis(Vector3.UP, r.randf_range(0, TAU)).scaled(Vector3(s, hoch, s)), Vector3(sin(a) * d, oben - 2.29 * hoch, 85 + cos(a) * d))
+		mi.transform = Transform3D(Basis(Vector3.UP, r.randf_range(0, TAU)).scaled(Vector3(s, hoch, s)), Vector3(sin(a) * d, oben - 2.29 * hoch, 75 + cos(a) * d))
 		halter.add_child(mi)
 		if i % 2 == 0:
-			w.prop("spire_big" if i % 4 == 0 else "spire_small", Vector3(sin(a + 0.1) * (d - 40), oben * 0.4 - 26.0, 85 + cos(a + 0.1) * (d - 40)), r.randf_range(0, TAU), Vector3.ONE * r.randf_range(1.6, 2.8))
+			w.prop("spire_big" if i % 4 == 0 else "spire_small", Vector3(sin(a + 0.1) * (d - 40), oben * 0.4 - 26.0, 75 + cos(a + 0.1) * (d - 40)), r.randf_range(0, TAU), Vector3.ONE * r.randf_range(1.6, 2.8))
 	# Der Wachturm über dem Riegeltor, von fast überall zu sehen
 	w.prop("spire_big", Vector3(20, 2, 218), 0.4, Vector3.ONE * 2.3)
 	w.prop("cathedral", Vector3(-88, -14, 300), -0.2, Vector3.ONE * 1.7)

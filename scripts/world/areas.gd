@@ -1,6 +1,14 @@
 class_name Areas
 
 const LevelEdits = preload("res://scripts/world/level_edits.gd")
+const AschenhortKarte = preload("res://scripts/world/hub.gd")
+const MondKarte = preload("res://scripts/world/mond.gd")
+const SturmKarte = preload("res://scripts/world/sturm.gd")
+const GruftKarte = preload("res://scripts/world/gruft.gd")
+const KluftKarte = preload("res://scripts/world/kluft.gd")
+const WaldKarte = preload("res://scripts/world/wald.gd")
+const GipfelKarte = preload("res://scripts/world/gipfel.gd")
+const RissKarte = preload("res://scripts/world/riss.gd")
 
 
 static func build(area: String) -> World:
@@ -31,16 +39,16 @@ static func build_for_editor(area: String) -> World:
 static func _generate(w: World, area: String):
 	match area:
 		"friedhof": Friedhof.build(w)
-		"hub": _hub(w)
+		"hub": AschenhortKarte.build(w)
 		"vorstadt": Vorstadt.build(w)
-		"mond": _mond(w)
-		"sturm": _sturm(w)
-		"gruft": Areas2.gruft(w)
+		"mond": MondKarte.build(w)
+		"sturm": SturmKarte.build(w)
+		"gruft": GruftKarte.build(w)
 		"felder": Felder.build(w)
-		"kluft": Areas5.kluft(w)
-		"wald": Areas3.wald(w)
-		"gipfel": Areas3.gipfel(w)
-		"riss": Areas4.riss(w)
+		"kluft": KluftKarte.build(w)
+		"wald": WaldKarte.build(w)
+		"gipfel": GipfelKarte.build(w)
+		"riss": RissKarte.build(w)
 		"testland": Testland.build(w)
 		_: _custom(w, custom_areas().get(area, {}))
 	_notes(w, area)

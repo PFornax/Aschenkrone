@@ -101,6 +101,7 @@ static func build(w: World):
 	for b in bau:
 		_haus(w, b[0], b[1], b[2], b[3], b[4])
 	VorstadtOrte.setzen(w)
+	_sperren(w)
 	_saeume(w)
 	_gras(w)
 	_ferne(w)
@@ -692,6 +693,30 @@ static func _platte(w: World, v: PackedVector3Array, idx: PackedInt32Array, mat:
 
 
 # ---------------------------------------------------------------- Bausteine
+
+# Zusätzliche Mauern gegen Schlupflöcher. Die Tore und ihre Flügel stehen in vorstadt_orte.gd;
+# hier werden die offenen Enden geschlossen, damit kein Tor umgangen werden kann.
+static func _sperren(w: World):
+	# Glockentor: Schrägwände vom Ende der Torflügel bis an den Arenaring.
+	# Der Ring ist an der Nordseite durch den Gang zum Glockenhof dicht; so bleibt der
+	# ganze Vorhof zwischen Tor und Arena nur durch das Glockentor selbst erreichbar.
+	Vorstadt.mauer(w, [[32.0, 191.0], [17.05, 206.41]], 8.0, "brick_dark", 0.0, 1.6)
+	Vorstadt.mauer(w, [[-32.0, 191.0], [-17.05, 206.41]], 8.0, "brick_dark", 0.0, 1.6)
+	# Seitengassen: die Mauern der Abkürzungstore bis über die Schluchtkante ziehen,
+	# damit man nicht am Mauerende vorbei auf die andere Seite schlüpfen kann.
+	Vorstadt.mauer(w, [[24.0, 163.0], [27.0, 148.0], [27.6, 145.0]], 5.4, "brick", 0.0, 0.9)
+	Vorstadt.mauer(w, [[-22.0, 160.0], [-25.0, 148.0], [-25.6, 143.8]], 5.4, "brick", 0.0, 0.9)
+	# Der Gang zum Aschenhort steht auf einem gemauerten Sockel. Der Fels ist unter ihm
+	# abgesenkt; ohne Sockel kriecht man unter dem Gangboden hindurch auf die andere Seite.
+	# Oben endet der Sockel bei 4,9 m, der Gangboden beginnt bei 4,98 m.
+	w.box(Vector3(0.0, 2.7, 256.6), Vector3(8.4, 4.4, 17.4), "stone_dark")
+	w.box(Vector3(10.6, 2.7, 261.6), Vector3(15.4, 4.4, 7.4), "stone_dark")
+	w.box(Vector3(14.6, 2.7, 270.2), Vector3(8.4, 4.4, 11.0), "stone_dark")
+	# Quermauer vom Südende dieses Gangs bis an den Kartenrand. Sie schließt den Weg außen
+	# um Arena und Gang herum, über den man sonst vom Osten in den Markt und hinter das
+	# Friedhofsgitter läuft.
+	Vorstadt.mauer(w, [[14.0, 273.0], [14.0, 291.0], [13.2, 304.0], [14.0, 316.0]], 9.0, "brick_dark", 0.0, 1.2)
+
 
 # Mauer, die dem Boden folgt und stellenweise eingestürzt ist
 static func mauer(w: World, pts: Array, h: float, mat: = "brick_dark", verfall: = 0.3, dick: = 0.7):

@@ -1,0 +1,55 @@
+{
+  "areas": {
+    "vorstadt": {
+      "zones": [
+        {"name": "Glockenhof hinter v_glocke_tor", "note": "bis Glockenplatz erreicht ist", "points": [[0.0, 6.4, 191.7], [-7.5, 6.1, 161.9]]},
+        {"name": "Hinter dem Gitter v_gitter", "note": "Abkürzung, öffnet erst mit Glockenplatz", "points": [[-63.0, 8.1, 155.7]]}
+      ]
+    },
+    "mond": {
+      "zones": [
+        {"name": "Mondsdom hinter mo_dom", "points": [[0.0, 0.4, 119.7]]},
+        {"name": "Stiege hinter mo_stiege", "points": [[38.0, 5.4, 108.0]]}
+      ]
+    },
+    "sturm": {
+      "zones": [
+        {"name": "Wehrgang hinter st_wehr", "points": [[25.6, 7.4, 64.0], [40.0, 12.1, 104.4], [-15.0, 12.1, 98.4]]}
+      ]
+    },
+    "gruft": {
+      "zones": [
+        {"name": "Hinter gr_atem", "points": [[0.0, 0.5, 85.7]]},
+        {"name": "Herz der Gruft", "points": [[0.0, 0.5, 129.9], [-4.5, 0.1, 139.4]]}
+      ]
+    },
+    "felder": {
+      "zones": [
+        {"name": "Dorf hinter fe_ost", "points": [[39.1, 2.4, 60.4]]},
+        {"name": "Dorf hinter fe_west", "points": [[-37.7, 4.8, 75.0]]},
+        {"name": "Dorf", "points": [[-6.0, 5.6, 84.4]]},
+        {"name": "Hinter fe_feuer (Reich des Prinzen)", "points": [[0.0, 1.1, 102.2]]}
+      ]
+    },
+    "wald": {
+      "zones": [
+        {"name": "Selenes Schrein und Siegel", "points": [[-46.0, 3.8, 99.4], [0.0, 0.4, 125.7]]}
+      ]
+    },
+    "gipfel": {
+      "zones": [
+        {"name": "Kloster hinter gi_kloster", "points": [[16.0, 12.1, 90.4]]},
+        {"name": "Sternwarte hinter gi_stern", "points": [[-0.1, 13.2, 142.9]]},
+        {"name": "Gipfel hinter gi_uhr", "points": [[-0.1, 19.5, 197.0], [0.0, 24.0, 232.0]]}
+      ]
+    },
+    "kluft": {
+      "zones": [
+        {"name": "Halle hinter kl_tor", "points": [[-16.0, 8.1, 57.4]]},
+        {"name": "Hain hinter kl_hain", "points": [[-37.1, 0.4, 4.0]]},
+        {"name": "Hinter kl_scherben", "points": [[61.7, 3.1, 6.0]]},
+        {"name": "Drachenhort hinter kl_hort", "points": [[0.0, 8.3, 143.7]]}
+      ]
+    }
+  }
+}

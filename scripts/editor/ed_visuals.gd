@@ -29,11 +29,10 @@ func setup(w: World) -> void:
 # Knoten des Generators den Datensätzen zuordnen
 func adopt(doc) -> void:
 	for grp in ["nav", "deco"]:
-		for c in world.get_node(grp).get_children():
-			if c is Node3D and c.has_meta("edit_key"):
-				var id := String(c.get_meta("edit_key"))
-				if doc.base.has(id):
-					_entry(id, [c], doc.base[id], "")
+		for c in LevelEdits.edit_nodes(world.get_node(grp)):
+			var id := String(c.get_meta("edit_key"))
+			if doc.base.has(id):
+				_entry(id, [c], doc.base[id], "")
 	for key in world.ents:
 		var nodes: Array = world.ents[key].nodes
 		# Unsichtbares bekommt eine eigene Darstellung

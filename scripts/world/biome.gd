@@ -1,10 +1,11 @@
 class_name Biome
 # Bewuchs und Stimmung je Gebiet. Wird nach dem Aufbau eines Gebiets aufgerufen.
 
+const WaldKarte = preload("res://scripts/world/wald.gd")
+
 
 static func decorate(w: World):
 	match w.area:
-		"hub": _hub(w)
 		"gruft": _gruft(w)
 		"mond": _mond(w)
 		"sturm": _sturm(w)
@@ -32,31 +33,6 @@ static func _plants(w: World, list: Array, collide: = 0.0, y: = 0.0):
 	for e in list:
 		w.plant(e[0], Vector3(e[1], y, e[2]), e[3], -100.0, collide * e[3])
 
-
-# ---------------------------------------------------------------- Aschenhort: still, warm, ein wenig Hoffnung
-
-static func _hub(w: World):
-	for r in [[16, -30, 30, -10, 130], [42, -34, 47, -10, 50], [-22, -36, -10, -10, 90], [10, 40, 26, 52, 80], [-22, 38, -16, 52, 40], [29, 38, 46, 53, 130]]:
-		w.vegetation("hub", r[0], r[1], r[2], r[3], 0.0, r[4], [Rect2(34.5, 36, 5, 20)], 0.7, 1.2, 5)
-	edge(w, "hub", -24, -38, 48, 54, 0.0, 420, 1.2, [Rect2(-6, -40, 12, 6), Rect2(-25, -40, 3, 36)])
-	edge(w, "hub", -48, -6, -24, 54, 0.0, 130, 1.0)
-	# junge Bäume, die trotz allem austreiben
-	_plants(w, [["v_hub_baum1", -17.0, -28.0, 1.0], ["v_hub_baum1", 17.0, 46.0, 0.95], ["v_hub_baum2", -18.0, 45.0, 1.1], ["v_hub_baum2", 33.0, -14.0, 0.9]], 0.32)
-	for p in [Vector3(-17, 0, -28), Vector3(17, 0, 46)]:
-		for i in 10:
-			var a = i * TAU / 10
-			w.deco_box(p + Vector3(sin(a) * 1.5, 0.14, cos(a) * 1.5), Vector3(1.0, 0.28, 0.3), "stone", Vector3(0, a, 0))
-		w.vegetation("hub", p.x - 1.2, p.z - 1.2, p.x + 1.2, p.z + 1.2, 0.0, 30, [], 0.6, 1.0)
-	# Blumen am Rand des großen Feuers
-	for i in 14:
-		var a = i * TAU / 14 + 0.2
-		var p = Vector3(sin(a), 0, cos(a)) * 10.4
-		if i % 3 != 1:
-			w.vegetation("hub", p.x - 0.7, p.z - 0.7, p.x + 0.7, p.z + 0.7, 0.0, 7, [], 0.55, 0.9)
-	w.make_weather("hof")
-
-
-# ---------------------------------------------------------------- Vorstadt: Asche, tote Stadtbäume, Dornen
 
 # ---------------------------------------------------------------- Gruft: Wurzeln, Pilze, bleiches Grün
 
@@ -123,37 +99,27 @@ static func _sturm(w: World):
 	_plants(w, [["v_sturm_kiefer3", -67, 68, 1.0], ["v_sturm_kiefer2", -28, 106, 1.1], ["v_sturm_kiefer1", -66, 93, 0.9], ["v_sturm_latsche1", -28, 46, 1.2], ["v_sturm_kiefer2", 21, 53, 1.0], ["v_sturm_latsche1", -15, 77, 1.1]], 0.3, 6.0)
 	_plants(w, [["v_sturm_kiefer1", 55, 99, 1.0], ["v_sturm_kiefer2", 89, 66, 1.1], ["v_sturm_kiefer3", 89, 104, 0.9], ["v_sturm_latsche1", 55, 66, 1.4], ["v_sturm_latsche1", 80, 54.5, 1.0]], 0.3, 12.0)
 	# Krüppelkiefern auf den Felsvorsprüngen draußen
-	for p in [Vector3(-52, -0.5, 2), Vector3(-51, -0.5, 30), Vector3(-73, 5.5, 56), Vector3(-73, 5.5, 88), Vector3(96, 11.5, 70), Vector3(96, 11.5, 104), Vector3(28, 5.5, 53), Vector3(33.5, 11.5, 76), Vector3(33.5, 11.5, 90)]:
-		w.prop("rock%d" % (int(p.z) % 4), p + Vector3(0, -1.2, 0), p.z, Vector3(1.9, 1.6, 1.9), false, {"stone": "rock_dark"})
-		w.plant("v_sturm_kiefer%d" % (1 + int(p.z) % 3), p + Vector3(0, -0.2, 0), 0.85, 0.3)
+	for p in [Vector3(-45, 0, -2), Vector3(-45, 0, 20), Vector3(-72, 0, 58), Vector3(-72, 0, 88), Vector3(93, 0, 70), Vector3(93, 0, 104), Vector3(28, 0, 53), Vector3(35, 0, 72), Vector3(35, 0, 90)]:
+		if Sturmfeste.art(p.x, p.z) == Sturmfeste.FREI or Sturmfeste.art(p.x, p.z) == Sturmfeste.TERRASSE:
+			var pos: Vector3 = Sturmfeste.ort(p.x, p.z, -0.1)
+			w.prop("rock%d" % (int(p.z) % 4), pos + Vector3(0, -0.9, 0), p.z, Vector3(1.9, 1.6, 1.9), false, {"stone": "rock_dark"})
+			w.plant("v_sturm_kiefer%d" % (1 + int(p.z) % 3), pos, 0.85, 0.3)
 	w.make_weather("blaetter")
 
 
 # ---------------------------------------------------------------- Flüsterwald: Moos, Farn, leuchtende Pilze
 
 static func _wald(w: World):
+	# Bodenbewuchs (Gras, Farn, Pilze) bringt Wald._gras mit; hier nur die festen Wegmarken
 	var avoid = [Rect2(-75, 56.5, 150, 11), Rect2(34, 20, 30, 30), Rect2(-54, 92, 16, 18), Rect2(-6, -9, 12, 12), Rect2(59, 45, 6, 6), Rect2(-40, 68, 4, 4)]
-	for line in [[[0, -4], [-2, 16], [6, 34], [0, 55]], [[0, 70], [-10, 82], [-6, 100], [2, 112], [0, 134]], [[6, 34], [24, 34], [40, 38]], [[-10, 82], [-30, 88], [-44, 98]], [[2, 112], [24, 108], [46, 108]], [[-2, 16], [-28, 22], [-50, 34]]]:
-		for k in line.size() - 1:
-			var a = Vector2(line[k][0], line[k][1])
-			var b = Vector2(line[k + 1][0], line[k + 1][1])
-			for i in int(a.distance_to(b) / 2.0) + 1:
-				var p = a.lerp(b, i * 2.0 / max(a.distance_to(b), 1.0))
-				avoid.append(Rect2(p.x - 1.7, p.y - 1.7, 3.4, 3.4))
-	w.vegetation("wald", -72, -8, 72, 57, 0.0, 1500, avoid, 0.7, 1.3, 5)
-	w.vegetation("wald", -72, 67, 72, 122, 0.0, 1200, avoid, 0.7, 1.3, 5)
-	w.vegetation("wald_farn", -72, -8, 72, 57, 0.0, 260, avoid, 0.7, 1.25, 4)
-	w.vegetation("wald_farn", -72, 67, 72, 122, 0.0, 240, avoid, 0.7, 1.25, 4)
-	w.vegetation("wald_pilz", -70, -6, 70, 56, 0.0, 70, avoid, 0.6, 1.2, 3)
-	w.vegetation("wald_pilz", -70, 68, 70, 120, 0.0, 70, avoid, 0.6, 1.2, 3)
-	# große Leuchtpilze als Wegmarken
-	for p in [Vector3(-5, 0, 12), Vector3(10, 0, 37), Vector3(-4, 0, 75), Vector3(-13, 0, 85), Vector3(-9, 0, 103), Vector3(23, 0, 37), Vector3(-30, 0, 92), Vector3(22, 0, 104.5), Vector3(-49, 0, 38), Vector3(-30, 0, 24), Vector3(60, 0, 62), Vector3(-65, 0, 112)]:
-		w.plant("v_wald_pilz%d" % (1 + absi(int(p.x)) % 3), p, w.rf(1.1, 1.8))
-		w.glow(p + Vector3(0, 1.0, 0), Color(0.35, 0.95, 0.75), 0.9, 6.0)
+	for p in [Vector2(-5, 12), Vector2(10, 37), Vector2(-4, 75), Vector2(-13, 85), Vector2(-9, 103), Vector2(23, 37), Vector2(-30, 92), Vector2(22, 104.5), Vector2(-49, 38), Vector2(-30, 24), Vector2(60, 62), Vector2(-65, 112)]:
+		var pos: Vector3 = WaldKarte.ort(p.x, p.y, -0.05)
+		w.plant("v_wald_pilz%d" % (1 + absi(int(p.x)) % 3), pos, w.rf(1.1, 1.8))
+		w.glow(pos + Vector3(0, 1.0, 0), Color(0.35, 0.95, 0.75), 0.9, 6.0)
 	for i in 34:
 		var p = w._free_spot(-70, -6, 70, 120, avoid)
 		if p != Vector3.INF:
-			w.plant("v_wald_moosfels1", p, w.rf(0.6, 1.4), -100.0, 0.8 if i % 3 == 0 else 0.0)
+			w.plant("v_wald_moosfels1", WaldKarte.ort(p.x, p.z, -0.05), w.rf(0.6, 1.4), -100.0, 0.8 if i % 3 == 0 else 0.0)
 	w.make_weather("sporen")
 
 

@@ -84,6 +84,45 @@ automatisches Speichern.
 - Bestehende Requisiten im Generator-Code möglichst nicht verschieben, sonst findet die
   Änderungsdatei sie nicht mehr (das Spiel warnt und überspringt die Änderung).
 
+## Erreichbarkeit prüfen (Löcher in Sperren finden)
+
+`scripts/tools/reach_check.gd` baut ein Gebiet headless wie im Spiel mit frischem
+Spielstand (alle Tore zu), backt das Navmesh und prüft, ob man vom Start aus zu
+Punkten laufen kann, die noch gesperrt sein sollen. So findet man Abkürzungen an
+Toren, Rätseln und Bossen vorbei.
+
+```
+godot --headless --path . -s res://scripts/tools/reach_check.gd -- --area=vorstadt
+godot --headless --path . -s res://scripts/tools/reach_check.gd -- --all
+godot --headless --path . -s res://scripts/tools/reach_check.gd -- --area=felder --list
+```
+
+Optionen: `--area=<id>` (mehrfach oder mit Komma), `--all`, `--list` (nur Spawns
+und Tore zeigen), `--out=<ordner>` (Standard `_shots/reach`), `--tol=<meter>`
+(Standard 1,0), `--no-image`.
+
+Gesperrte Bereiche stehen in `maps/reach.json`. Ein oder mehrere Punkte in der
+Fläche genügen; sie sollten mindestens 2 m hinter dem Tor liegen:
+
+```json
+{"areas": {"vorstadt": {"zones": [
+  {"name": "Glockenhof", "note": "bis Glockenplatz erreicht ist", "points": [[0.0, 6.4, 191.7]]}
+]}}}
+```
+
+Je Gebiet entstehen in `_shots/reach/`:
+
+- `<gebiet>.json` – Startpunkt, Spawns, Ergebnis je Sperrpunkt, Weg bei einem Leck,
+  Tore mit ihren beiden Seiten und Vorschlagspunkte für `reach.json`.
+- `<gebiet>.svg` – Grundriss von oben mit Koordinatengitter (1 Einheit = 1 m,
+  +X rechts, +Z unten): Gehflächen, Wände, Tore, Sperrpunkte (rot = erreichbar,
+  grün = gesperrt) und Leck-Weg.
+
+Hinweise: Das Spiel-Navmesh kennt geschlossene Tore nicht (sie hängen nicht unter
+`nav`). Der Prüfer kopiert deshalb alle Kollisionen außerhalb von `nav` als Sperren
+in das Netz. Geprüft wird nur Laufen, nicht Springen oder Teleporter. Tore, bei
+denen nur eine Seite erreichbar ist, erscheinen als Vorschlag für `reach.json`.
+
 ## Dateien
 
 - `scripts/level_editor.gd`, `scripts/editor/` – der Editor

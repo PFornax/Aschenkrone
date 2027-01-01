@@ -64,6 +64,43 @@ static func assign_keys(w: Node) -> void:
 			counts[h] = n
 			var suffix: String = "" if n == 1 else "#%d" % n
 			c.set_meta("edit_key", "%s:%s:%s%s" % [group, c.get_class(), h, suffix])
+			# Unter dem Fels-Halter ("felsen", das ist der Elternteil aller Geländefelsen) bekommt
+			# jeder einzelne Fels eine eigene Kennung, damit er im Editor einzeln wählbar ist.
+			if String(c.name) == "felsen":
+				_assign_rock_keys(c)
+
+
+static func _assign_rock_keys(holder: Node3D) -> void:
+	var pkey := String(holder.get_meta("edit_key", ""))
+	var counts := {}
+	var i := 0
+	for ch in holder.get_children():
+		if not (ch is MeshInstance3D) or ch.has_meta("edit_key"):
+			continue
+		i += 1
+		var sig = _signature(ch, "fels") + "|" + pkey
+		var h = sig.md5_text().substr(0, 10)
+		var n: int = counts.get(h, 0) + 1
+		counts[h] = n
+		ch.set_meta("edit_key", "fels:MeshInstance3D:%s%s" % [h, "" if n == 1 else "#%d" % n])
+		ch.set_meta("edit_parent", pkey)
+		ch.set_meta("edit_name", "Fels %d" % i)
+
+
+# Alle bearbeitbaren Knoten unter nav/ oder deco/: direkte Kinder und einzelne Felsen
+static func edit_nodes(root: Node) -> Array:
+	var out: Array = []
+	if root == null:
+		return out
+	for c in root.get_children():
+		if not (c is Node3D):
+			continue
+		if c.has_meta("edit_key"):
+			out.append(c)
+		for ch in c.get_children():
+			if ch is Node3D and ch.has_meta("edit_key"):
+				out.append(ch)
+	return out
 
 
 static func _signature(n: Node3D, group: String) -> String:
@@ -150,12 +187,8 @@ static func _arr(v: Vector3) -> Array:
 static func _node_map(w: Node) -> Dictionary:
 	var out = {}
 	for group in ["nav", "deco"]:
-		var root = w.get_node_or_null(group)
-		if root == null:
-			continue
-		for c in root.get_children():
-			if c is Node3D and c.has_meta("edit_key"):
-				out[String(c.get_meta("edit_key"))] = c
+		for c in edit_nodes(w.get_node_or_null(group)):
+			out[String(c.get_meta("edit_key"))] = c
 	return out
 
 
@@ -340,13 +373,15 @@ static func copy_of(w: Node, key: String) -> Node3D:
 		var root = w.get_node_or_null(group)
 		if root == null:
 			continue
-		for c in root.get_children():
-			if c.has_meta("edit_key") and String(c.get_meta("edit_key")) == key:
+		for c in edit_nodes(root):
+			if String(c.get_meta("edit_key")) == key:
 				src = c
 	if src == null:
 		return null
 	var n: Node3D = src.duplicate()
 	n.remove_meta("edit_key")
+	n.remove_meta("edit_parent")
+	n.remove_meta("edit_name")
 	n.transform = Transform3D.IDENTITY
 	n.visible = true
 	for mi in MatLib.meshes_of(n):

@@ -150,9 +150,7 @@ func load_world(a: String, w: World, data = null) -> void:
 	undo_stack.clear()
 	redo_stack.clear()
 	for grp in ["nav", "deco"]:
-		for c in w.get_node(grp).get_children():
-			if not (c is Node3D) or not c.has_meta("edit_key"):
-				continue
+		for c in LevelEdits.edit_nodes(w.get_node(grp)):
 			var type := "object"
 			if c is Light3D:
 				type = "gen_light"
@@ -161,7 +159,13 @@ func load_world(a: String, w: World, data = null) -> void:
 					continue
 				type = "collider"
 			var id := String(c.get_meta("edit_key"))
-			recs[id] = record(id, "obj", type, c.position, c.rotation, c.scale)
+			var rec := record(id, "obj", type, c.position, c.rotation, c.scale)
+			# Einzelner Fels: kennt seinen Elternteil ("felsen") und seinen Namen
+			if c.has_meta("edit_parent"):
+				rec["parent"] = String(c.get_meta("edit_parent"))
+			if c.has_meta("edit_name"):
+				rec["label"] = String(c.get_meta("edit_name"))
+			recs[id] = rec
 	for key in w.ents:
 		var e: Dictionary = w.ents[key]
 		var rec := record(key, "ent", e.type, e.p, Vector3(0, e.yaw, 0))

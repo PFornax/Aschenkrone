@@ -137,8 +137,17 @@ func _candidates() -> Array:
 	var w: World = main.world
 	var out: Array = []
 	for root in [w.nav, w.deco]:
+		var nodes: Array = []
 		for c in root.get_children():
-			if c is Node3D and c.visible and (c.has_meta("edit_key") or c.has_meta("edit_id")) and not c.has_meta("ent"):
+			if not (c is Node3D):
+				continue
+			# Einzelne Felsen zuerst, damit der Klick den Fels wählt und nicht den Halter
+			for ch in c.get_children():
+				if ch is Node3D and ch.has_meta("edit_key"):
+					nodes.append(ch)
+			nodes.append(c)
+		for c in nodes:
+			if c.visible and (c.has_meta("edit_key") or c.has_meta("edit_id")) and not c.has_meta("ent"):
 				out.append({"id": String(c.get_meta("edit_id", c.get_meta("edit_key", ""))), "nodes": [c], "ent": ""})
 	var by_key := {}
 	var stack: Array = [w]

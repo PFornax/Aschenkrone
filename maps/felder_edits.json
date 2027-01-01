@@ -1,204 +1,29 @@
 {
   "added": [
     {
-      "child": "",
+      "child": "rock0",
       "collision": "none",
-      "id": "a_8559445_1",
-      "name": "Block",
+      "id": "a_8804281_1",
+      "name": "rock0",
       "p": [
-        0.0,
-        2.15,
-        45.5938
+        95.7195,
+        2.1084,
+        99.9262
       ],
       "phase": "",
       "r": [
         0.0,
-        0.0,
+        -0.0565,
         0.0
       ],
       "s": [
-        1.0,
-        1.0,
-        1.0
+        2.2707,
+        5.403,
+        2.1965
       ],
-      "scene": "",
+      "scene": "res://assets/models/props.glb",
       "shape": "",
-      "source": "deco:Node3D:abed24e916"
-    },
-    {
-      "child": "",
-      "collision": "none",
-      "id": "a_8559445_2",
-      "name": "Block",
-      "p": [
-        0.0,
-        1.8375,
-        44.7813
-      ],
-      "phase": "",
-      "r": [
-        0.0,
-        0.0,
-        0.0
-      ],
-      "s": [
-        1.0,
-        1.0,
-        1.0
-      ],
-      "scene": "",
-      "shape": "",
-      "source": "deco:Node3D:dbe6de1d76"
-    },
-    {
-      "child": "",
-      "collision": "none",
-      "id": "a_8559445_3",
-      "name": "Block",
-      "p": [
-        0.0,
-        1.525,
-        43.9688
-      ],
-      "phase": "",
-      "r": [
-        0.0,
-        0.0,
-        0.0
-      ],
-      "s": [
-        1.0,
-        1.0,
-        1.0
-      ],
-      "scene": "",
-      "shape": "",
-      "source": "deco:Node3D:2a62079e6b"
-    },
-    {
-      "child": "",
-      "collision": "none",
-      "id": "a_8559445_4",
-      "name": "Block",
-      "p": [
-        0.0,
-        1.2125,
-        43.1563
-      ],
-      "phase": "",
-      "r": [
-        0.0,
-        0.0,
-        0.0
-      ],
-      "s": [
-        0.872,
-        0.872,
-        0.872
-      ],
-      "scene": "",
-      "shape": "",
-      "source": "deco:Node3D:ee9e750580"
-    },
-    {
-      "child": "",
-      "collision": "none",
-      "id": "a_8559445_5",
-      "name": "Block",
-      "p": [
-        0.0,
-        0.9,
-        42.3438
-      ],
-      "phase": "",
-      "r": [
-        0.0,
-        0.0,
-        0.0
-      ],
-      "s": [
-        1.0,
-        1.0,
-        1.0
-      ],
-      "scene": "",
-      "shape": "",
-      "source": "deco:Node3D:5fc410dd34"
-    },
-    {
-      "child": "",
-      "collision": "none",
-      "id": "a_8559445_6",
-      "name": "Block",
-      "p": [
-        0.0,
-        0.275,
-        40.7188
-      ],
-      "phase": "",
-      "r": [
-        0.0,
-        0.0,
-        0.0
-      ],
-      "s": [
-        1.0,
-        1.0,
-        1.0
-      ],
-      "scene": "",
-      "shape": "",
-      "source": "deco:Node3D:c42e4879cd"
-    },
-    {
-      "child": "",
-      "collision": "none",
-      "id": "a_8559445_7",
-      "name": "Block",
-      "p": [
-        0.0,
-        0.5875,
-        41.5313
-      ],
-      "phase": "",
-      "r": [
-        0.0,
-        0.0,
-        0.0
-      ],
-      "s": [
-        1.0,
-        1.0,
-        1.0
-      ],
-      "scene": "",
-      "shape": "",
-      "source": "deco:Node3D:af8330aef9"
-    },
-    {
-      "child": "",
-      "collision": "none",
-      "id": "a_8559445_8",
-      "name": "Block",
-      "p": [
-        0.0,
-        -0.0375,
-        39.9063
-      ],
-      "phase": "",
-      "r": [
-        0.0,
-        0.0,
-        0.0
-      ],
-      "s": [
-        1.0,
-        1.0,
-        1.0
-      ],
-      "scene": "",
-      "shape": "",
-      "source": "deco:Node3D:84f09964d8"
+      "source": "deco:MeshInstance3D:60b6b8eee1"
     }
   ],
   "area": "felder",
@@ -217,25 +42,16 @@
 
   },
   "moved": {
-    "deco:MeshInstance3D:19490d7651": {
+    "deco:MeshInstance3D:98b51e34cf": {
       "p": [
-        -46.0,
-        0.0,
-        8.1264
-      ]
-    },
-    "deco:MeshInstance3D:5f8edd7450": {
-      "p": [
-        40.0,
-        8.8,
-        59.1077
-      ]
-    },
-    "deco:MeshInstance3D:9263f34d49": {
-      "p": [
-        40.0,
-        8.8,
-        98.4929
+        39.7895,
+        2.2567,
+        48.353
+      ],
+      "r": [
+        0.1053,
+        -1.8847,
+        -2.8285
       ]
     }
   },
@@ -243,21 +59,16 @@
     "door:fe_feuer": {
       "p": [
         0.0,
-        -0.6663,
+        -0.4017,
         100.5
       ]
     }
   },
   "removed": [
-    "deco:MeshInstance3D:3a68a648f4",
-    "deco:MeshInstance3D:f2efd1a742",
-    "deco:MeshInstance3D:f6e67b105a",
-    "deco:MeshInstance3D:77445ad245",
-    "deco:MeshInstance3D:15ad2123a9",
-    "deco:MeshInstance3D:d190534297",
-    "deco:MeshInstance3D:23c14a69a2",
-    "deco:MeshInstance3D:65b65fc496",
-    "deco:MeshInstance3D:409cab5f2a"
+    "deco:MeshInstance3D:1387fd9128",
+    "deco:MeshInstance3D:a1798ec2e9",
+    "deco:MeshInstance3D:f3ef1e6805",
+    "deco:MeshInstance3D:9ed59a71d1"
   ],
   "removed_entities": [],
   "version": 2

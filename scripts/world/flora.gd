@@ -172,6 +172,8 @@ const GROUNDS: = {
 	"gipfel_pflaster": ["cobble", Color(0.9, 0.76, 0.6), Color(0.72, 0.62, 0.52), "snow", Color(0.93, 0.85, 0.84), 0.36, 0.75],
 	"gruft_pflaster": ["cobble", Color(0.66, 0.68, 0.64), Color(0.52, 0.56, 0.52), "ground", Color(0.14, 0.24, 0.13), 0.32, 0.55],
 	"hub_pflaster": ["cobble", Color(0.84, 0.77, 0.68), Color(0.7, 0.66, 0.6), "ground", Color(0.3, 0.34, 0.17), 0.24, 0.9],
+	"hub_gravel": ["gravel", Color(0.62, 0.5, 0.4), Color(0.5, 0.4, 0.33), "ground", Color(0.36, 0.28, 0.22), 0.35, 0.95],
+	"testland_erde": ["ground", Color(0.46, 0.4, 0.28), Color(0.34, 0.34, 0.22), "gravel", Color(0.42, 0.44, 0.34), 0.4, 0.95],
 }
 
 # Welche Standardböden ein Gebiet durch seine eigenen ersetzt
@@ -184,7 +186,8 @@ const AREA_GROUND: = {
 	"wald": {"ground": "wald_erde", "gravel": "wald_weg"},
 	"gipfel": {"cobble_snow": "gipfel_pflaster"},
 	"gruft": {"cobble": "gruft_pflaster"},
-	"hub": {"cobble": "hub_pflaster"},
+	"hub": {"cobble": "hub_pflaster", "gravel": "hub_gravel"},
+	"testland": {"ground": "testland_erde"},
 }
 
 
