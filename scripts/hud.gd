@@ -258,7 +258,10 @@ func _process(delta):
 	if visible and m.player:
 		_fade_stats(delta, m)
 	c.queue_redraw()
-	stats.queue_redraw()
+	# ausgeblendete Leisten nicht jedes Bild neu zeichnen
+	stats.visible = stats.modulate.a > 0.0
+	if stats.visible:
+		stats.queue_redraw()
 
 
 func _text(pos: Vector2, t: String, sz: int, col: = Color.WHITE, align: = HORIZONTAL_ALIGNMENT_LEFT, w: = -1.0, f: Font = null):

@@ -133,7 +133,9 @@ Gemessen am 31.12.2026 auf einer RTX 2080 Super bei 2560 × 1440:
 | Aschenhort | 1,3 Mio. | 2800 | etwa 80 |
 | Vorstadt, volle Straße | 2,7 bis 3,3 Mio. | 4000 bis 4500 | 37 bis 46 |
 
-Die Vorstadt liegt also über dem Ziel. Daraus folgt für neue Karten:
+Nachmessung am 01.01.2027 auf demselben Rechner (1920 × 1080 innen, Mittel über feste Ansichten), nachdem Fels-Shader, Texturen und ruhende Gegner sparsamer geworden sind: Aschenhort 70 → 154 FPS, Vorstadt 54 → 103, Felder 30 → 89.
+
+Für neue Karten gilt weiter:
 
 - **Ziel: mindestens 60 FPS.** Richtwert je Ansicht: höchstens 1,5 bis 2 Mio. Dreiecke und 3000 Aufrufe.
 - **Gegner kosten viel.** 55 gleichzeitig rechnende Gegner haben etwa ein Drittel der FPS gekostet. Höchstens rund 35 bis 40, oder ferne Gegner anhalten.
@@ -141,6 +143,10 @@ Die Vorstadt liegt also über dem Ziel. Daraus folgt für neue Karten:
 - In dichten Gebieten `w.sparsam = true` setzen: Kleinkram und Gegner in der Ferne werden ausgeblendet.
 - Hinter Häusern Verdeckungskörper setzen (`OccluderInstance3D`), kleiner als das sichtbare Haus.
 - Gras in Kacheln bündeln (`Flora.multi`) und nach 40 bis 50 m ausblenden.
+- **Große Flächen kosten nach Bildpunkten, nicht nach Dreiecken.** Jede Textur, die ein Flächen-Shader liest, zählt. Der Fels-Shader liest darum nur, was wirklich zu sehen ist (Seiten der Dreiseiten-Kachel unter 2 % Anteil, verdeckten Stein und verdecktes Gras überspringt er). Neue Flächen-Shader genauso bauen.
+- **Neue Flächentexturen immer komprimiert und mit Mipmaps importieren:** `compress/mode=2`, `compress/high_quality=true`, `mipmaps/generate=true`, bei Normalen zusätzlich `compress/normal_map=1`. Ohne Mipmaps flimmert die Ferne, und die Grafikkarte liest ein Vielfaches an Daten.
+- Partikel und ruhende Gegner außerhalb des Bildes hält `scripts/world/sparer.gd` von selbst an. Dafür ist in neuen Karten nichts zu tun.
+- In `_process` nie die ganze Welt mit `find_children` durchsuchen: das dauert je Aufruf bis zu 10 ms und ruckelt.
 
 ## 11. Abnahme
 

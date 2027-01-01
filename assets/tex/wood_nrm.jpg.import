@@ -3,25 +3,26 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cyrasqr50kkrv"
-path="res://.godot/imported/wood_nrm.jpg-3c85a3f37b4c0e3b925d6d2fcf239409.ctex"
+path.bptc="res://.godot/imported/wood_nrm.jpg-3c85a3f37b4c0e3b925d6d2fcf239409.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/tex/wood_nrm.jpg"
-dest_files=["res://.godot/imported/wood_nrm.jpg-3c85a3f37b4c0e3b925d6d2fcf239409.ctex"]
+dest_files=["res://.godot/imported/wood_nrm.jpg-3c85a3f37b4c0e3b925d6d2fcf239409.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=1.0
 compress/hdr_compression=0
 compress/normal_map=1
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=1
 roughness/src_normal="res://assets/tex/wood_nrm.jpg"
