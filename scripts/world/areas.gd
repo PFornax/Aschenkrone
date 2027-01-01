@@ -25,6 +25,7 @@ static func build(area: String) -> World:
 	if G.editor_test.is_empty():
 		w.optimize()
 	w.add_child(Gfx.new(w))
+	w.add_child(Sparer.new(w))
 	return w
 
 # Für den Level-Editor: das reine Gebiet aus dem Code, ohne Änderungen und ohne

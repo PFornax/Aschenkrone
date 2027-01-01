@@ -3,25 +3,26 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bxe1kukkefvvf"
-path="res://.godot/imported/rock_nrm.jpg-e632e21aefbb6407d402a9c485050447.ctex"
+path.bptc="res://.godot/imported/rock_nrm.jpg-e632e21aefbb6407d402a9c485050447.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/tex/rock_nrm.jpg"
-dest_files=["res://.godot/imported/rock_nrm.jpg-e632e21aefbb6407d402a9c485050447.ctex"]
+dest_files=["res://.godot/imported/rock_nrm.jpg-e632e21aefbb6407d402a9c485050447.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=1.0
 compress/hdr_compression=0
 compress/normal_map=1
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=1
 roughness/src_normal="res://assets/tex/rock_nrm.jpg"

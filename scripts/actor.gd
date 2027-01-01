@@ -50,6 +50,8 @@ func setup_body(r: float, h: float, layer: int):
 	floor_max_angle = deg_to_rad(50)
 
 func set_state(s: String):
+	if rig is Rig and not rig.ap.active:     # vom Sparer angehalten (world/sparer.gd): sofort weiter
+		rig.ap.active = true
 	state = s
 	st = 0.0
 

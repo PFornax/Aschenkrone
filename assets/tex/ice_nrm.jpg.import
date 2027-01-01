@@ -3,25 +3,26 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://g2jet7yjslew"
-path="res://.godot/imported/ice_nrm.jpg-21420177ae9ad9b9b17c503b44c34d8e.ctex"
+path.bptc="res://.godot/imported/ice_nrm.jpg-21420177ae9ad9b9b17c503b44c34d8e.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/tex/ice_nrm.jpg"
-dest_files=["res://.godot/imported/ice_nrm.jpg-21420177ae9ad9b9b17c503b44c34d8e.ctex"]
+dest_files=["res://.godot/imported/ice_nrm.jpg-21420177ae9ad9b9b17c503b44c34d8e.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=1.0
 compress/hdr_compression=0
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

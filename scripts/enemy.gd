@@ -34,6 +34,7 @@ var fuse_light: OmniLight3D = null
 var turn: = 0.0
 
 const FUSE_T: = 1.3
+const RUHE_ABSTAND: = 6.0    # näher am Spieler wird ein ruhender Gegner wieder voll berechnet
 const TELL_T: = 0.32
 var told: = false
 var red_fx: Node3D = null
@@ -382,12 +383,24 @@ func _simulate(delta):
 		rig.position.y = 0.0
 	if d.has("float") and state != "attack":
 		rig.position.y = d.float * (1.0 + 0.5 * sin(Time.get_ticks_msec() * 0.003))
-	physics_move(delta)
+	if _ruht(dist):
+		rig.rotation.y = lerp_angle(rig.rotation.y, yaw, min(1.0, delta * 18.0))
+	else:
+		physics_move(delta)
 	if air_t > 1.5:
 		settle()
 	if global_position.y < G.main.world.kill_y:
 		hp = 0
 		die()
+
+# Wer unbehelligt auf seinem Posten steht, muss nicht in jedem Takt neu gegen den Boden geprüft werden.
+# Jeder zwölfte Takt genügt, damit er mitfällt, falls unter ihm etwas verschwindet.
+func _ruht(dist: float) -> bool:
+	if aggro or dist < RUHE_ABSTAND or not (state in ["idle", "lurk"]) or not is_on_floor():
+		return false
+	if lift > 0.0 or move_vel != Vector3.ZERO or push != Vector3.ZERO:
+		return false
+	return (Engine.get_physics_frames() + get_instance_id()) % 12 != 0
 
 func _brain(delta, to: Vector3, dist: float):
 	match state:
