@@ -161,6 +161,7 @@ func _ready():
 		coop.name = "editor"
 		Net.add_child(coop)
 	coop.attach(self)
+	refresh_menus()			# die Oberfläche stand schon vor coop, jetzt mit dem Koop-Menü
 	tool_mode = "move"
 	apply_prefs()
 	_show_start()
