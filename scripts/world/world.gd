@@ -2037,6 +2037,8 @@ func arena_theme(theme: String):
 
 # Gleiche, unbewegte Meshes je Rasterzelle zu MultiMeshes bündeln (weniger Zeichenaufrufe)
 func optimize():
+	if not sparsam and auto_occluders:
+		build_occluders() # sparsame Gebiete setzen ihre Verdecker selbst
 	var groups = {}
 	for root in [nav, deco]:
 		for mi in root.find_children("*", "MeshInstance3D", true, false):
@@ -2101,8 +2103,6 @@ func optimize():
 		pt.visibility_range_end = 75.0
 	if sparsam:
 		_ausduennen()
-	elif auto_occluders:
-		build_occluders() # sparsame Gebiete setzen ihre Verdecker selbst
 
 func _ausduennen():
 	for g in find_children("*", "GeometryInstance3D", true, false):
@@ -2127,27 +2127,26 @@ func _ausduennen():
 				g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 # ---------------------------------------------------------------- Sichtverdeckung
-# Große, feste Meshes (Mauern, Felsen, Häuser) als Sichtblocker eintragen, damit
-# Godot alles, was dahinter liegt, nicht zeichnet (Occlusion Culling).
+# Große, feste, undurchsichtige Meshes (Mauern, Felsen, Häuser) als Sichtblocker eintragen, damit
+# Godot alles, was dahinter liegt, nicht zeichnet (Occlusion Culling). Der Blocker hat genau die
+# Form des Modells: Durch Tore, Fenster und Mauerlücken sieht man weiterhin hindurch.
 const OCCLUDER_MIN_HEIGHT: = 2.5
-const OCCLUDER_MAX_WIDTH: = 24.0
-const OCCLUDER_MAX_HEIGHT: = 40.0
-const OCCLUDER_MAX_COUNT: = 400
+const OCCLUDER_MIN_WIDTH: = 1.5
+const OCCLUDER_MAX_FACES: = 1500       # je Modell, feinere lohnen den Rechenaufwand nicht
+const OCCLUDER_FACE_BUDGET: = 120000   # je Gebiet, die größten Modelle zuerst
 
+static var occluder_shapes: = {}       # Netz -> ArrayOccluder3D oder null, gilt für alle Gebiete
+
+# Vor dem Zusammenfassen in optimize() aufrufen, solange die Modelle noch einzeln sind
 func build_occluders() -> int:
 	if not ProjectSettings.get_setting("rendering/occlusion_culling/use_occlusion_culling", false):
 		return 0
-	var root = Node3D.new()
-	root.name = "Occluders"
-	var boxes = {}
-	var count: = 0
-	for r in [nav, deco]:
-		for mi in r.find_children("*", "MeshInstance3D", true, false):
-			if count >= OCCLUDER_MAX_COUNT:
-				break
+	var found: = []
+	for root in [nav, deco]:
+		for mi in root.find_children("*", "MeshInstance3D", true, false):
 			if not mi.visible or mi.mesh == null or mi.skin != null or mi.get_script() != null:
 				continue
-			if mi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			if mi.mesh is PlaneMesh or mi.mesh is QuadMesh:
 				continue
 			var xf: Transform3D = mi.transform
 			var p = mi.get_parent()
@@ -2160,54 +2159,53 @@ func build_occluders() -> int:
 				p = p.get_parent()
 			if skip:
 				continue
-			var aabb: AABB = mi.mesh.get_aabb()
-			# nur kompakte, hohe Blöcke, keine Böden oder riesigen Ebenen
-			if aabb.size.y < OCCLUDER_MIN_HEIGHT or aabb.size.y > OCCLUDER_MAX_HEIGHT:
+			var size: Vector3 = (xf * mi.mesh.get_aabb()).size
+			if size.y < OCCLUDER_MIN_HEIGHT or maxf(size.x, size.z) < OCCLUDER_MIN_WIDTH:
 				continue
-			if aabb.size.x > OCCLUDER_MAX_WIDTH or aabb.size.z > OCCLUDER_MAX_WIDTH:
+			if not _opaque(mi):
 				continue
-			# Keine schrägen oder skalierten Knoten; Drehung um die Hochachse ist ok
-			if absf(xf.basis.y.normalized().y) < 0.98:
-				continue
-			if absf(xf.basis.x.length() - 1.0) > 0.05 or absf(xf.basis.z.length() - 1.0) > 0.05:
-				continue
-			if _make_occluder(root, boxes, aabb.size, Transform3D(Basis(Vector3.UP, xf.basis.get_euler().y), xf * aabb.get_center())):
-				count += 1
-	for mm in deco.find_children("*", "MultiMeshInstance3D", true, false):
-		if count >= OCCLUDER_MAX_COUNT:
-			break
-		if not mm.visible or mm.multimesh == null or mm.multimesh.mesh == null:
+			found.append([size.y * maxf(size.x, size.z), mi])
+	found.sort_custom(func(a, b): return a[0] > b[0])
+	var faces: = 0
+	var count: = 0
+	for f in found:
+		var mi: MeshInstance3D = f[1]
+		var shape: ArrayOccluder3D = _occluder_shape(mi.mesh)
+		if shape == null or faces + shape.indices.size() / 3 > OCCLUDER_FACE_BUDGET:
 			continue
-		var ma: AABB = mm.get_aabb()
-		if ma.size.y < OCCLUDER_MIN_HEIGHT or ma.size.y > OCCLUDER_MAX_HEIGHT:
-			continue
-		if ma.size.x > OCCLUDER_MAX_WIDTH or ma.size.z > OCCLUDER_MAX_WIDTH:
-			continue
-		if _make_occluder(root, boxes, ma.size, Transform3D(Basis(Vector3.UP, mm.rotation.y), mm.position + basis_yaw(mm.rotation.y) * ma.get_center())):
-			count += 1
-	if count > 0:
-		add_child(root)
-	else:
-		root.free()
+		faces += shape.indices.size() / 3
+		var oi: = OccluderInstance3D.new()
+		oi.occluder = shape
+		oi.transform = mi.transform
+		# neben das Modell hängen: wird es mit seiner Gruppe ausgeblendet, blockt auch nichts mehr
+		mi.get_parent().add_child(oi)
+		count += 1
 	return count
 
-func basis_yaw(yaw: float) -> Basis:
-	return Basis(Vector3.UP, yaw)
+func _occluder_shape(mesh: Mesh) -> ArrayOccluder3D:
+	if not occluder_shapes.has(mesh):
+		var verts: PackedVector3Array = mesh.get_faces()
+		var shape: ArrayOccluder3D = null
+		if verts.size() >= 3 and verts.size() / 3 <= OCCLUDER_MAX_FACES:
+			shape = ArrayOccluder3D.new()
+			shape.set_arrays(verts, PackedInt32Array(range(verts.size())))
+		occluder_shapes[mesh] = shape
+	return occluder_shapes[mesh]
 
-func _make_occluder(root: Node3D, boxes: Dictionary, size: Vector3, xf: Transform3D) -> bool:
-	# Größe auf 0,1 m runden, damit gleiche Blöcke eine gemeinsame Form teilen
-	var s: = Vector3(snappedf(size.x, 0.1), snappedf(size.y, 0.1), snappedf(size.z, 0.1))
-	if s.x < 0.2 or s.z < 0.2:
+# Durchsichtiges, Ausgeschnittenes und vom Shader Bewegtes darf nichts verdecken
+func _opaque(mi: MeshInstance3D) -> bool:
+	if mi.transparency > 0.0:
 		return false
-	var key: = "%.1f,%.1f,%.1f" % [s.x, s.y, s.z]
-	if not boxes.has(key):
-		var b = BoxOccluder3D.new()
-		b.size = s
-		boxes[key] = b
-	var oi = OccluderInstance3D.new()
-	oi.occluder = boxes[key]
-	oi.transform = xf
-	root.add_child(oi)
+	for i in mi.mesh.get_surface_count():
+		var m: Material = mi.get_active_material(i)
+		if m is BaseMaterial3D:
+			if m.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or m.distance_fade_mode != BaseMaterial3D.DISTANCE_FADE_DISABLED or m.grow:
+				return false
+		elif m is ShaderMaterial and m.shader:
+			var code: String = m.shader.code
+			for word in ["ALPHA", "discard", "VERTEX =", "VERTEX +=", "blend_add", "blend_mix"]:
+				if code.contains(word):
+					return false
 	return true
 
 # ================================================================ Hindernisse & Rätsel
