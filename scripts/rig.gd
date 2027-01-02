@@ -62,9 +62,9 @@ func outfit(list: Array, override: = {}, body_mat: Material = null):
 		cloth.queue_free()
 		cloth = null
 	# Die Spielerklassen sind eigene, vollständige Modelle samt Körper
-	body.visible = not list.any(func(n): return n in Lib.MODELLE)
+	body.visible = not list.any(func(n): return Lib.ist_modell(n))
 	for n in list:
-		if n in Lib.MODELLE:
+		if Lib.ist_modell(n):
 			pieces.append(Lib.armor_piece(n, skel, override))
 			cloth = ClothSim.new(skel, n)
 			add_child(cloth)

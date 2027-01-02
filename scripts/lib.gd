@@ -444,6 +444,12 @@ const MODELLE: = ["assassine", "ritter", "koloss", "hexer", "hollow"]
 static var stoffnetze: = {}
 static var stoffmat: = {}
 
+# Eigenes Vollmodell vorhanden? Jedes Modell liegt unter assets/models/<name>/<name>.gltf
+# und wird beim ersten Gebrauch geladen. Fehlt es noch, gilt die alte Rüstung.
+static func ist_modell(n: String) -> bool:
+	if n == "":
+		return false
+	return n in MODELLE or ResourceLoader.exists("res://assets/models/%s/%s.gltf" % [n, n])
 static func _load_modell(n: String):
 	if armor.has(n):
 		return
@@ -472,7 +478,7 @@ static func stoffmaterial(n: String) -> ShaderMaterial:
 	return stoffmat[n]
 
 static func armor_piece(n: String, sk: Skeleton3D, override: = {}) -> MeshInstance3D:
-	if n in MODELLE:
+	if ist_modell(n):
 		_load_modell(n)
 	else:
 		_load_armor()
@@ -495,7 +501,7 @@ static func armor_piece(n: String, sk: Skeleton3D, override: = {}) -> MeshInstan
 	mi.skin = sn
 	sk.add_child(mi)
 	mi.skeleton = NodePath("..")
-	if not n in MODELLE:
+	if not ist_modell(n):
 		skin_materials(mi, override)
 	return mi
 

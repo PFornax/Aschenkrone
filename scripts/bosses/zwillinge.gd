@@ -23,10 +23,10 @@ func stats(kind: = "kaspar") -> Dictionary:
 	if kind == "melchior":
 		return {"hp": EACH, "poise": 90.0, "walk": 3.0, "run": 7.0, "aggr": 0.55, "scale": 1.15, "radius": 0.45, "height": 2.1, "float": 0.5,
 			"outfit": ["helm_hood", "chest_robe", "belt_leather", "arm_upper_cloth", "vambrace_leather", "glove_leather", "greave_leather", "boot_leather"],
-			"override": {"cloth": "cloth_blue"}, "body": "leather_dark", "weapon": "", "idle": "Sword_Idle", "walk_an": "Walk_Fwd", "run_an": "Sprint"}
+			"override": {"cloth": "cloth_blue"}, "body": "leather_dark", "model": "melchior", "weapon": "", "idle": "Sword_Idle", "walk_an": "Walk_Fwd", "run_an": "Sprint"}
 	return {"hp": EACH * 2.0, "poise": 210.0, "walk": 1.7, "run": 3.9, "aggr": 0.9, "scale": 1.75, "radius": 0.95, "height": 3.25,
 		"outfit": ["helm_great", "chest_plate", "belt_king", "skirt_long", "pauldron_boss", "arm_upper_plate", "vambrace_plate", "couter_plate", "gauntlet_plate", "cuisse_plate", "knee_plate", "greave_plate", "boot_plate"],
-		"override": {"steel": "bronze", "cloth": "cloth_blue"}, "body": "chain", "weapon": "", "idle": "Sword_Idle", "walk_an": "Walk_Fwd", "run_an": "Jog_Fwd"}
+		"override": {"steel": "bronze", "cloth": "cloth_blue"}, "body": "chain", "model": "kaspar", "weapon": "", "idle": "Sword_Idle", "walk_an": "Walk_Fwd", "run_an": "Jog_Fwd"}
 
 func arm(b, k: String):
 	for n in b.attach_nodes:
@@ -296,7 +296,11 @@ func look(b):
 	var st = stats(survivor)
 	for k in ["outfit", "override", "body", "walk", "run", "walk_an", "run_an"]:
 		b.d[k] = st[k]
-	b.rig.outfit(st.outfit, st.override, Lib.named(st.body))
+	b.d["model"] = survivor
+	if Lib.ist_modell(survivor):
+		b.rig.outfit([survivor], {}, Lib.named(st.body))
+	else:
+		b.rig.outfit(st.outfit, st.override, Lib.named(st.body))
 	if survivor == "melchior":
 		b.d["float"] = 0.6
 		b.resize(1.5, 0.65, 2.7)

@@ -156,7 +156,10 @@ func ward_start(b, node: Node3D):
 
 func look(b):
 	# Phase 2: die Gewaender fallen, darunter nur noch Gebein
-	b.rig.outfit(["chest_ribs"], {"iron": "bone", "darksteel": "bone", "cloth": "bone", "leather": "bone"}, Lib.named("bone"))
+	if Lib.ist_modell("mutter_knochen"):
+		b.rig.outfit(["mutter_knochen"])
+	else:
+		b.rig.outfit(["chest_ribs"], {"iron": "bone", "darksteel": "bone", "cloth": "bone", "leather": "bone"}, Lib.named("bone"))
 	b.d["float"] = 0.9
 	b.resize(1.9, 0.75, 3.8)
 	b.attach("spine_03", "angel_arms", Vector3(0, 0.05, -0.12), 1.05)

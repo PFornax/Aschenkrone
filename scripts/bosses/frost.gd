@@ -117,9 +117,14 @@ func ward_start(b, node: Node3D):
 
 func look(b):
 	b.d["float"] = 0.3
-	b.hide_pieces(["helm_frost", "mantle_white", "cape_white", "skirt_white"])
+	if Lib.ist_modell("frost"):
+		# Vollmodell: Kleid, Haar und Stoffe behalten ihre Textur, darüber liegt ein kalter Eisschein
+		if not b.rig.pieces.is_empty():
+			b.rig.pieces[0].material_overlay = Fx.flat(Color(0.55, 0.85, 1.0, 0.10))
+	else:
+		b.hide_pieces(["helm_frost", "mantle_white", "cape_white", "skirt_white"])
+		b.rig.body.material_override = Lib.named("ice")
 	b.attach("spine_03", "ice_wings", Vector3(0, 0.05, -0.14), 1.15)
-	b.attach("Head", "ice_crown", Vector3(0, 0.15, 0.0), 1.1)
-	b.rig.body.material_override = Lib.named("ice")
+	b.attach("Head", "ice_crown", Vector3(0, 0.2, 0.04), 0.95)
 	b.glow(ICE, 3.0, 10.0, 1.8, 60, 1.3)
 	b.theme("blizzard")

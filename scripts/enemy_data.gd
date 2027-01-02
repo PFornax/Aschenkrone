@@ -222,7 +222,7 @@ static func _type(t: String) -> Dictionary:
 		"moosling":
 			var n2 = H("Zombie_Scratch", [0.5, 0.68], {"wind": 1.3, "dmg": 55.0, "reach": 1.4, "arc": 90.0, "lunge": 1.0, "trail": false, "poise": 10.0})
 			return {"name": "Moosling", "hp": 90.0, "poise": 8.0, "runes": 130, "walk": 2.6, "run": 7.0, "sight": 13.0, "aggr": 0.5, "scale": 0.62, "radius": 0.3, "height": 1.1, "lurk": 5.0, "dodge": 0.4, 
-				"outfit": ["chest_ribs", "skirt_tatter"], "override": {"cloth": "leather_dark"}, "body": "wood", "weapon": "", "bm": [["Head", "moss_tuft", Vector3(0, 0.13, 0), 1.2]], 
+				"outfit": ["chest_ribs", "skirt_tatter"], "override": {"cloth": "leather_dark"}, "body": "wood", "weapon": "", 
 				"idle": "Crouch_Idle", "walk_an": "Zombie_Walk_Fwd", "run_an": "Sprint", 
 				"attacks": [H("Zombie_Scratch", [0.5, 0.68], {"wind": 1.1, "dmg": 55.0, "reach": 1.4, "arc": 90.0, "lunge": 1.2, "trail": false, "next": n2, "nextp": 0.6}), 
 					H("Sword_Dash", [0.27, 0.42], {"wind": 0.55, "lunge": 4.0, "lunge_t": [0.05, 0.45], "range": [2.0, 5.5], "dmg": 80.0, "reach": 1.3, "trail": false, "snd": "dog-1"})]}

@@ -2032,12 +2032,22 @@ static func _kranz_bricht(b):
 # Die Glut in ihm lässt nach (eigene Kopie, das Material ist geteilt)
 static func _erlischt(b, glut: float, ton: Color, t: float):
 	var haut = b.rig.body.material_override
+	var ziel = b.rig.body
+	var als_schleier: = false
+	if not haut is StandardMaterial3D and not b.rig.pieces.is_empty():
+		# Vollmodell: der Geistschein liegt als Schleier auf dem Modell
+		ziel = b.rig.pieces[0]
+		haut = ziel.material_overlay
+		als_schleier = true
 	if not haut is StandardMaterial3D:
 		return
 	if not haut.has_meta("eigen"):
 		haut = haut.duplicate()
 		haut.set_meta("eigen", true)
-		b.rig.body.material_override = haut
+		if als_schleier:
+			ziel.material_overlay = haut
+		else:
+			ziel.material_override = haut
 	var tw: Tween = b.create_tween().set_parallel()
 	tw.tween_property(haut, "emission_energy_multiplier", glut, t)
 	tw.tween_property(haut, "albedo_color", ton, t)

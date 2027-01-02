@@ -83,10 +83,11 @@ Rens Blitzgeist, Phase 1 (assets/music/geist1.ogg): "Die stille Klinge im Sturm"
 Sitzbank (assets/bank/Bank_100.glb): vom Nutzer bereitgestelltes Modell mit eigenen Texturen.
 Fass (assets/fass/Fass_100.glb): vom Nutzer bereitgestelltes Modell mit eigenen Texturen.
 
-Spielerklassen (assets/models/assassine, ritter, koloss, hexer) und Hohler Soldat (assets/models/hollow): Grundfigur, Hauttextur und Augen von MakeHuman (makehumancommunity.org), CC0,
+Spielerklassen (assets/models/assassine, ritter, koloss, hexer), Hohler Soldat (assets/models/hollow), alle Gegner (assets/models/archer, jaeger, spear, penitent, assassin, sturmling, cultist, priest, moench, ghoul, wraith, reaper, aschling, burned, moosling, gargoyle, knight, wolkenritter, knochenritter, frostwaechter, brute, henker, aschekoloss) und die Bosse (assets/models/glocke, mutter, mutter_knochen, wendel, frost, kaspar, melchior, koenig, klinge, geist):
+  Grundfigur, Hauttextur und Augen von MakeHuman (makehumancommunity.org), CC0,
   bezogen als Ubuntu-Paket makehuman-data 1.1.1 und an das Spielskelett angepasst.
   Kleidung, Rüstung, Texturen und Stoffnetze: für dieses Spiel prozedural in Blender erstellt (tools/blender/figur.py
-  und je Modell assassine.py, ritter.py, koloss.py, hexer.py, hollow.py).
+  und je Modell assassine.py, ritter.py, koloss.py, hexer.py, hollow.py, archer.py, jaeger.py, spear.py, penitent.py, assassin.py, sturmling.py, cultist.py, priest.py, moench.py, ghoul.py, wraith.py, reaper.py, aschling.py, burned.py, moosling.py, gargoyle.py, knight.py, wolkenritter.py, knochenritter.py, frostwaechter.py, brute.py, henker.py, aschekoloss.py, glocke.py, mutter.py, mutter_knochen.py, wendel.py, frost.py, kaspar.py, melchior.py, koenig.py, klinge.py, geist.py).
 Düstere Häuser und Ruinen (assets/haus): vom Nutzer bereitgestellte Modelle mit eigenen Texturen.
 Düsterkirche (assets/kirche): vom Nutzer bereitgestelltes Modell mit eigenen Texturen.
 

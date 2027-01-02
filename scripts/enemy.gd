@@ -4,6 +4,17 @@ extends Actor
 const BMod = preload("res://scripts/bosses/bmodels.gd")
 const DragonRigScript = preload("res://scripts/dragon_rig.gd")
 
+# Eigene Vollmodelle je Gegnerart (assets/models/<name>, tools/blender/<name>.py).
+# Fehlt das Modell noch, gilt die alte Ruestung aus den Daten.
+const VOLLMODELLE: = {
+	"archer": "archer", "spear": "spear", "assassin": "assassin", "cultist": "cultist", "knight": "knight", "brute": "brute",
+	"gargoyle": "gargoyle", "ghoul": "ghoul", "penitent": "penitent", "wraith": "wraith", "priest": "priest", "reaper": "reaper",
+	"burned": "burned", "jaeger": "jaeger", "moench": "moench", "moosling": "moosling", "aschling": "aschling", "sturmling": "sturmling",
+	"wolkenritter": "wolkenritter", "henker": "henker", "knochenritter": "knochenritter", "aschekoloss": "aschekoloss", "frostwaechter": "frostwaechter",
+	"glocke": "glocke", "mutter": "mutter", "frost": "frost", "koenig": "koenig", "klinge": "klinge", "geist": "geist",
+	"zwillinge": "zwillinge", "wendel": "wendel",
+}
+
 
 var type: = ""
 var d: Dictionary
@@ -213,7 +224,9 @@ func _build_visual():
 	rig = Rig.new(d.get("female", false))
 	add_child(rig)
 	rig.scale = Vector3.ONE * scl
-	rig.outfit(d.outfit, d.get("override", {}), Lib.named(d.get("body", "leather_dark")))
+	var mname: String = String(d.get("model", VOLLMODELLE.get(type, "")))
+	var voll: bool = Lib.ist_modell(mname)
+	rig.outfit([mname] if voll else d.outfit, {} if voll else d.get("override", {}), Lib.named(d.get("body", "leather_dark")))
 	rig.set_weapon(d.get("weapon", ""), d.get("weapon_override", {}), d.get("weapon_scale", 1.0))
 	rig.set_shield(d.get("shield", ""))
 	for x in d.get("bm", []):
@@ -236,11 +249,15 @@ func _build_visual():
 		_glow(Color(0.45, 0.75, 1.0), 1.2, 3.5, 1.3)
 	if d.get("cracks", false):
 		var m = _crack_mat()
-		rig.body.material_override = m
-		for p in rig.pieces:
-			if p.name == "chest_ribs":
-				p.material_overlay = Fx.flat(Color(1.0, 0.3, 0.02, 0.25))
-		flame = _glow(Color(1.0, 0.4, 0.08), 1.5, 4.0, 1.1)
+		if voll and not rig.pieces.is_empty():
+			rig.pieces[0].material_override = m
+			flame = _glow(Color(1.0, 0.4, 0.08), 1.5, 4.0, 1.1)
+		else:
+			rig.body.material_override = m
+			for p in rig.pieces:
+				if p.name == "chest_ribs":
+					p.material_overlay = Fx.flat(Color(1.0, 0.3, 0.02, 0.25))
+			flame = _glow(Color(1.0, 0.4, 0.08), 1.5, 4.0, 1.1)
 
 func _glow(col: Color, energy: float, rng: float, y: float) -> OmniLight3D:
 	var l = OmniLight3D.new()

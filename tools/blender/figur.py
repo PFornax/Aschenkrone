@@ -1566,7 +1566,9 @@ def start(name, bau):
     NAME = name
     projekt = os.path.join(HIER, "..", "..")
     im_projekt = os.path.exists(os.path.join(projekt, "project.godot"))
-    ZIEL = os.path.abspath(sys.argv[1] if bpy.app.background and len(sys.argv) > 1 else os.path.join(projekt, "assets", "models", name) if im_projekt else os.path.join(HIER, name))
+    ziel_env = os.environ.get("FIGUR_ZIEL", "")
+    arg = sys.argv[1] if bpy.app.background and len(sys.argv) > 1 and not str(sys.argv[1]).startswith("-") else ""
+    ZIEL = os.path.abspath(ziel_env if ziel_env != "" else arg if arg != "" else os.path.join(projekt, "assets", "models", name) if im_projekt else os.path.join(HIER, name))
     os.makedirs(ZIEL, exist_ok=True)
     if bpy.app.background:
         import time

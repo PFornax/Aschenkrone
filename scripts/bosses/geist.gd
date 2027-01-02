@@ -126,13 +126,33 @@ func attacks(_b) -> Array:
 		red(cast("augenblick", {"p": [3], "cooldown": 36.0, "w": 9.0, "hold": 8.2, "hold_at": 0.3, "wind": 0.35, "say": "Ein einziger Augenblick.", "snd": "bell-3", "ward": true})),
 	]
 
+# Geisterhafte Huelle: beim Vollmodell ein additiver Farbschleier ueber dem Modell (Textur bleibt lesbar),
+# sonst wie frueher das Koerpermaterial des Grundmanns.
+func geist_haut(b, key: String, col: Color, energy: float):
+	if not Lib.ist_modell("geist"):
+		b.rig.body.material_override = Lib.emat(key, col, energy)
+		return
+	var m: StandardMaterial3D = Lib.mats.get(key, null)
+	if m == null:
+		m = StandardMaterial3D.new()
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		m.albedo_color = Color(0, 0, 0, 1)
+		m.emission_enabled = true
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		Lib.mats[key] = m
+	m.emission = col
+	m.emission_energy_multiplier = energy * 0.42
+	for p in b.rig.pieces:
+		p.material_overlay = m
+
 func ready(b):
 	BM.weapon(b.rig, "ren_katana", 1.05)
 	b.attach("spine_03", "ren_scarf", Vector3(0, 0.17, -0.02))
 	b.attach("pelvis", "ren_saya", Vector3(0.17, 0.05, -0.02))
 	b.d["float"] = 0.12
 	BM.weapon(b.rig, "ren_katana_spirit", 1.3)
-	b.rig.body.material_override = Lib.emat("ren_geist", Color(0.3, 0.5, 0.85), 0.8)
+	geist_haut(b, "ren_geist", Color(0.3, 0.5, 0.85), 0.8)
 	b.attach("hand_l", "ren_katana_spirit", Vector3.ZERO, 1.0, Vector3(0, 0, PI / 2))
 	_klingenring(b, 1.1, 1.0, 1.8)
 	b.glow(BOLT, 1.8, 8.0, 1.3, 40, 1.0, 0.04)
@@ -161,7 +181,7 @@ func look(b):
 	if b.phase == 2:
 		b.d.aggr = 0.1
 		b.d.run = 12.0
-		b.rig.body.material_override = Lib.emat("ren_geist2", Color(0.45, 0.36, 0.85), 1.0)
+		geist_haut(b, "ren_geist2", Color(0.45, 0.36, 0.85), 1.0)
 		_klingenring(b, 1.0, 1.15, 1.3)
 		_klingenring(b, 1.9, 0.75, -0.9)
 		b.glow(VIOLETT, 2.0, 10.0, 1.3, 60, 1.4, 0.04)
@@ -180,7 +200,7 @@ func look(b):
 		b.poise = b.max_poise
 		b.resize(1.14, 0.44, 1.95)
 		b.d["float"] = 0.22
-		b.rig.body.material_override = Lib.emat("ren_geist3", Color(0.85, 0.3, 0.38), 1.3)
+		geist_haut(b, "ren_geist3", Color(0.85, 0.3, 0.38), 1.3)
 		_trommelkranz(b)
 		_klingenring(b, 0.9, 1.3, 1.0)
 		_klingenring(b, 2.3, 0.9, -0.7)
@@ -305,7 +325,11 @@ func _klon(b, von: Vector3, nach: Vector3, delay: float, dmg: float):
 	var r = Rig.new(false)
 	root.add_child(r)
 	r.scale = Vector3.ONE * b.scl
-	r.outfit(b.d.outfit, b.d.get("override", {}), Lib.named("leather_dark"))
+	var gm: String = "geist" if b.get("id") == "geist" else "klinge"
+	if Lib.ist_modell(gm):
+		r.outfit([gm])
+	else:
+		r.outfit(b.d.outfit, b.d.get("override", {}), Lib.named("leather_dark"))
 	BM.weapon(r, "ren_katana_spirit", 1.3)
 	var geist = Fx.flat(Color(0.45, 0.65, 1.0, 0.4))
 	var meshes = r.find_children("*", "MeshInstance3D", true, false)

@@ -87,20 +87,15 @@ func _spikes(bell: Node3D):
 			spike.quaternion = Quaternion(Vector3.UP, out)
 
 func look(b):
-	b.hide_pieces(["mantle_big", "helm_horned", "pauldron_boss"])
-	var hood: = Lib.armor_piece("helm_sack", b.rig.skel)
-	if hood:
-		b.rig.pieces.append(hood)
 	b.scl_to(2.15)
 	b.resize(2.15, 1.15, 4.0)
 	var bell: Node3D = b.attach("spine_03", "bell_shell", Vector3(0, -0.02, -0.2), 0.95, Vector3(-0.3, 0, 0))
 	_spikes(bell.get_child(0))
 	b.attach("spine_03", "bell_chains", Vector3(0, 0.15, 0.0))
-	# Die Stacheln wachsen aus der Glocke; der Kopf traegt nur die Haube des Henkers
-	b.attach_nodes.append(Node3D.new())
-	b.rig.add_child(b.attach_nodes[-1])
 	b.rig.set_weapon("w_maul", {"iron": Lib.emat("maul_glow", Color(0.9, 0.24, 0.03), 1.1), "darksteel": "iron"}, 1.3)
-	b.rig.body.material_override = Enemy._crack_mat()
+	# Vollmodell: Rüstung und Stoff behalten ihre Textur, darüber legt sich in Phase 2 ein Glutschein
+	if not b.rig.pieces.is_empty():
+		b.rig.pieces[0].material_overlay = Fx.flat(Color(1.0, 0.30, 0.07, 0.10))
 	Fx.fire(b.aura, Vector3(0, 3.0, -0.8), 2.2, Color(1.0, 0.35, 0.05))
 	Fx.fire(b.aura, Vector3(0, 4.2, 0), 1.2, Color(1.0, 0.5, 0.1), false)
 	b.glow(Color(1.0, 0.4, 0.1), 3.0, 10.0, 2.5, 40, 1.8)

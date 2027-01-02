@@ -108,7 +108,12 @@ func fx(b, a: Dictionary):
 
 func look(b):
 	if b.phase == 2:
-		b.rig.outfit(b.d.outfit, {"cloth_red": "cloth", "fur_white": Lib.emat("king_mane", Color(1.0, 0.33, 0.04), 2.2), "bronze": "gold"}, Lib.named("bronze"))
+		if Lib.ist_modell("koenig"):
+			# Vollmodell bleibt; das Eisen bekommt einen warmen Goldschimmer wie gluehendes Sonnenfeuer
+			for p in b.rig.pieces:
+				p.material_overlay = Fx.flat(Color(1.0, 0.42, 0.08, 0.16))
+		else:
+			b.rig.outfit(b.d.outfit, {"cloth_red": "cloth", "fur_white": Lib.emat("king_mane", Color(1.0, 0.33, 0.04), 2.2), "bronze": "gold"}, Lib.named("bronze"))
 		b.attach("Head", "sun_crown", Vector3(0, 0.2, -0.02), 0.9)
 		b.attach("spine_03", "sun_halo", Vector3(0, 0.2, -0.3), 0.6)
 		Fx.fire(b.aura, Vector3(0, 2.9, -0.5), 2.0, Color(1.0, 0.45, 0.05))

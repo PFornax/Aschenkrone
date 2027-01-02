@@ -153,14 +153,21 @@ func do_deflect(b):
 			var c = b.d.attacks.filter(func(a): return a.get("counter", false))[0]
 			b.do_attack(c))
 
+# Sichtbarer Koerper: beim Vollmodell das Modell selbst, sonst der Grundmann unter der Ruestung
+func koerper(b) -> MeshInstance3D:
+	if not b.rig.pieces.is_empty():
+		return b.rig.pieces[0]
+	return b.rig.body
+
 func look(b):
-	b.hide_pieces(["chest_leather", "sleeve_robe", "arm_upper_cloth"])
+	if not Lib.ist_modell("klinge"):
+		b.hide_pieces(["chest_leather", "sleeve_robe", "arm_upper_cloth"])
 	for n in b.attach_nodes.slice(0, 1):
 		n.queue_free() # der Hut faellt
 	b.attach_nodes = b.attach_nodes.slice(1)
 	b.d["float"] = 0.12
 	BM.weapon(b.rig, "ren_katana_spirit", 1.3)
-	b.rig.body.material_override = Lib.emat("ren_spirit", Color(0.45, 0.62, 0.9), 1.3)
+	koerper(b).material_override = Lib.emat("ren_spirit", Color(0.45, 0.62, 0.9), 1.3)
 	b.attach("hand_l", "ren_katana_spirit", Vector3.ZERO, 1.0, Vector3(0, 0, PI / 2))
 	var ring = BM.mesh("ren_blades")
 	ring.position.y = 1.1
